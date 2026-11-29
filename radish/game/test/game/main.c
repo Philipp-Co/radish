@@ -30,6 +30,9 @@ void test_move_regel_strasse_kostet_eins(void);
 void test_move_kommando_zu_weit_bewegt_nicht(void);
 void test_move_meldet_dem_besitzer(void);
 void test_move_beobachter_sieht_einen_teil_des_weges(void);
+void test_vorbereitet_nach_einem_stillen_zug_und_weg_mit_dem_naechsten_schritt(void);
+void test_vorbereitet_nur_die_einheiten_dessen_der_abgibt(void);
+void test_vorbereitet_bleibt_wenn_der_zug_nicht_losgeht(void);
 void test_deploy_nicht_auf_unbegehbares_feld(void);
 
 void test_attack_fabrik_fuellt_das_kommando(void);
@@ -169,6 +172,9 @@ int main(void)
     RUN_TEST(test_move_kommando_zu_weit_bewegt_nicht);
     RUN_TEST(test_move_meldet_dem_besitzer);
     RUN_TEST(test_move_beobachter_sieht_einen_teil_des_weges);
+    RUN_TEST(test_vorbereitet_nach_einem_stillen_zug_und_weg_mit_dem_naechsten_schritt);
+    RUN_TEST(test_vorbereitet_nur_die_einheiten_dessen_der_abgibt);
+    RUN_TEST(test_vorbereitet_bleibt_wenn_der_zug_nicht_losgeht);
     RUN_TEST(test_deploy_nicht_auf_unbegehbares_feld);
 
     RUN_TEST(test_attack_fabrik_fuellt_das_kommando);

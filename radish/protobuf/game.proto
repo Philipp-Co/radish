@@ -149,6 +149,12 @@ message NetUnit
     // assets/units/, nur [a-z0-9_], hoechstens 31 Zeichen. Leer: kein Bild,
     // der Client zeichnet ein Rechteck. Belegt bis zu 33 Byte des Platzes oben.
     string sprite = 13;
+
+    // Vorbereitet (RAD_Unit_t.conditions.prepared): sie hat einen ganzen eigenen
+    // Zug auf dem Feld gestanden, ohne zu ziehen, und bleibt es, bis sie wieder
+    // zieht. Haelt anders als deployed/moved/attacked ueber den Zugwechsel. Geht
+    // wie die Einheit an jeden, der sie sieht, auch an den Gegner.
+    bool prepared = 14;
 }
 
 // Eine Einheit in der Reserve, als Antwort auf NetDiscoverReserveRequest

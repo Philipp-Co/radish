@@ -282,7 +282,10 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     //
     if(valid_path.number_of_steps >= 2)
     {
+        // Wer zieht, ist nicht mehr vorbereitet (RAD_Unit_t.conditions).
+        const uint32_t was_prepared = unit->conditions.prepared;
         unit->turn.moved = 1;
+        unit->conditions.prepared = 0;
         if(RAD_WorldMoveUnitAlong(&game->world, unit->id, &valid_path, &recipients))
         {
             RAD_GameNotifyObservers(game, unit, &valid_path);
@@ -292,6 +295,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
         // vor, ist nichts geschehen, und gemeldet wird wie bei jedem Zug, der
         // nicht losging.
         unit->turn.moved = 0;
+        unit->conditions.prepared = was_prepared;
         valid_path.number_of_steps = 0;
     }
 

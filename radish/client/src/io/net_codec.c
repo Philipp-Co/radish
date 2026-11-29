@@ -760,6 +760,7 @@ static RAD_NetCodecResult_t RAD_NetFillUnit(RAD_NetUnit_t *out, const NetUnit *u
     out->deployed = unit->deployed;
     out->moved = unit->moved;
     out->attacked = unit->attacked;
+    out->prepared = unit->prepared;
 
     for(size_t m = 0; m < unit->n_members; ++m)
     {

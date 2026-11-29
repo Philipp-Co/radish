@@ -32,6 +32,30 @@ int32_t RAD_GameDistance(const RAD_Unit_t *unit, int32_t x, int32_t y)
 }
 
 ///
+/// Der Zug von "user" ist zu Ende: jede seiner Einheiten, die ihn ganz auf dem
+/// Feld gestanden hat, ohne zu ziehen, ist ab jetzt vorbereitet
+/// (RAD_Unit_t.conditions.prepared). Wer in diesem Zug aufgestellt wurde, zaehlt
+/// nicht -- er stand den Zug nicht, er kam erst an. Geloescht wird hier nichts:
+/// das tut nur ein Zug (control/move_unit.c). Zu rufen, solange "turn" noch
+/// steht, also vor RAD_GameStartTurn.
+///
+void RAD_GameEndUnitTurns(RAD_Game_t *game, RAD_UserId_t user)
+{
+    const int32_t number_of_units = RAD_UnitPoolNumberOfUnits(game->unit_pool);
+    for(int32_t i = 0; i < number_of_units; ++i)
+    {
+        RAD_Unit_t *unit = RAD_UnitPoolUnitAt(game->unit_pool, i);
+        if((unit->owner == user)
+           && (unit->state == RAD_UNIT_STATE_DEPLOYED)
+           && !unit->turn.deployed
+           && !unit->turn.moved)
+        {
+            unit->conditions.prepared = 1;
+        }
+    }
+}
+
+///
 /// Ein neuer Zug beginnt: alle Einheiten vergessen, was sie im letzten getan
 /// haben (RAD_Unit_t.turn). Alle und nicht nur die dessen, der jetzt dran ist --
 /// handeln duerfen ohnehin nur seine, und so muss niemand wissen, wem welche

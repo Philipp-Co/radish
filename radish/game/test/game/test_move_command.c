@@ -821,3 +821,110 @@ void test_move_beobachter_sieht_einen_teil_des_weges(void)
     RAD_DestroyGame(&game);
     RAD_DestroyEventManager(&events);
 }
+
+///
+/// **Vorbereitet** (RAD_Unit_t.conditions.prepared): wer einen ganzen eigenen
+/// Zug auf dem Feld steht, ohne zu ziehen, ist es ab dem Abgeben -- der Zug des
+/// Aufstellens zaehlt nicht. Ein Zug loescht es, der Zugwechsel nicht.
+///
+
+static bool vorbereitet(RAD_Game_t *game, RAD_UnitId_t figur)
+{
+    return RAD_WorldUnitById(&game->world, figur)->conditions.prepared;
+}
+
+/// Eine gespawnte Figur gehoert niemandem; hier soll sie "besitzer" gehoeren.
+static RAD_UnitId_t spawne_fuer(RAD_Game_t *game, RAD_UserId_t besitzer, int32_t x, int32_t y)
+{
+    const RAD_UnitId_t id = spawne(game, x, y);
+    TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, id);
+    RAD_WorldUnitById(&game->world, id)->owner = besitzer;
+    return id;
+}
+
+void test_vorbereitet_nach_einem_stillen_zug_und_weg_mit_dem_naechsten_schritt(void)
+{
+    RAD_EventManager_t *events = RAD_CreateEventManager();
+    RAD_Game_t *game = RAD_CreateGame(events, ziehender);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, ziehender));
+
+    RAD_Unit_t values = { .number_of_members = 1, .movement = BEWEGUNG };
+    RAD_UnitId_t figur = RAD_UNIT_NONE;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddUnit(game, ziehender, &values, &figur));
+    TEST_ASSERT_FALSE(vorbereitet(game, figur));
+
+    RAD_Command_t deploy = {0};
+    TEST_ASSERT_TRUE(RAD_GameDeployUnit(game, figur, 3, 4, &deploy));
+    RAD_GameExecuteCommand(game, &deploy);
+
+    // Der Zug des Aufstellens zaehlt nicht.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+    TEST_ASSERT_FALSE(vorbereitet(game, figur));
+
+    // Ein ganzer Zug stillgestanden: vorbereitet, und das haelt ueber den Wechsel.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+    TEST_ASSERT_TRUE(vorbereitet(game, figur));
+
+    // Ein Schritt nimmt es sofort.
+    const RAD_Path_t weg = ein_schritt_nach_rechts(3, 4);
+    ziehe(game, figur, &weg);
+    pruefe_figur_steht_auf(game, figur, 4, 4);
+    TEST_ASSERT_FALSE(vorbereitet(game, figur));
+
+    // Im Zug gezogen: das Abgeben macht sie nicht wieder vorbereitet ...
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+    TEST_ASSERT_FALSE(vorbereitet(game, figur));
+
+    // ... erst der naechste stille Zug.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+    TEST_ASSERT_TRUE(vorbereitet(game, figur));
+
+    RAD_DestroyGame(&game);
+    RAD_DestroyEventManager(&events);
+}
+
+void test_vorbereitet_nur_die_einheiten_dessen_der_abgibt(void)
+{
+    RAD_EventManager_t *events = RAD_CreateEventManager();
+    RAD_Game_t *game = RAD_CreateGame(events, ziehender);
+    const RAD_UserId_t anderer = (RAD_UserId_t)0x0815;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, ziehender));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, anderer));
+
+    const RAD_UnitId_t eigene = spawne_fuer(game, ziehender, 2, 2);
+    const RAD_UnitId_t fremde = spawne_fuer(game, anderer, 6, 6);
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+    TEST_ASSERT_TRUE(vorbereitet(game, eigene));
+    TEST_ASSERT_FALSE(vorbereitet(game, fremde));
+
+    // Der andere gibt ab: jetzt seine, und die eigene bleibt es.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, anderer));
+    TEST_ASSERT_TRUE(vorbereitet(game, eigene));
+    TEST_ASSERT_TRUE(vorbereitet(game, fremde));
+
+    RAD_DestroyGame(&game);
+    RAD_DestroyEventManager(&events);
+}
+
+void test_vorbereitet_bleibt_wenn_der_zug_nicht_losgeht(void)
+{
+    RAD_EventManager_t *events = RAD_CreateEventManager();
+    RAD_Game_t *game = RAD_CreateGame(events, ziehender);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, ziehender));
+
+    const RAD_UnitId_t figur = spawne_fuer(game, ziehender, 2, 2);
+    spawne(game, 3, 2);
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+    TEST_ASSERT_TRUE(vorbereitet(game, figur));
+
+    // Schon das erste Feld ist besetzt: kein Schritt, kein Zug.
+    const RAD_Path_t weg = ein_schritt_nach_rechts(2, 2);
+    ziehe(game, figur, &weg);
+    pruefe_figur_steht_auf(game, figur, 2, 2);
+    TEST_ASSERT_TRUE(vorbereitet(game, figur));
+
+    RAD_DestroyGame(&game);
+    RAD_DestroyEventManager(&events);
+}

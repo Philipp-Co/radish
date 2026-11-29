@@ -137,6 +137,12 @@ typedef struct
     bool moved;
     bool attacked;
 
+    ///
+    /// Vorbereitet, wie der Server es meldet: sie hat einen ganzen eigenen Zug
+    /// gestanden, ohne zu ziehen. Haelt ueber den Zugwechsel, bis sie zieht.
+    ///
+    bool prepared;
+
     RAD_ClientMember_t members[RAD_CLIENT_UNIT_MEMBERS_MAX];
     uint32_t number_of_members;
 

@@ -24,6 +24,9 @@ RAD_GameResult_t RAD_GameEndTurn(RAD_Game_t *game, RAD_UserId_t user)
     {
         case RAD_TURN_OK:
             game->started = true;
+            // Der Zug ist abgegeben, die Zugflags stehen aber noch: jetzt und
+            // nicht nach RAD_GameStartTurn wird gezaehlt, wer stillstand.
+            RAD_GameEndUnitTurns(game, user);
             // War das die letzte Runde, ist das Spiel vorbei, und ein neuer Zug
             // beginnt nicht mehr: gemeldet wird nur das Ende (control/victory.c).
             if(RAD_GameFinishAfterLastRound(game))
