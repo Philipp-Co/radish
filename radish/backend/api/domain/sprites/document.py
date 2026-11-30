@@ -62,7 +62,13 @@ def _animations_document(atlases: Iterable[UnitSpriteAtlas]) -> dict[str, object
     }
     present: list[str] = [animation for animation in OPTIONAL_ANIMATIONS if (animation, FACINGS[0]) in by_slot]
     animation: str
-    for animation in (SpriteAnimation.AIM, SpriteAnimation.MOVE, SpriteAnimation.FIRE, SpriteAnimation.DESTROYED, *present):
+    for animation in (
+        SpriteAnimation.AIM,
+        SpriteAnimation.MOVE,
+        SpriteAnimation.FIRE,
+        SpriteAnimation.DESTROYED,
+        *present,
+    ):
         animations[str(animation)] = _per_facing_document(animation, by_slot)
     return animations
 
