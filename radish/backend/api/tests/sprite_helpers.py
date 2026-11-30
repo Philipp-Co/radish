@@ -7,7 +7,7 @@ import hashlib
 import struct
 import zlib
 
-from api.domain.sprites.problems import REQUIRED_ATLASES
+from api.domain.sprites.problems import FACINGS, REQUIRED_ATLASES
 from api.models import ROTATIONS, UnitSprite, UnitSpriteAtlas, UnitSpriteImage
 
 # Das Schema der sprite.json, gegen das die erzeugten Dokumente geprueft werden.
@@ -62,3 +62,23 @@ def create_complete_sprite(key: str = "infantry") -> UnitSprite:
             fps=None if rotation else 10.0,
         )
     return sprite
+
+
+def add_sequence_animation(sprite: UnitSprite, animation: str) -> None:
+    """
+    Eine Folge in allen vier Richtungen zu "sprite" -- fuer die freiwilligen
+    Animationen Aufbau und Abbau --, auf der PNG des vollstaendigen Bildes.
+    """
+    image: UnitSpriteImage = sprite.images.get(name="sheet.png")
+    facing: str
+    for facing in FACINGS:
+        UnitSpriteAtlas.objects.create(
+            sprite=sprite,
+            animation=animation,
+            facing=facing,
+            image=image,
+            frame_width=128,
+            frame_height=128,
+            frame_count=4,
+            fps=10.0,
+        )

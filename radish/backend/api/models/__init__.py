@@ -77,7 +77,13 @@ from api.models.unit_entity_equipment import UnitEntityEquipment
 
 from api.models.unit_sprite import UnitSprite
 from api.models.unit_sprite_image import UnitSpriteImage
-from api.models.unit_sprite_atlas import ROTATIONS, SpriteAnimation, SpriteFacing, UnitSpriteAtlas
+from api.models.unit_sprite_atlas import (
+    OPTIONAL_ANIMATIONS,
+    ROTATIONS,
+    SpriteAnimation,
+    SpriteFacing,
+    UnitSpriteAtlas,
+)
 
 # ---------------------------------------------------------------------------
 # Effekte
@@ -124,6 +130,7 @@ __all__ = [
     "UnitSpriteImage",
     "UnitSpriteAtlas",
     "SpriteAnimation",
+    "OPTIONAL_ANIMATIONS",
     "SpriteFacing",
     "ROTATIONS",
     "SPRITE_FRAME_SIZE_MAX",

@@ -740,6 +740,39 @@ static void RAD_IsoMapViewOnUnitDestroyed(void *user_argument, const RAD_ClientW
 }
 
 ///
+/// Eine bekannte Einheit ist jetzt vorbereitet oder nicht mehr
+/// (RAD_ClientWorldAddUnit). Ihre Figur baut auf oder ab
+/// (RAD_IsoEntityPrepare, RAD_IsoEntityUnprepare). Nach einem Zug kommt das
+/// "nicht mehr" erst hinter dem Zug -- dann hat die Figur schon vor dem Fahren
+/// abgebaut (RAD_IsoEntityMoveAlong), und es geschieht nichts mehr.
+///
+/// Ohne Figur -- die Einheit steht nicht auf dem Feld oder nicht in Sicht --
+/// nichts: kommt sie aufs Feld, steht sie gleich so da, wie sie ist.
+///
+static void RAD_IsoMapViewOnUnitPrepared(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
+                                         bool prepared)
+{
+    (void)world;
+    RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
+
+    RAD_IsoEntity_t *entity = RAD_IsoMapEntityOf(iso_map_view->map, unit);
+    if(entity == NULL)
+    {
+        return;
+    }
+
+    printf("[IsoMapView] Einheit %d %s\n", (int)unit, prepared ? "baut auf" : "baut ab");
+    if(prepared)
+    {
+        RAD_IsoEntityPrepare(entity, RAD_IsoMapViewNow());
+    }
+    else
+    {
+        RAD_IsoEntityUnprepare(entity, RAD_IsoMapViewNow());
+    }
+}
+
+///
 /// Die Zeit fuer die Animationen, in ms seit dem Start von SDL. Als float bis
 /// etwa 4,6 Stunden Laufzeit auf die Millisekunde genau.
 ///
@@ -759,7 +792,8 @@ static bool RAD_IsoMapViewObserveWorld(RAD_IsoMapView_t *iso_map_view)
         .unit_attacked = RAD_IsoMapViewOnUnitAttacked,
         .attack_rejected = RAD_IsoMapViewOnAttackRejected,
         .players_changed = RAD_IsoMapViewOnPlayersChanged,
-        .unit_destroyed = RAD_IsoMapViewOnUnitDestroyed
+        .unit_destroyed = RAD_IsoMapViewOnUnitDestroyed,
+        .unit_prepared = RAD_IsoMapViewOnUnitPrepared
     });
 }
 

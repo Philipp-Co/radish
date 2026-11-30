@@ -31,6 +31,14 @@ RAD_GameResult_t RAD_GameCheckUnitMayAct(const RAD_Unit_t *unit);
 int32_t RAD_GameDistance(const RAD_Unit_t *unit, int32_t x, int32_t y);
 
 ///
+/// Der Zug von "user" ist zu Ende: seine Einheiten, die ihn ganz auf dem Feld
+/// standen, ohne zu ziehen oder aufgestellt zu werden, sind ab jetzt vorbereitet
+/// (RAD_Unit_t.conditions.prepared). Zu rufen beim Abgeben, vor
+/// RAD_GameStartTurn -- danach sind die Zugflags schon vergessen (end_turn.c).
+///
+void RAD_GameEndUnitTurns(RAD_Game_t *game, RAD_UserId_t user);
+
+///
 /// Ein neuer Zug beginnt: alle Einheiten vergessen, was sie im letzten getan
 /// haben. Zu rufen bei jedem Zugwechsel, vor dessen Meldung (player.c).
 ///

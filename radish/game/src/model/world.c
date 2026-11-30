@@ -299,6 +299,7 @@ RAD_UnitId_t RAD_WorldAddReserveUnit(RAD_World_t *world, const RAD_Unit_t *value
     unit->y = -1;
     unit->conditions.burning = 0;
     unit->conditions.poisoned = 0;
+    unit->conditions.prepared = 0;
     unit->turn.deployed = 0;
     unit->turn.moved = 0;
     unit->turn.attacked = 0;

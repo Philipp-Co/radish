@@ -20,7 +20,7 @@ void RAD_IoNetOnUnit(void *user_argument, const RAD_NetUnit_t *unit)
                       : (unit->owner == own_player_id)      ? "eigene"
                                                             : "fremde";
 
-    printf("<- Einheit %d \"%s\" (%u Mitglieder) von 0x%llx (%s)%s%s%s\n",
+    printf("<- Einheit %d \"%s\" (%u Mitglieder) von 0x%llx (%s)%s%s%s%s\n",
            (int)unit->unit,
            unit->name,
            (unsigned)unit->number_of_members,
@@ -28,7 +28,8 @@ void RAD_IoNetOnUnit(void *user_argument, const RAD_NetUnit_t *unit)
            whose,
            unit->deployed ? ", aufgestellt" : "",
            unit->moved ? ", gezogen" : "",
-           unit->attacked ? ", hat angegriffen" : "");
+           unit->attacked ? ", hat angegriffen" : "",
+           unit->prepared ? ", vorbereitet" : "");
 
     RAD_ClientUnit_t client_unit;
     RAD_IoNetUnitToClient(unit, &client_unit);

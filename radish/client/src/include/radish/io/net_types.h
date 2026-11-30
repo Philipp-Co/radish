@@ -223,6 +223,9 @@ typedef struct
     bool deployed;
     bool moved;
     bool attacked;
+
+    /// Vorbereitet (NetUnit.prepared): einen ganzen eigenen Zug stillgestanden.
+    bool prepared;
 } RAD_NetUnit_t;
 
 ///

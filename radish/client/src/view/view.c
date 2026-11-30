@@ -717,6 +717,12 @@ static void RAD_ViewFillUnitInfo(RAD_UnitInfoView_t *unit_info_view, const RAD_C
 
     RAD_UnitInfoViewClearLines(unit_info_view);
 
+    // Zustaende vor den Mitgliedern: sie gelten fuer die ganze Einheit.
+    if(unit->prepared && !RAD_UnitInfoViewAddLine(unit_info_view, "Vorbereitet", false))
+    {
+        return;
+    }
+
     char text[RAD_VIEW_UNIT_INFO_LINE_MAX];
 
     // Eine Kombination zaehlt nur beim ersten Mitglied, das sie traegt.

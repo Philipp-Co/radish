@@ -111,6 +111,7 @@ void test_sprite_weist_die_ungueltigen_beispiele_ab(void)
         "key_frames_bei_folge", "ohne_anker", "ohne_zeichenbreite", "richtung_fehlt",
         "schatten_kein_wahrheitswert", "unbekannte_animation", "unbekannte_richtung",
         "unbekannte_zeit", "unbekanntes_feld", "zeit_null", "zellbreite_null", "zu_viele_bilder",
+        "aufbau_ohne_richtung",
     };
 
     for(size_t i = 0; i < sizeof(ungueltig) / sizeof(ungueltig[0]); ++i)
@@ -182,15 +183,17 @@ void test_sprite_grenzen_und_fehler_lassen_die_ausgabe_stehen(void)
 
 void test_sprite_atlanten_je_animation_und_richtung(void)
 {
-    TEST_ASSERT_EQUAL_INT(17, RAD_ISO_UNIT_ATLASES);
+    TEST_ASSERT_EQUAL_INT(25, RAD_ISO_UNIT_ATLASES);
 
     // Die Drehung hat einen Atlas fuer alle Richtungen.
     TEST_ASSERT_EQUAL_INT(0, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_TURN, RAD_ISO_FACING_Y_MINUS));
     TEST_ASSERT_EQUAL_INT(1, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_AIM, RAD_ISO_FACING_X_MINUS));
     TEST_ASSERT_EQUAL_INT(4, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_AIM, RAD_ISO_FACING_Y_MINUS));
     TEST_ASSERT_EQUAL_INT(5, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_MOVE, RAD_ISO_FACING_X_MINUS));
+    TEST_ASSERT_EQUAL_INT(16, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_DESTROYED, RAD_ISO_FACING_Y_MINUS));
+    TEST_ASSERT_EQUAL_INT(17, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_PREPARE, RAD_ISO_FACING_X_MINUS));
     TEST_ASSERT_EQUAL_INT(RAD_ISO_UNIT_ATLASES - 1,
-                          RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_DESTROYED, RAD_ISO_FACING_Y_MINUS));
+                          RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_UNPREPARE, RAD_ISO_FACING_Y_MINUS));
 
     TEST_ASSERT_EQUAL_INT(-1, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATIONS, RAD_ISO_FACING_X_MINUS));
     TEST_ASSERT_EQUAL_INT(-1, RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_FIRE, RAD_ISO_FACINGS));
@@ -199,6 +202,43 @@ void test_sprite_atlanten_je_animation_und_richtung(void)
     TEST_ASSERT_FALSE(RAD_IsoUnitAnimationIsRotation(RAD_ISO_UNIT_ANIMATION_FIRE));
     TEST_ASSERT_TRUE(RAD_IsoUnitAnimationLoops(RAD_ISO_UNIT_ANIMATION_MOVE));
     TEST_ASSERT_FALSE(RAD_IsoUnitAnimationLoops(RAD_ISO_UNIT_ANIMATION_DESTROYED));
+    TEST_ASSERT_FALSE(RAD_IsoUnitAnimationLoops(RAD_ISO_UNIT_ANIMATION_PREPARE));
+    TEST_ASSERT_FALSE(RAD_IsoUnitAnimationIsRotation(RAD_ISO_UNIT_ANIMATION_UNPREPARE));
+
+    TEST_ASSERT_TRUE(RAD_IsoUnitAnimationIsOptional(RAD_ISO_UNIT_ANIMATION_PREPARE));
+    TEST_ASSERT_TRUE(RAD_IsoUnitAnimationIsOptional(RAD_ISO_UNIT_ANIMATION_UNPREPARE));
+    TEST_ASSERT_FALSE(RAD_IsoUnitAnimationIsOptional(RAD_ISO_UNIT_ANIMATION_DESTROYED));
+}
+
+///
+/// **Aufbau und Abbau sind freiwillig:** der Panzer nennt sie nicht und ist
+/// trotzdem gueltig -- er hat sie nur nicht. Nennt ein Bild sie, dann ganz,
+/// und an den Grenzen passt eine volle Datei noch in Puffer und Tokens.
+///
+void test_sprite_aufbau_und_abbau_sind_freiwillig(void)
+{
+    RAD_IsoUnitSpriteInfo_t ohne;
+    TEST_ASSERT_EQUAL_INT(RAD_ISO_UNIT_SPRITE_OK, lade_datei(RAD_SPRITE_EXAMPLES_DIR "/valid/schwerer_panzer.json", &ohne));
+    TEST_ASSERT_TRUE(RAD_IsoUnitSpriteHasAnimation(&ohne, RAD_ISO_UNIT_ANIMATION_DESTROYED));
+    TEST_ASSERT_FALSE(RAD_IsoUnitSpriteHasAnimation(&ohne, RAD_ISO_UNIT_ANIMATION_PREPARE));
+    TEST_ASSERT_FALSE(RAD_IsoUnitSpriteHasAnimation(&ohne, RAD_ISO_UNIT_ANIMATION_UNPREPARE));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, RAD_IsoUnitSequenceMs(
+        &ohne.atlases[RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_PREPARE, RAD_ISO_FACING_X_MINUS)]));
+
+    RAD_IsoUnitSpriteInfo_t mit;
+    TEST_ASSERT_EQUAL_INT(RAD_ISO_UNIT_SPRITE_OK,
+                          lade_datei(RAD_SPRITE_EXAMPLES_DIR "/valid/mit_aufbau_und_abbau.json", &mit));
+    TEST_ASSERT_TRUE(RAD_IsoUnitSpriteHasAnimation(&mit, RAD_ISO_UNIT_ANIMATION_PREPARE));
+    TEST_ASSERT_TRUE(RAD_IsoUnitSpriteHasAnimation(&mit, RAD_ISO_UNIT_ANIMATION_UNPREPARE));
+
+    const RAD_IsoUnitAtlasInfo_t *abbau =
+        &mit.atlases[RAD_IsoUnitAtlasOf(RAD_ISO_UNIT_ANIMATION_UNPREPARE, RAD_ISO_FACING_Y_MINUS)];
+    TEST_ASSERT_EQUAL_STRING("unprepare_nw_xxxxxxxxxxxxxx.png", abbau->file);
+    TEST_ASSERT_EQUAL_INT(1024, abbau->frame_count);
+    TEST_ASSERT_EQUAL_FLOAT(60.0f, abbau->fps);
+
+    TEST_ASSERT_FALSE(RAD_IsoUnitSpriteHasAnimation(NULL, RAD_ISO_UNIT_ANIMATION_PREPARE));
+    TEST_ASSERT_FALSE(RAD_IsoUnitSpriteHasAnimation(&mit, RAD_ISO_UNIT_ANIMATIONS));
 }
 
 ///

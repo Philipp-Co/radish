@@ -370,6 +370,7 @@ static void RAD_NetUnitFromUnit(const RAD_Unit_t *unit, RAD_NetUnitStorage_t *st
     net_unit->deployed = unit->turn.deployed;
     net_unit->moved = unit->turn.moved;
     net_unit->attacked = unit->turn.attacked;
+    net_unit->prepared = unit->conditions.prepared;
     net_unit->sight_range = (uint32_t)unit->sight_range;
 
     const size_t number_of_members = RAD_NetClampCount(unit->number_of_members, RAD_UNIT_MAX_MEMBERS);

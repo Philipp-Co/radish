@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 
 from api.domain.sprites.problems import FACINGS
-from api.models import ROTATIONS, SpriteAnimation, SpriteFacing, UnitSprite, UnitSpriteAtlas
+from api.models import OPTIONAL_ANIMATIONS, ROTATIONS, SpriteAnimation, SpriteFacing, UnitSprite, UnitSpriteAtlas
 
 # Version der sprite.json (radish/client/schema/sprite.schema.json).
 SPRITE_JSON_VERSION = 1
@@ -51,15 +51,31 @@ def sprite_document(sprite: UnitSprite, atlases: Iterable[UnitSpriteAtlas]) -> d
 
 
 def _animations_document(atlases: Iterable[UnitSpriteAtlas]) -> dict[str, object]:
-    """"animations": die Drehung fuer alle Richtungen, jede andere je Richtung."""
+    """
+    "animations": die Drehung fuer alle Richtungen, jede andere je Richtung.
+    Aufbau und Abbau (OPTIONAL_ANIMATIONS) nur, wenn das Bild sie hat -- dann
+    in allen vier Richtungen, dafuer sorgt problems.sprite_problems.
+    """
     by_slot: dict[tuple[str, str], UnitSpriteAtlas] = {(a.animation, a.facing): a for a in atlases}
     animations: dict[str, object] = {
         SpriteAnimation.TURN.value: _atlas_document(by_slot[(SpriteAnimation.TURN, SpriteFacing.NONE)])
     }
-    animation: SpriteAnimation
-    for animation in (SpriteAnimation.AIM, SpriteAnimation.MOVE, SpriteAnimation.FIRE, SpriteAnimation.DESTROYED):
-        animations[animation.value] = {facing: _atlas_document(by_slot[(animation, facing)]) for facing in FACINGS}
+    present: list[str] = [animation for animation in OPTIONAL_ANIMATIONS if (animation, FACINGS[0]) in by_slot]
+    animation: str
+    for animation in (
+        SpriteAnimation.AIM,
+        SpriteAnimation.MOVE,
+        SpriteAnimation.FIRE,
+        SpriteAnimation.DESTROYED,
+        *present,
+    ):
+        animations[str(animation)] = _per_facing_document(animation, by_slot)
     return animations
+
+
+def _per_facing_document(animation: str, by_slot: dict[tuple[str, str], UnitSpriteAtlas]) -> dict[str, object]:
+    """Eine Animation mit einem Atlas je Blickrichtung."""
+    return {facing: _atlas_document(by_slot[(animation, facing)]) for facing in FACINGS}
 
 
 def _timing_document(sprite: UnitSprite) -> dict[str, float]:

@@ -211,10 +211,22 @@ struct RAD_Unit
         uint32_t collision: 1;
         uint32_t draw: 1;
     } attributes;
+    ///
+    /// Zustaende, die ueber einen Zug hinaus halten -- anders als "turn" unten
+    /// setzt sie der Zugwechsel nicht zurueck.
+    ///
+    /// "prepared": die Einheit hat einen ganzen eigenen Zug auf dem Feld
+    /// gestanden, ohne zu ziehen. Gesetzt, wenn ihr Besitzer den Zug abgibt und
+    /// sie in ihm weder gezogen noch aufgestellt wurde (RAD_GameEndUnitTurns) --
+    /// der Zug des Aufstellens zaehlt also nicht. Geloescht, sobald sie wieder
+    /// wenigstens ein Feld weit zieht (control/move_unit.c). Eine Spielwirkung
+    /// hat der Zustand noch nicht.
+    ///
     struct
     {
         uint32_t burning: 1;
         uint32_t poisoned: 1;
+        uint32_t prepared: 1;
     } conditions;
 
     ///

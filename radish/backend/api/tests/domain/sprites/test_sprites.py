@@ -12,6 +12,7 @@ from api.models import SpriteAnimation, SpriteFacing, UnitSprite, UnitSpriteAtla
 from api.tests.sprite_helpers import (
     SPRITE_SCHEMA_PATH,
     add_image,
+    add_sequence_animation,
     create_complete_sprite,
     png_bytes,
 )
@@ -43,6 +44,21 @@ class SpriteProblemsTests(TestCase):
         sprite.atlases.filter(animation=SpriteAnimation.FIRE, facing=SpriteFacing.NW).delete()
 
         self.assertEqual(sprite_problems(sprite), ["Atlas fehlt: Schiessen, links oben."])
+
+    def test_prepare_and_unprepare_are_optional(self) -> None:
+        sprite: UnitSprite = create_complete_sprite()
+        add_sequence_animation(sprite, SpriteAnimation.PREPARE)
+        self.assertEqual(sprite_problems(sprite), [])
+
+        add_sequence_animation(sprite, SpriteAnimation.UNPREPARE)
+        self.assertEqual(sprite_problems(sprite), [])
+
+    def test_optional_animation_needs_all_facings(self) -> None:
+        sprite: UnitSprite = create_complete_sprite()
+        add_sequence_animation(sprite, SpriteAnimation.PREPARE)
+        sprite.atlases.filter(animation=SpriteAnimation.PREPARE, facing=SpriteFacing.SE).delete()
+
+        self.assertEqual(sprite_problems(sprite), ["Atlas fehlt: Aufbauen, rechts unten."])
 
     def test_key_frames_must_ascend_and_fit(self) -> None:
         sprite: UnitSprite = create_complete_sprite()
@@ -91,6 +107,24 @@ class SpriteDocumentTests(TestCase):
         jsonschema.validate(document, schema)
         self.assertEqual(document["draw_width"], 96)
         self.assertEqual(document["timing_ms"], {"step": 300.0})
+        animations = document["animations"]
+        assert isinstance(animations, dict)
+        self.assertNotIn("prepare", animations)
+        self.assertNotIn("unprepare", animations)
+
+    def test_document_with_prepare_and_unprepare(self) -> None:
+        sprite: UnitSprite = create_complete_sprite()
+        add_sequence_animation(sprite, SpriteAnimation.PREPARE)
+        add_sequence_animation(sprite, SpriteAnimation.UNPREPARE)
+        schema: dict[str, object] = json.loads((settings.BASE_DIR.parent / SPRITE_SCHEMA_PATH).read_text())
+
+        document: dict[str, object] = sprite_document(sprite, list(sprite.atlases.select_related("image")))
+
+        jsonschema.validate(document, schema)
+        animations = document["animations"]
+        assert isinstance(animations, dict)
+        self.assertEqual(set(animations["prepare"]), {"sw", "se", "ne", "nw"})
+        self.assertEqual(animations["unprepare"]["nw"]["fps"], 10.0)
 
 
 class PublishingTests(TestCase):

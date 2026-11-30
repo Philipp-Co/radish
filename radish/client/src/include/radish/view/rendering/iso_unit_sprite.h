@@ -49,11 +49,12 @@
 
 ///
 /// Groesse einer sprite.json in Bytes und wie viele JSON-Tokens sie haben darf.
-/// Eine voll belegte Datei (17 Atlanten, alle Zeiten) hat rund 3,5 KB und gut 300
-/// Tokens; beides laesst Luft fuer Einrueckung und Reihenfolge.
+/// Eine voll belegte Datei (25 Atlanten samt Aufbau und Abbau, alle Zeiten) hat
+/// rund 5 KB und gut 440 Tokens; beides laesst Luft fuer Einrueckung und
+/// Reihenfolge.
 ///
-#define RAD_ISO_UNIT_SPRITE_JSON_MAX 8192
-#define RAD_ISO_UNIT_SPRITE_TOKENS_MAX 384
+#define RAD_ISO_UNIT_SPRITE_JSON_MAX 12288
+#define RAD_ISO_UNIT_SPRITE_TOKENS_MAX 576
 
 ///
 /// Was eine Figur kann. Die Liste steht hier fest, weil das Spiel auf jede
@@ -67,6 +68,15 @@
 ///  - MOVE: ein Schritt von Feld zu Feld, je Richtung, in Schleife.
 ///  - FIRE: der Schuss, je Richtung, einmal.
 ///  - DESTROYED: die Zerstoerung, je Richtung, einmal; das letzte Bild bleibt.
+///  - PREPARE: der Aufbau, wenn die Einheit vorbereitet ist
+///    (RAD_ClientUnit_t.prepared), je Richtung, einmal. Ihr letztes Bild ist
+///    das Standbild der vorbereiteten Figur.
+///  - UNPREPARE: der Abbau, bevor eine vorbereitete Figur zieht, je Richtung,
+///    einmal.
+///
+/// **PREPARE und UNPREPARE sind freiwillig** (RAD_IsoUnitAnimationIsOptional):
+/// eine Figur ohne sie hat einfach keine -- sie wechselt ohne Animation. Wer
+/// eine nennt, nennt sie aber in allen vier Richtungen.
 ///
 typedef enum
 {
@@ -75,12 +85,15 @@ typedef enum
     RAD_ISO_UNIT_ANIMATION_MOVE,
     RAD_ISO_UNIT_ANIMATION_FIRE,
     RAD_ISO_UNIT_ANIMATION_DESTROYED,
+    RAD_ISO_UNIT_ANIMATION_PREPARE,
+    RAD_ISO_UNIT_ANIMATION_UNPREPARE,
     RAD_ISO_UNIT_ANIMATIONS
 } RAD_IsoUnitAnimation_t;
 
 ///
-/// Wie viele Atlanten eine Figur hat -- genau so viele, nicht hoechstens: einer
-/// fuer TURN, vier fuer jede andere Animation.
+/// Wie viele Plaetze fuer Atlanten eine Figur hat: einer fuer TURN, vier fuer
+/// jede andere Animation. Die einer freiwilligen Animation, die sie nicht
+/// nennt, bleiben leer (RAD_IsoUnitAtlasInfo_t.file leer).
 ///
 #define RAD_ISO_UNIT_ATLASES (1 + (RAD_ISO_UNIT_ANIMATIONS - 1) * RAD_ISO_FACINGS)
 
@@ -106,6 +119,12 @@ bool RAD_IsoUnitAnimationIsRotation(RAD_IsoUnitAnimation_t animation);
 /// Ob eine Folge in Schleife laeuft (MOVE) oder einmal (FIRE, DESTROYED).
 ///
 bool RAD_IsoUnitAnimationLoops(RAD_IsoUnitAnimation_t animation);
+
+///
+/// Ob eine Figur "animation" auch weglassen darf (PREPARE, UNPREPARE).
+///
+bool RAD_IsoUnitAnimationIsOptional(RAD_IsoUnitAnimation_t animation);
+
 
 ///
 /// Ein Atlas, wie er in seiner Datei aufgeteilt ist: zeilenweise von links oben,
@@ -138,6 +157,13 @@ typedef struct
     float aim_ms;
     float aim_hold_ms;
 } RAD_IsoUnitSpriteInfo_t;
+
+///
+/// Ob die Beschreibung "info" die Animation "animation" hat -- die Pflicht-
+/// animationen immer, eine freiwillige nur, wenn sie genannt ist. false fuer
+/// einen Wert ausserhalb der Aufzaehlung.
+///
+bool RAD_IsoUnitSpriteHasAnimation(const RAD_IsoUnitSpriteInfo_t *info, RAD_IsoUnitAnimation_t animation);
 
 typedef enum
 {

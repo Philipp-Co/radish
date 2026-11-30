@@ -421,6 +421,7 @@ void test_message_packt_die_ganze_einheit(void)
     unit.number_of_members = 2;
     // Im laufenden Zug gezogen, aber noch nicht angegriffen.
     unit.turn.moved = 1;
+    unit.conditions.prepared = 1;
 
     RAD_UnitMember_t *offizier = &unit.members[0];
     strcpy(offizier->profile, "Offizier");
@@ -465,6 +466,7 @@ void test_message_packt_die_ganze_einheit(void)
     TEST_ASSERT_FALSE(net_unit->deployed);
     TEST_ASSERT_TRUE(net_unit->moved);
     TEST_ASSERT_FALSE(net_unit->attacked);
+    TEST_ASSERT_TRUE(net_unit->prepared);
 
     const NetUnitMember *erstes = net_unit->members[0];
     TEST_ASSERT_EQUAL_STRING("Offizier", erstes->profile);

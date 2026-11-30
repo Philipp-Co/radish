@@ -223,7 +223,8 @@ typedef enum
     RAD_CLIENT_WORLD_EVENT_UNIT_ATTACKED,
     RAD_CLIENT_WORLD_EVENT_ATTACK_REJECTED,
     RAD_CLIENT_WORLD_EVENT_PLAYERS_CHANGED,
-    RAD_CLIENT_WORLD_EVENT_UNIT_DESTROYED
+    RAD_CLIENT_WORLD_EVENT_UNIT_DESTROYED,
+    RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED
 } RAD_ClientWorldEvent_t;
 
 ///
@@ -256,6 +257,12 @@ typedef enum
 /// Feld. Nicht fuer eine Einheit, die nur aus der Sicht geraet, und nicht fuer
 /// eine aus der Reserve.
 ///
+/// "unit_prepared" meldet, dass eine **schon bekannte** Einheit mit einem
+/// anderen "prepared" kam als bisher (RAD_ClientWorldAddUnit und alle, die
+/// darueber laufen) -- **nachdem** die Welt sie ersetzt hat. Fuer eine Einheit,
+/// die die Welt gerade erst kennenlernt, nicht: sie ist schon so, wie sie ist,
+/// und wer sie zeigt, liest es aus ihr. Die Welt wendet dabei keine Regel an.
+///
 typedef struct
 {
     void *user_argument;
@@ -270,6 +277,8 @@ typedef struct
     void (*players_changed)(void *user_argument, const RAD_ClientWorld_t *world);
     void (*unit_destroyed)(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
                            RAD_ClientPosition_t position);
+    void (*unit_prepared)(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
+                          bool prepared);
 } RAD_ClientWorldObserver_t;
 
 ///

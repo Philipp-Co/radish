@@ -99,6 +99,7 @@ void RAD_IoNetUnitToClient(const RAD_NetUnit_t *unit, RAD_ClientUnit_t *out)
     out->deployed = unit->deployed;
     out->moved = unit->moved;
     out->attacked = unit->attacked;
+    out->prepared = unit->prepared;
 
     // RAD_ClientUnitAddMember meldet "changed" -- an einer Einheit ohne
     // Beobachter erreicht das niemanden. Mehr Mitglieder oder Waffen, als das
