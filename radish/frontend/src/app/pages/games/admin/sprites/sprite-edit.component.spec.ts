@@ -107,12 +107,20 @@ describe('SpriteEditComponent', () => {
   });
 
   describe('Atlas-Tabelle', () => {
-    it('hat 17 Zeilen: Drehen einmal fuer alle, die uebrigen Animationen je vier Richtungen', async () => {
+    it('hat 25 Zeilen: Drehen einmal fuer alle, die uebrigen Animationen je vier Richtungen', async () => {
       const el = await open();
       const rows = Array.from(el.querySelectorAll('tbody tr'));
-      expect(rows.length).toBe(17);
+      expect(rows.length).toBe(25);
       expect(rows.filter((row) => row.classList.contains('group')).map((row) => text(row.querySelector('td')!).trim()))
-        .toEqual(['Drehen', 'Zielen für alle Richtungen', 'Ziehen für alle Richtungen', 'Schießen für alle Richtungen', 'Zerstört für alle Richtungen']);
+        .toEqual([
+          'Drehen',
+          'Zielen für alle Richtungen',
+          'Ziehen für alle Richtungen',
+          'Schießen für alle Richtungen',
+          'Zerstört für alle Richtungen',
+          'Aufbauen (freiwillig) für alle Richtungen',
+          'Abbauen (freiwillig) für alle Richtungen',
+        ]);
     });
 
     it('belegt Zeilen aus gespeicherten Atlanten, die uebrigen mit Vorgaben', async () => {

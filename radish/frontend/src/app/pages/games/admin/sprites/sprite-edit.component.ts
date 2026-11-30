@@ -17,13 +17,19 @@ import {
 import { UnitSpriteService } from '../../../../core/unit-sprite.service';
 import { ImageLightboxComponent } from '../../../../shared/image-lightbox/image-lightbox.component';
 
-/** Die Animationen in der Reihenfolge der sprite.json, mit Bezeichnung. */
+/**
+ * Die Animationen in der Reihenfolge der sprite.json, mit Bezeichnung. Aufbau
+ * und Abbau sind freiwillig: bleiben ihre Zeilen ohne PNG, hat die Einheit
+ * keine -- belegt man sie, dann alle vier Richtungen.
+ */
 const ANIMATIONS: { animation: SpriteAnimation; label: string; rotation: boolean }[] = [
   { animation: 'turn', label: 'Drehen', rotation: true },
   { animation: 'aim', label: 'Zielen', rotation: true },
   { animation: 'move', label: 'Ziehen', rotation: false },
   { animation: 'fire', label: 'Schießen', rotation: false },
   { animation: 'destroyed', label: 'Zerstört', rotation: false },
+  { animation: 'prepare', label: 'Aufbauen (freiwillig)', rotation: false },
+  { animation: 'unprepare', label: 'Abbauen (freiwillig)', rotation: false },
 ];
 
 /** Die Blickrichtungen auf dem Bildschirm, wie in der sprite.json. */
@@ -738,7 +744,7 @@ export class SpriteEditComponent implements OnInit, OnDestroy {
   }
 }
 
-/** Die 17 Zeilen der Atlas-Tabelle, belegt aus den gespeicherten Atlanten. */
+/** Die 25 Zeilen der Atlas-Tabelle, belegt aus den gespeicherten Atlanten. */
 function buildRows(sprite: AdminSprite): AtlasRow[] {
   const saved = new Map(sprite.atlases.map((atlas) => [`${atlas.animation}:${atlas.facing}`, atlas]));
   const rows: AtlasRow[] = [];

@@ -33,14 +33,18 @@
 /// Waehrend MOVING und WRECK gehoert ihr Platz ihr selbst
 /// (RAD_IsoEntityHoldsPosition): sie steht zwischen zwei Feldern oder brennt
 /// noch, nachdem die Welt ihre Einheit schon vergessen hat. AIMING dreht nur den
-/// Turm; dabei bleibt sie, wo sie ist.
+/// Turm; dabei bleibt sie, wo sie ist. PREPARING und UNPREPARING spielen auf
+/// der Stelle den Aufbau und den Abbau (RAD_IsoEntityPrepare,
+/// RAD_IsoEntityUnprepare).
 ///
 typedef enum
 {
     RAD_ISO_ENTITY_IDLE = 0,
     RAD_ISO_ENTITY_MOVING,
     RAD_ISO_ENTITY_AIMING,
-    RAD_ISO_ENTITY_WRECK
+    RAD_ISO_ENTITY_WRECK,
+    RAD_ISO_ENTITY_PREPARING,
+    RAD_ISO_ENTITY_UNPREPARING
 } RAD_IsoEntityActivity_t;
 
 typedef struct
@@ -60,16 +64,30 @@ typedef struct
     /// (RAD_IsoEntityMoveAlong, RAD_IsoEntityAim, RAD_IsoEntityDestroy). Bei
     /// RAD_ISO_ENTITY_IDLE ist "animation" NULL und alles darunter ungenutzt.
     ///
-    /// "start_ms" ist der Beginn -- eines Zuges, oder der Einschlag, der die
-    /// Figur zerstoert hat; "end_ms" das Ende eines Wracks; (to_x, to_y) das
-    /// Zielfeld eines Zuges.
+    /// "start_ms" ist der Beginn -- eines Zuges, eines Aufbaus oder Abbaus,
+    /// oder der Einschlag, der die Figur zerstoert hat; "end_ms" das Ende eines
+    /// Wracks, Aufbaus oder Abbaus; (to_x, to_y) das Zielfeld eines Zuges.
+    ///
+    /// "unprepare_ms": wie lange vor "start_ms" eines Zuges sie abbaut -- eine
+    /// vorbereitete Figur baut erst ab, dann faehrt sie (RAD_IsoEntityMoveAlong).
+    /// 0 ohne Abbau.
     ///
     RAD_IsoEntityActivity_t activity;
     RAD_UnitAnimation_t *animation;
     float start_ms;
     float end_ms;
+    float unprepare_ms;
     int32_t to_x;
     int32_t to_y;
+
+    ///
+    /// Ob sie vorbereitet dasteht (RAD_ClientUnit_t.prepared): dann zeigt sie
+    /// in Ruhe das letzte Bild ihres Aufbaus statt des Standbilds der Drehung --
+    /// wenn ihr Bild einen Aufbau hat. Gesetzt von der Iso-Map, wenn die Figur
+    /// aufs Feld kommt, und von RAD_IsoEntityPrepare und RAD_IsoEntityUnprepare;
+    /// ein Zug nimmt es ihr (RAD_IsoEntityMoveAlong).
+    ///
+    bool prepared;
 
     ///
     /// Wie die Figur aussieht: das Bild zu ihrem Bild-Schluessel
@@ -137,6 +155,10 @@ typedef struct
 /// (RAD_IsoUnitStepMs). Ein laufender Zug wird ersetzt, ein Zielen abgebrochen:
 /// der Turm laeuft zu Beginn nach vorn zurueck.
 ///
+/// Ist sie vorbereitet, baut sie davor auf der Stelle ab
+/// (RAD_ISO_UNIT_ANIMATION_UNPREPARE) und faehrt erst danach los; ohne Abbau in
+/// ihrem Bild faehrt sie gleich. Vorbereitet ist sie danach nicht mehr.
+///
 /// false, wenn kein Speicher da ist; dann steht die Figur still auf (to_x, to_y),
 /// als waere der Zug schon abgelaufen.
 ///
@@ -155,6 +177,22 @@ bool RAD_IsoEntityMoveAlong(RAD_IsoEntity_t *entity, const float *xs, const floa
 ///
 bool RAD_IsoEntityAim(RAD_IsoEntity_t *entity, bool has_target, int32_t target_x, int32_t target_y,
                       bool back, float hold_ms, float now_ms, float *fire_ms);
+
+///
+/// Die Figur ist jetzt vorbereitet (RAD_IsoEntity_t.prepared): steht sie still,
+/// spielt sie ab "now_ms" ihren Aufbau (RAD_ISO_UNIT_ANIMATION_PREPARE), sonst
+/// gilt es, sobald sie wieder still steht. Ohne Aufbau in ihrem Bild wechselt
+/// sie gleich. War sie es schon, geschieht nichts.
+///
+void RAD_IsoEntityPrepare(RAD_IsoEntity_t *entity, float now_ms);
+
+///
+/// Die Figur ist nicht mehr vorbereitet: steht sie still, spielt sie ab
+/// "now_ms" ihren Abbau (RAD_ISO_UNIT_ANIMATION_UNPREPARE); ein laufender
+/// Aufbau bricht ab. Ohne Abbau in ihrem Bild wechselt sie gleich. War sie es
+/// nicht -- auch weil ein Zug den Abbau schon gespielt hat --, geschieht nichts.
+///
+void RAD_IsoEntityUnprepare(RAD_IsoEntity_t *entity, float now_ms);
 
 ///
 /// Laesst die Figur ab "impact_ms" ihre Zerstoerung zeigen und bis "end_ms"
@@ -183,7 +221,8 @@ bool RAD_IsoEntityHoldsPosition(const RAD_IsoEntity_t *entity);
 
 ///
 /// Ob auf die Figur zu warten ist, bevor die naechste Nachricht vom Server
-/// drankommt (RAD_IsoMapViewIsBusy): ein Zug, ein Schuss, eine Zerstoerung. Ein
+/// drankommt (RAD_IsoMapViewIsBusy): ein Zug, ein Schuss, eine Zerstoerung,
+/// ein Aufbau oder Abbau. Ein
 /// Zielen ohne Schuss ist die Vorschau aus dem Kontextmenue und zaehlt nicht.
 ///
 bool RAD_IsoEntityIsBusy(const RAD_IsoEntity_t *entity);
@@ -201,7 +240,8 @@ void RAD_IsoEntityRestingPlace(const RAD_IsoEntity_t *entity, int32_t *x, int32_
 ///
 /// Mit Bild (entity->sprite) das Einzelbild ihrer Blickrichtung aus dem Atlas
 /// der Drehung, waehrend einer Drehung das dazwischen, waehrend einer Folge
-/// (entity->sequence) deren Bild, beim Zielen das aus dessen Atlas
+/// (entity->sequence) deren Bild, beim Zielen das aus dessen Atlas, vorbereitet
+/// in Ruhe das letzte Bild ihres Aufbaus
 /// (view/rendering/iso_unit_images.h), so gesetzt, dass die Figur
 /// auf der Mitte der Raute steht; darunter ein weicher, flacher Schatten, wenn das Bild
 /// keinen eigenen mitbringt. Unter allem ein Ring in der Farbe ihres Besitzers

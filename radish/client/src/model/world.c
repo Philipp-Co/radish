@@ -14,6 +14,8 @@ typedef void (*RAD_ClientWorldAttackRejected_t)(void *user_argument, const RAD_C
 typedef void (*RAD_ClientWorldPlayersChanged_t)(void *user_argument, const RAD_ClientWorld_t *world);
 typedef void (*RAD_ClientWorldUnitDestroyed_t)(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
                                                RAD_ClientPosition_t position);
+typedef void (*RAD_ClientWorldUnitPrepared_t)(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
+                                              bool prepared);
 
 static bool RAD_ClientWorldInBounds(int32_t x, int32_t y)
 {
@@ -119,6 +121,21 @@ static void RAD_ClientWorldNotifyUnitDestroyed(const RAD_ClientWorld_t *world, R
         if(callback != NULL)
         {
             callback(observer->user_argument, world, unit, position);
+        }
+    }
+}
+
+static void RAD_ClientWorldNotifyUnitPrepared(const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit, bool prepared)
+{
+    const RAD_ModelObservable_t observable = world->observable;
+
+    for(uint32_t i = 0; i < observable.number_of_observers; ++i)
+    {
+        const RAD_ModelObserver_t *observer = &observable.observers[i];
+        const RAD_ClientWorldUnitPrepared_t callback = (RAD_ClientWorldUnitPrepared_t)observer->callbacks[RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED];
+        if(callback != NULL)
+        {
+            callback(observer->user_argument, world, unit, prepared);
         }
     }
 }
@@ -298,6 +315,7 @@ bool RAD_ClientWorldAddUnit(RAD_ClientWorld_t *world, const RAD_ClientUnit_t *un
     }
 
     RAD_ClientUnit_t *stored = RAD_ClientUnitRepositoryFind(&world->units, unit->id);
+    const bool known = (stored != NULL);
     if(stored == NULL)
     {
         stored = RAD_ClientUnitRepositoryCreate(&world->units, unit->id, unit->owner, unit->name);
@@ -309,7 +327,15 @@ bool RAD_ClientWorldAddUnit(RAD_ClientWorld_t *world, const RAD_ClientUnit_t *un
 
     // Wie in RAD_ClientWorldAddReserveUnit: eine neue Einheit hat noch keine
     // Beobachter, eine bekannte meldet so, dass sie ersetzt wurde.
+    const bool was_prepared = stored->prepared;
     RAD_ClientUnitAssign(stored, unit);
+
+    // Nur der Wechsel einer bekannten Einheit: eine neue ist schon so, wie sie
+    // ist (world.h, "unit_prepared").
+    if(known && (was_prepared != unit->prepared))
+    {
+        RAD_ClientWorldNotifyUnitPrepared(world, unit->id, unit->prepared);
+    }
     return true;
 }
 
@@ -654,7 +680,8 @@ bool RAD_ClientWorldSubscribe(const RAD_ClientWorld_t *world, RAD_ClientWorldObs
             [RAD_CLIENT_WORLD_EVENT_UNIT_ATTACKED] = (RAD_ModelCallback_t)observer.unit_attacked,
             [RAD_CLIENT_WORLD_EVENT_ATTACK_REJECTED] = (RAD_ModelCallback_t)observer.attack_rejected,
             [RAD_CLIENT_WORLD_EVENT_PLAYERS_CHANGED] = (RAD_ModelCallback_t)observer.players_changed,
-            [RAD_CLIENT_WORLD_EVENT_UNIT_DESTROYED] = (RAD_ModelCallback_t)observer.unit_destroyed
+            [RAD_CLIENT_WORLD_EVENT_UNIT_DESTROYED] = (RAD_ModelCallback_t)observer.unit_destroyed,
+            [RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED] = (RAD_ModelCallback_t)observer.unit_prepared
         }
     };
     return RAD_ModelObservableSubscribe(RAD_ModelObservableOf(&world->observable), &generic);

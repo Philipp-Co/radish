@@ -10,6 +10,7 @@ Asset-Manifest (publishing.py).
 from collections.abc import Iterable
 
 from api.models import (
+    OPTIONAL_ANIMATIONS,
     ROTATIONS,
     SPRITE_FPS_MAX,
     SPRITE_FRAMES_MAX,
@@ -22,8 +23,8 @@ from api.models import (
 # Die Blickrichtungen in der Reihenfolge des Clients (RAD_IsoFacing_t).
 FACINGS: tuple[str, ...] = (SpriteFacing.SW, SpriteFacing.SE, SpriteFacing.NE, SpriteFacing.NW)
 
-# Jeder Atlas, den ein Bild braucht: die Drehung einmal, jede andere Animation
-# je Blickrichtung -- 17, wie RAD_ISO_UNIT_ATLASES im Client.
+# Jeder Atlas, den ein Bild braucht: die Drehung einmal, jede andere
+# Pflichtanimation je Blickrichtung -- 17.
 REQUIRED_ATLASES: tuple[tuple[str, str], ...] = (
     (SpriteAnimation.TURN, SpriteFacing.NONE),
     *(
@@ -31,6 +32,13 @@ REQUIRED_ATLASES: tuple[tuple[str, str], ...] = (
         for animation in (SpriteAnimation.AIM, SpriteAnimation.MOVE, SpriteAnimation.FIRE, SpriteAnimation.DESTROYED)
         for facing in FACINGS
     ),
+)
+
+# Die Atlanten, die ein Bild haben darf: Aufbau und Abbau (OPTIONAL_ANIMATIONS)
+# je Blickrichtung, je Animation ganz oder gar nicht. Mit ihnen 25 Plaetze, wie
+# RAD_ISO_UNIT_ATLASES im Client.
+OPTIONAL_ATLASES: tuple[tuple[str, str], ...] = tuple(
+    (animation, facing) for animation in OPTIONAL_ANIMATIONS for facing in FACINGS
 )
 
 
@@ -115,11 +123,30 @@ def sprite_problems(sprite: UnitSprite, atlases: Iterable[UnitSpriteAtlas] | Non
         atlases = sprite.atlases.select_related("image").defer("image__data")
     by_slot: dict[tuple[str, str], UnitSpriteAtlas] = {(a.animation, a.facing): a for a in atlases}
 
-    problems: list[str] = []
-    slot: tuple[str, str]
-    for slot in REQUIRED_ATLASES:
-        problems += _slot_problems(*slot, by_slot.pop(slot, None))
+    problems: list[str] = _slots_problems(REQUIRED_ATLASES, by_slot) + _all_optional_problems(by_slot)
     return problems + [_extra_atlas(*slot) for slot in by_slot]
+
+
+def _slots_problems(slots: Iterable[tuple[str, str]], by_slot: dict[tuple[str, str], UnitSpriteAtlas]) -> list[str]:
+    """Was an diesen Plaetzen fehlt oder nicht stimmt; was sie belegen, nehmen sie aus "by_slot"."""
+    return [problem for slot in slots for problem in _slot_problems(*slot, by_slot.pop(slot, None))]
+
+
+def _all_optional_problems(by_slot: dict[tuple[str, str], UnitSpriteAtlas]) -> list[str]:
+    """Was an den freiwilligen Animationen fehlt oder nicht stimmt, die das Bild nennt."""
+    return [problem for animation in OPTIONAL_ANIMATIONS for problem in _optional_problems(animation, by_slot)]
+
+
+def _optional_problems(animation: str, by_slot: dict[tuple[str, str], UnitSpriteAtlas]) -> list[str]:
+    """
+    Eine freiwillige Animation: nennt das Bild sie, braucht sie alle vier
+    Richtungen; nennt es keine, fehlt nichts. Was sie belegt, nimmt sie aus
+    "by_slot".
+    """
+    slots: list[tuple[str, str]] = [(animation, facing) for facing in FACINGS]
+    if not any(slot in by_slot for slot in slots):
+        return []
+    return _slots_problems(slots, by_slot)
 
 
 def _extra_atlas(animation: str, facing: str) -> str:

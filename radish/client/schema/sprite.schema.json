@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://radish.local/schema/sprite.schema.json",
   "title": "radish Einheiten-Sprite",
-  "description": "Die Animationen einer Figur und wie ihre Atlanten aufgeteilt sind. Liegt als assets/units/<schluessel>/sprite.json neben ihren PNGs; den Schluessel nennt der Einheitentyp im Katalog (UnitType.sprite). Jede Figur bietet alle Animationen an -- fehlt eine, laedt der Client die Figur nicht und zeichnet ein Rechteck. Gelesen wird in feste Puffer (client/src/include/radish/rendering/iso_unit_sprite.h); was die Grenzen hier ueberschreitet, weist der Client ab. Dieselben Regeln prueft er beim Laden selbst, dazu was ein Schema nicht ausdruecken kann (key_frames aufsteigend und kleiner als frame_count).",
+  "description": "Die Animationen einer Figur und wie ihre Atlanten aufgeteilt sind. Liegt als assets/units/<schluessel>/sprite.json neben ihren PNGs; den Schluessel nennt der Einheitentyp im Katalog (UnitType.sprite). Jede Figur bietet alle Pflichtanimationen an -- fehlt eine, laedt der Client die Figur nicht und zeichnet ein Rechteck. Aufbau und Abbau (prepare, unprepare) sind freiwillig. Gelesen wird in feste Puffer (client/src/include/radish/rendering/iso_unit_sprite.h); was die Grenzen hier ueberschreitet, weist der Client ab. Dieselben Regeln prueft er beim Laden selbst, dazu was ein Schema nicht ausdruecken kann (key_frames aufsteigend und kleiner als frame_count).",
   "type": "object",
   "required": ["version", "animations", "anchor", "draw_width"],
   "additionalProperties": false,
@@ -17,7 +17,9 @@
         "aim":       { "description": "Zielen bei fester Blickrichtung: je Blickrichtung eine volle Drehung.", "$ref": "#/$defs/per_facing_rotation" },
         "move":      { "description": "Ein Schritt von Feld zu Feld; laeuft in Schleife, solange die Figur zieht.", "$ref": "#/$defs/per_facing_sequence" },
         "fire":      { "description": "Der Schuss; laeuft einmal, danach wieder das Standbild.", "$ref": "#/$defs/per_facing_sequence" },
-        "destroyed": { "description": "Die Zerstoerung; laeuft einmal, das letzte Bild bleibt stehen.", "$ref": "#/$defs/per_facing_sequence" }
+        "destroyed": { "description": "Die Zerstoerung; laeuft einmal, das letzte Bild bleibt stehen.", "$ref": "#/$defs/per_facing_sequence" },
+        "prepare":   { "description": "Freiwillig: der Aufbau, wenn die Einheit vorbereitet ist; laeuft einmal, das letzte Bild ist das Standbild der vorbereiteten Figur. Fehlt er, wechselt sie ohne Animation.", "$ref": "#/$defs/per_facing_sequence" },
+        "unprepare": { "description": "Freiwillig: der Abbau, bevor eine vorbereitete Einheit zieht; laeuft einmal, danach wieder das Standbild der Drehung. Fehlt er, wechselt sie ohne Animation.", "$ref": "#/$defs/per_facing_sequence" }
       }
     },
     "anchor": {

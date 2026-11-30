@@ -12,6 +12,7 @@ void test_sprite_weist_die_ungueltigen_beispiele_ab(void);
 void test_sprite_prueft_die_schluesselbilder(void);
 void test_sprite_grenzen_und_fehler_lassen_die_ausgabe_stehen(void);
 void test_sprite_atlanten_je_animation_und_richtung(void);
+void test_sprite_aufbau_und_abbau_sind_freiwillig(void);
 void test_sprite_schluessel_und_pfad(void);
 void test_sprite_bilder_einer_folge(void);
 
@@ -44,6 +45,7 @@ int main(void)
     RUN_TEST(test_sprite_prueft_die_schluesselbilder);
     RUN_TEST(test_sprite_grenzen_und_fehler_lassen_die_ausgabe_stehen);
     RUN_TEST(test_sprite_atlanten_je_animation_und_richtung);
+    RUN_TEST(test_sprite_aufbau_und_abbau_sind_freiwillig);
     RUN_TEST(test_sprite_schluessel_und_pfad);
     RUN_TEST(test_sprite_bilder_einer_folge);
 

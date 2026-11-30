@@ -597,6 +597,10 @@ static void RAD_IsoMapSetEntity(RAD_IsoMap_t *map, int32_t x, int32_t y, const R
             return;
         }
         entity->facing = RAD_ISO_FACING_X_MINUS;
+        // Wie sie aufs Feld kommt, so steht sie da -- ohne Aufbau. Danach
+        // fuehrt die Figur es selbst (RAD_IsoEntityPrepare, RAD_IsoEntityMoveAlong):
+        // waehrend eines Zuges ist sie es schon nicht mehr, die Einheit noch.
+        entity->prepared = unit->prepared;
     }
 
     // Eine Figur, die gerade zieht, steht nicht da, wo das Feld sie meldet:

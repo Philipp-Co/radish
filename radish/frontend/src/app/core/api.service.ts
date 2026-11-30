@@ -346,8 +346,11 @@ export interface CatalogFilter {
   search?: string;
 }
 
-/** Animationen eines Einheitenbildes, wie in der sprite.json. */
-export type SpriteAnimation = 'turn' | 'aim' | 'move' | 'fire' | 'destroyed';
+/**
+ * Animationen eines Einheitenbildes, wie in der sprite.json. Aufbau und Abbau
+ * ('prepare', 'unprepare') sind freiwillig: ohne sie hat die Einheit keine.
+ */
+export type SpriteAnimation = 'turn' | 'aim' | 'move' | 'fire' | 'destroyed' | 'prepare' | 'unprepare';
 /** Blickrichtung auf dem Bildschirm; leer bei der Drehung (ein Atlas fuer alle). */
 export type SpriteFacing = '' | 'sw' | 'se' | 'ne' | 'nw';
 

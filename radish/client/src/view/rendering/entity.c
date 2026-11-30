@@ -189,6 +189,19 @@ void RAD_RenderIsoEntity(SDL_Renderer *renderer, const RAD_IsoEntity_t *entity, 
         atlas = RAD_IsoUnitAimAtlas(entity->facing);
         frame = RAD_IsoUnitAimFrame(entity->sprite, entity->facing, entity->aim_angle);
     }
+    else if(entity->prepared)
+    {
+        // Vorbereitet in Ruhe: das letzte Bild des Aufbaus. Ohne Aufbau im
+        // Bild bleibt das Standbild der Drehung.
+        RAD_IsoUnitAtlas_t prepared_atlas = RAD_ISO_UNIT_ATLAS_TURN;
+        const int32_t prepared_frame = RAD_IsoUnitLastFrameOf(entity->sprite, RAD_ISO_UNIT_ANIMATION_PREPARE,
+                                                              entity->facing, &prepared_atlas);
+        if(prepared_frame >= 0)
+        {
+            atlas = prepared_atlas;
+            frame = prepared_frame;
+        }
+    }
 
     SDL_Texture *texture = RAD_IsoUnitAtlasTexture(entity->sprite, atlas);
     SDL_Rect source, target;
@@ -286,12 +299,20 @@ bool RAD_IsoEntityMoveAlong(RAD_IsoEntity_t *entity, const float *xs, const floa
                                    : RAD_IsoFacingOf((count > 1) ? xs[1] - xs[0] : 0.0f,
                                                      (count > 1) ? ys[1] - ys[0] : 0.0f, entity->facing);
 
+    // Vorbereitet: erst abbauen, dann fahren. Der Zug beginnt um die Dauer des
+    // Abbaus spaeter; davor zeigt RAD_IsoEntityUpdate den Abbau.
+    const float unprepare_ms = entity->prepared
+                               ? RAD_IsoUnitSequenceMsOf(entity->sprite, RAD_ISO_UNIT_ANIMATION_UNPREPARE, facing)
+                               : 0.0f;
+    entity->prepared = false;
+
     RAD_IsoEntityStop(entity);
     entity->activity = RAD_ISO_ENTITY_MOVING;
-    entity->start_ms = now_ms;
+    entity->start_ms = now_ms + unprepare_ms;
+    entity->unprepare_ms = unprepare_ms;
     entity->to_x = to_x;
     entity->to_y = to_y;
-    entity->animation = RAD_CreateUnitAnimation(xs, ys, count, facing, entity->aim_angle, now_ms,
+    entity->animation = RAD_CreateUnitAnimation(xs, ys, count, facing, entity->aim_angle, entity->start_ms,
                                                 RAD_IsoUnitStepMs(entity->sprite),
                                                 RAD_IsoUnitTurnMs(entity->sprite),
                                                 RAD_IsoUnitAimMs(entity->sprite));
@@ -357,6 +378,72 @@ bool RAD_IsoEntityAim(RAD_IsoEntity_t *entity, bool has_target, int32_t target_x
     return back && RAD_UnitAnimationFireMs(entity->animation, fire_ms);
 }
 
+///
+/// Spielt die Folge "animation" einmal auf der Stelle ab "now_ms" als
+/// "activity" -- wenn die Figur still steht und ihr Bild die Folge hat. Sonst
+/// geschieht nichts, und der neue Zustand gilt ohne Animation.
+///
+static void RAD_IsoEntityPlayInPlace(RAD_IsoEntity_t *entity, RAD_IsoEntityActivity_t activity,
+                                     RAD_IsoUnitAnimation_t animation, float now_ms)
+{
+    const float duration_ms = RAD_IsoUnitSequenceMsOf(entity->sprite, animation, entity->facing);
+    if((entity->activity != RAD_ISO_ENTITY_IDLE) || (duration_ms <= 0.0f))
+    {
+        return;
+    }
+    entity->activity = activity;
+    entity->start_ms = now_ms;
+    entity->end_ms = now_ms + duration_ms;
+}
+
+void RAD_IsoEntityPrepare(RAD_IsoEntity_t *entity, float now_ms)
+{
+    if(entity->prepared)
+    {
+        return;
+    }
+    entity->prepared = true;
+    RAD_IsoEntityPlayInPlace(entity, RAD_ISO_ENTITY_PREPARING, RAD_ISO_UNIT_ANIMATION_PREPARE, now_ms);
+}
+
+void RAD_IsoEntityUnprepare(RAD_IsoEntity_t *entity, float now_ms)
+{
+    if(!entity->prepared)
+    {
+        return;
+    }
+    entity->prepared = false;
+
+    // Ein Aufbau, der noch laeuft, bricht ab; der Abbau beginnt dort.
+    if(entity->activity == RAD_ISO_ENTITY_PREPARING)
+    {
+        entity->sequence_active = false;
+        RAD_IsoEntityStop(entity);
+    }
+    RAD_IsoEntityPlayInPlace(entity, RAD_ISO_ENTITY_UNPREPARING, RAD_ISO_UNIT_ANIMATION_UNPREPARE, now_ms);
+}
+
+///
+/// Bringt einen Aufbau oder Abbau auf "now_ms": die Folge "animation" ab
+/// "start_ms", bis "end_ms". Zurueck kommt die Aktivitaet, wenn sie zu Ende
+/// ist, sonst RAD_ISO_ENTITY_IDLE.
+///
+static RAD_IsoEntityActivity_t RAD_IsoEntityUpdateInPlace(RAD_IsoEntity_t *entity, RAD_IsoUnitAnimation_t animation,
+                                                          float now_ms)
+{
+    if(now_ms >= entity->end_ms)
+    {
+        const RAD_IsoEntityActivity_t finished = entity->activity;
+        entity->sequence_active = false;
+        RAD_IsoEntityStop(entity);
+        return finished;
+    }
+    entity->sequence_active = true;
+    entity->sequence = animation;
+    entity->sequence_ms = now_ms - entity->start_ms;
+    return RAD_ISO_ENTITY_IDLE;
+}
+
 void RAD_IsoEntityDestroy(RAD_IsoEntity_t *entity, float impact_ms, float end_ms)
 {
     RAD_IsoEntityStop(entity);
@@ -383,6 +470,16 @@ RAD_IsoEntityActivity_t RAD_IsoEntityUpdate(RAD_IsoEntity_t *entity, float now_m
             entity->turn_progress = state.turn_progress;
             entity->aim_angle = state.aim_angle;
             RAD_IsoEntityApplySequence(entity, &state, now_ms - entity->start_ms);
+
+            // Vor dem Zug der Abbau: auf der Stelle, ohne Drehung, die Folge
+            // ab ihrem Beginn "unprepare_ms" vor dem Zug.
+            if(now_ms < entity->start_ms)
+            {
+                entity->turning = false;
+                entity->sequence_active = true;
+                entity->sequence = RAD_ISO_UNIT_ANIMATION_UNPREPARE;
+                entity->sequence_ms = now_ms - (entity->start_ms - entity->unprepare_ms);
+            }
 
             if(!RAD_UnitAnimationIsFinished(entity->animation, now_ms))
             {
@@ -432,6 +529,12 @@ RAD_IsoEntityActivity_t RAD_IsoEntityUpdate(RAD_IsoEntity_t *entity, float now_m
             entity->sequence_ms = now_ms - entity->start_ms;
             return RAD_ISO_ENTITY_IDLE;
 
+        case RAD_ISO_ENTITY_PREPARING:
+            return RAD_IsoEntityUpdateInPlace(entity, RAD_ISO_UNIT_ANIMATION_PREPARE, now_ms);
+
+        case RAD_ISO_ENTITY_UNPREPARING:
+            return RAD_IsoEntityUpdateInPlace(entity, RAD_ISO_UNIT_ANIMATION_UNPREPARE, now_ms);
+
         case RAD_ISO_ENTITY_IDLE:
         default:
             return RAD_ISO_ENTITY_IDLE;
@@ -450,6 +553,8 @@ bool RAD_IsoEntityIsBusy(const RAD_IsoEntity_t *entity)
     {
         case RAD_ISO_ENTITY_MOVING:
         case RAD_ISO_ENTITY_WRECK:
+        case RAD_ISO_ENTITY_PREPARING:
+        case RAD_ISO_ENTITY_UNPREPARING:
             return true;
 
         // Ein Zielen ohne Schuss ist die Vorschau aus dem Kontextmenue.

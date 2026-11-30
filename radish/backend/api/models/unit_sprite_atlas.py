@@ -8,9 +8,10 @@ from api.models.unit_sprite_image import UnitSpriteImage
 
 class SpriteAnimation(models.TextChoices):
     """
-    Was eine Figur kann -- jede bietet alle an (RAD_IsoUnitAnimation_t im
-    Client). TURN und AIM sind Drehungen mit Schluesselbildern, die uebrigen
-    Folgen mit Bildern je Sekunde.
+    Was eine Figur kann (RAD_IsoUnitAnimation_t im Client). Jede bietet alle
+    an, bis auf Aufbau und Abbau (OPTIONAL_ANIMATIONS): eine Figur ohne sie hat
+    einfach keine. TURN und AIM sind Drehungen mit Schluesselbildern, die
+    uebrigen Folgen mit Bildern je Sekunde.
     """
 
     TURN = "turn", "Drehen"
@@ -18,7 +19,13 @@ class SpriteAnimation(models.TextChoices):
     MOVE = "move", "Ziehen"
     FIRE = "fire", "Schiessen"
     DESTROYED = "destroyed", "Zerstoert"
+    PREPARE = "prepare", "Aufbauen"
+    UNPREPARE = "unprepare", "Abbauen"
 
+
+# Was eine Figur weglassen darf. Nennt sie eine davon, dann in allen vier
+# Richtungen (api/domain/sprites/problems.py).
+OPTIONAL_ANIMATIONS: tuple[str, ...] = (SpriteAnimation.PREPARE, SpriteAnimation.UNPREPARE)
 
 # Die Drehungen; die uebrigen Animationen sind Folgen.
 ROTATIONS: frozenset[str] = frozenset({SpriteAnimation.TURN, SpriteAnimation.AIM})

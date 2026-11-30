@@ -8,8 +8,8 @@
 #include <jsmn.h>
 
 ///
-/// Die Tokens einer Datei. Statisch statt auf dem Stapel: 384 Tokens sind gut
-/// 6 KB, und der Heap ist tabu (iso_unit_sprite.h).
+/// Die Tokens einer Datei. Statisch statt auf dem Stapel: 576 Tokens sind gut
+/// 9 KB, und der Heap ist tabu (iso_unit_sprite.h).
 ///
 static jsmntok_t rad_iso_unit_sprite_tokens[RAD_ISO_UNIT_SPRITE_TOKENS_MAX];
 
@@ -31,7 +31,7 @@ static const char *const RAD_ISO_UNIT_FACING_NAMES[RAD_ISO_FACINGS] = { "sw", "s
 /// RAD_IsoUnitAnimation_t.
 ///
 static const char *const RAD_ISO_UNIT_ANIMATION_NAMES[RAD_ISO_UNIT_ANIMATIONS] = {
-    "turn", "aim", "move", "fire", "destroyed"
+    "turn", "aim", "move", "fire", "destroyed", "prepare", "unprepare"
 };
 
 /// Wie in control/start_game.c: die Pflichtschluessel eines Objekts als Bits.
@@ -71,6 +71,25 @@ bool RAD_IsoUnitAnimationIsRotation(RAD_IsoUnitAnimation_t animation)
 bool RAD_IsoUnitAnimationLoops(RAD_IsoUnitAnimation_t animation)
 {
     return animation == RAD_ISO_UNIT_ANIMATION_MOVE;
+}
+
+bool RAD_IsoUnitAnimationIsOptional(RAD_IsoUnitAnimation_t animation)
+{
+    return (animation == RAD_ISO_UNIT_ANIMATION_PREPARE) || (animation == RAD_ISO_UNIT_ANIMATION_UNPREPARE);
+}
+
+bool RAD_IsoUnitSpriteHasAnimation(const RAD_IsoUnitSpriteInfo_t *info, RAD_IsoUnitAnimation_t animation)
+{
+    if((info == NULL) || (animation < 0) || (animation >= RAD_ISO_UNIT_ANIMATIONS))
+    {
+        return false;
+    }
+    if(!RAD_IsoUnitAnimationIsOptional(animation))
+    {
+        return true;
+    }
+    // Der Leser fuellt eine Animation ganz oder gar nicht: eine Richtung genuegt.
+    return info->atlases[RAD_IsoUnitAtlasOf(animation, RAD_ISO_FACING_X_MINUS)].file[0] != '\0';
 }
 
 // ---------------------------------------------------------------------------
@@ -426,7 +445,10 @@ static bool RAD_IsoUnitReadAnimations(const RAD_IsoUnitSpriteTokens_t *t, int32_
         }
         key = RAD_IsoUnitSubtreeEnd(t, key);
     }
-    return ok && (found == RAD_FOUND(RAD_ISO_UNIT_ANIMATIONS) - 1);
+    // Pflicht sind alle bis auf die freiwilligen; die stehen am Ende der
+    // Aufzaehlung (RAD_IsoUnitAnimationIsOptional).
+    const uint32_t required = RAD_FOUND(RAD_ISO_UNIT_ANIMATION_PREPARE) - 1;
+    return ok && ((found & required) == required);
 }
 
 static bool RAD_IsoUnitReadAnchor(const RAD_IsoUnitSpriteTokens_t *t, int32_t index, RAD_IsoUnitSpriteInfo_t *info)

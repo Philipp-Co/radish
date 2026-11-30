@@ -33,7 +33,8 @@
 /// (RAD_ISO_UNIT_ATLAS_TURN), deren vier Schluesselbilder zugleich die Standbilder
 /// sind (RAD_IsoUnitFacingFrame, RAD_IsoUnitTurnFrame), das Zielen je
 /// Blickrichtung (RAD_IsoUnitAimAtlas, RAD_IsoUnitAimFrame) und die Folgen fuer
-/// Ziehen, Schiessen und Zerstoertwerden (RAD_IsoUnitSequenceFrameOf). Alle
+/// Ziehen, Schiessen und Zerstoertwerden (RAD_IsoUnitSequenceFrameOf); Aufbau
+/// und Abbau nur, wenn das Bild sie nennt (RAD_IsoUnitHasAnimation). Alle
 /// Atlanten eines Bildes haben Zellen im selben Seitenverhaeltnis und die Figur
 /// an derselben Stelle darin.
 ///
@@ -167,6 +168,23 @@ int32_t RAD_IsoUnitSequenceFrameOf(RAD_IsoUnitSprite_t sprite, RAD_IsoUnitAnimat
 /// Millisekunden; 0, wenn das Bild nicht geladen ist oder es keine Folge ist.
 ///
 float RAD_IsoUnitSequenceMsOf(RAD_IsoUnitSprite_t sprite, RAD_IsoUnitAnimation_t animation, RAD_IsoFacing_t facing);
+
+///
+/// Ob "sprite" die Animation "animation" hat -- die Pflichtanimationen jedes
+/// geladene Bild, Aufbau und Abbau nur, wenn seine sprite.json sie nennt
+/// (RAD_IsoUnitAnimationIsOptional). false, wenn das Bild nicht geladen ist.
+///
+bool RAD_IsoUnitHasAnimation(RAD_IsoUnitSprite_t sprite, RAD_IsoUnitAnimation_t animation);
+
+///
+/// Das letzte Bild der Folge "animation" bei "facing" und ihr Atlas nach
+/// "atlas" -- das Standbild nach einer Folge, die einmal laeuft, etwa das der
+/// vorbereiteten Figur nach PREPARE. -1, wenn das Bild nicht geladen ist,
+/// "animation" keine Folge ist oder das Bild sie nicht hat; "atlas" bleibt dann
+/// unberuehrt.
+///
+int32_t RAD_IsoUnitLastFrameOf(RAD_IsoUnitSprite_t sprite, RAD_IsoUnitAnimation_t animation, RAD_IsoFacing_t facing,
+                               RAD_IsoUnitAtlas_t *atlas);
 
 ///
 /// Wo das Einzelbild "frame" im Atlas "atlas" von "sprite" liegt, nach
