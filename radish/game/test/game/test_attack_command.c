@@ -1068,3 +1068,84 @@ void test_kampf_wer_sieht_erfaehrt_mehr(void)
 
     abbauen();
 }
+
+///
+/// **Waffen, die Vorbereitung brauchen** (RAD_Weapon_t.requires_preparation):
+/// ohne Vorbereitung der Einheit erreichen sie kein Feld -- reicht sonst keine
+/// Waffe, ist der Angriff abgelehnt und zaehlt nicht.
+///
+void test_vorbereitung_ohne_sie_reicht_die_waffe_nicht(void)
+{
+    aufbauen();
+
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 3);
+    RAD_Unit_t *unit = RAD_WorldUnitById(&game->world, figur);
+    unit->members[0].weapons[0].requires_preparation = true;
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 4, 2));
+    greife_an(figur, 4, 2);
+    TEST_ASSERT_FALSE(hat_angegriffen(figur));
+
+    unit->conditions.prepared = 1;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    greife_an(figur, 4, 2);
+    TEST_ASSERT_TRUE(hat_angegriffen(figur));
+
+    abbauen();
+}
+
+///
+/// **Ohne Vorbereitung schweigt nur die Waffe, die sie braucht** -- still, ohne
+/// Eintrag im Ergebnis; die anderen feuern. Steht die Einheit einen Zug still,
+/// feuert sie mit, und der Angriff nimmt ihr die Vorbereitung nicht. Ein Zug
+/// nimmt sie, und die Waffe schweigt wieder.
+///
+void test_vorbereitung_nur_die_bereiten_waffen_feuern(void)
+{
+    aufbauen();
+    mitschreiben();
+    // Trifft nie: gezaehlt werden nur die Schuesse.
+    const RAD_UnitId_t angreifende = schuetze(2, 2, 11, 2, 0, 0);
+    ziel(4, 2, 1, 100, 11, 11);
+
+    RAD_Unit_t *unit = RAD_WorldUnitById(&game->world, angreifende);
+    unit->owner = angreifer;
+    unit->members[0].number_of_weapons = 2;
+    unit->members[0].weapons[1] = unit->members[0].weapons[0];
+    unit->members[0].weapons[1].shots = 7;
+    unit->members[0].weapons[1].requires_preparation = true;
+
+    // Nicht vorbereitet: nur die erste Waffe.
+    greife_an(angreifende, 4, 2);
+    TEST_ASSERT_EQUAL_INT(1, angriffe.attacked);
+    TEST_ASSERT_EQUAL_INT(2, angriffe.result.shots);
+    TEST_ASSERT_EQUAL_INT(1, angriffe.result.number_of_weapons);
+    TEST_ASSERT_EQUAL_INT(0, angriffe.result.weapons[0].weapon);
+
+    // Den Zug stillgestanden -- angegriffen zu haben, zaehlt nicht dagegen.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, angreifer));
+    TEST_ASSERT_TRUE(einheit(angreifende)->conditions.prepared);
+
+    greife_an(angreifende, 4, 2);
+    TEST_ASSERT_EQUAL_INT(2, angriffe.attacked);
+    TEST_ASSERT_EQUAL_INT(9, angriffe.result.shots);
+    TEST_ASSERT_EQUAL_INT(2, angriffe.result.number_of_weapons);
+    TEST_ASSERT_TRUE(einheit(angreifende)->conditions.prepared);
+
+    // Nach einem Schritt schweigt sie wieder.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, angreifer));
+    const RAD_Path_t weg = {
+        .steps_to = { { .x = 2, .y = 2 }, { .x = 2, .y = 3 } },
+        .number_of_steps = 2
+    };
+    RAD_Command_t move = {0};
+    TEST_ASSERT_TRUE(RAD_GameMoveUnit(game, angreifende, &weg, &move));
+    RAD_GameExecuteCommand(game, &move);
+    TEST_ASSERT_FALSE(einheit(angreifende)->conditions.prepared);
+
+    greife_an(angreifende, 4, 2);
+    TEST_ASSERT_EQUAL_INT(3, angriffe.attacked);
+    TEST_ASSERT_EQUAL_INT(2, angriffe.result.shots);
+
+    abbauen();
+}

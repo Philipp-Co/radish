@@ -3,7 +3,7 @@ import unittest
 from unittest import mock
 
 from api.domain.servers import instance_client
-from api.models import Equipment, Game, TerrainCode, TerrainType
+from api.models import Equipment, Game, TerrainCode, TerrainType, Weapon
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import SPIELSTART_SCHEMA, find_by
 
@@ -88,6 +88,20 @@ class InstanceClientTests(GameTestCase):
         soldier: instance_client.EntityDocument = find_by(entities, profil="Soldat")
         self.assertEqual((soldier["ruestung"], soldier["genauigkeit"]), (3, 4))
         self.assertEqual(soldier["waffen"][0]["max_reichweite"], 24)
+
+    def test_document_carries_preparation_of_weapon(self) -> None:
+        # Der Anfuehrer traegt ein Gewehr (squad_payload).
+        Weapon.objects.filter(pk=self.rifle.pk).update(requires_preparation=True)
+
+        guest: instance_client.PlayerDocument = instance_client.game_start_document(self.game)["spieldaten"][1]
+
+        entities: list[instance_client.EntityDocument] = guest["armee"]["einheiten"][0]["entitaeten"]
+        rifle: instance_client.WeaponDocument = find_by(entities, profil="Anfuehrer")["waffen"][0]
+        self.assertEqual(rifle["name"], "Gewehr")
+        self.assertTrue(rifle["vorbereitung"])
+        # Die anderen Waffen brauchen keine.
+        others = [w["vorbereitung"] for e in entities for w in e["waffen"] if w["name"] != "Gewehr"]
+        self.assertNotIn(True, others)
 
     def test_document_carries_sprite_of_unit_type(self) -> None:
         self.squad.sprite = "heavy_tank"

@@ -91,6 +91,10 @@ message NetWeapon
     uint32 min_range = 5;
     uint32 max_range = 6;
     uint32 penetration = 7;
+
+    // Die Waffe feuert nur, wenn ihre Einheit vorbereitet ist (NetUnit.prepared,
+    // RAD_Weapon_t.requires_preparation). Sonst schweigt sie im Angriff.
+    bool requires_preparation = 8;
 }
 
 // Ein Mitglied einer Einheit (RAD_UnitMember_t), mit seinem Profil und seinen

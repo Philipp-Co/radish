@@ -1120,7 +1120,9 @@ static void RAD_ContextMenuViewExtendPath(RAD_ContextMenuView_t *context_menu_vi
 
 ///
 /// Liest, wie weit die Waffen aller Mitglieder von "unit" reichen, nach
-/// "attack_ranges"; NULL: keine Waffen.
+/// "attack_ranges"; NULL: keine Waffen. Eine Waffe, die Vorbereitung braucht,
+/// reicht nur, wenn die Einheit vorbereitet ist -- wie im Spiel
+/// (control/attack_unit.c), sonst boete die Ansicht Ziele an, die der Server ablehnt.
 ///
 static void RAD_ContextMenuViewReadWeaponRanges(RAD_ContextMenuView_t *context_menu_view, const RAD_ClientUnit_t *unit)
 {
@@ -1135,6 +1137,10 @@ static void RAD_ContextMenuViewReadWeaponRanges(RAD_ContextMenuView_t *context_m
         const RAD_ClientMember_t *member = &unit->members[m];
         for(uint32_t w = 0; w < member->number_of_weapons && w < RAD_CLIENT_MEMBER_WEAPONS_MAX; w++)
         {
+            if(member->weapons[w].requires_preparation && !unit->prepared)
+            {
+                continue;
+            }
             context_menu_view->attack_ranges[context_menu_view->attack_range_count++] = (RAD_ContextMenuViewWeaponRange_t){
                 .min_range = member->weapons[w].min_range,
                 .max_range = member->weapons[w].max_range

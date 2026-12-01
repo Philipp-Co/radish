@@ -53,6 +53,8 @@ void test_kampf_die_letzte_einheit_faellt_und_das_spiel_endet(void);
 void test_kampf_jede_waffe_in_reichweite_feuert(void);
 void test_kampf_zaehlt_je_waffe(void);
 void test_kampf_nach_dem_fall_keine_waffe_mehr(void);
+void test_vorbereitung_ohne_sie_reicht_die_waffe_nicht(void);
+void test_vorbereitung_nur_die_bereiten_waffen_feuern(void);
 void test_kampf_auf_ein_leeres_feld_wird_nicht_gewuerfelt(void);
 void test_kampf_trifft_auch_eigene_einheiten(void);
 void test_kampf_derselbe_seed_derselbe_kampf(void);
@@ -195,6 +197,8 @@ int main(void)
     RUN_TEST(test_kampf_jede_waffe_in_reichweite_feuert);
     RUN_TEST(test_kampf_zaehlt_je_waffe);
     RUN_TEST(test_kampf_nach_dem_fall_keine_waffe_mehr);
+    RUN_TEST(test_vorbereitung_ohne_sie_reicht_die_waffe_nicht);
+    RUN_TEST(test_vorbereitung_nur_die_bereiten_waffen_feuern);
     RUN_TEST(test_kampf_auf_ein_leeres_feld_wird_nicht_gewuerfelt);
     RUN_TEST(test_kampf_trifft_auch_eigene_einheiten);
     RUN_TEST(test_kampf_derselbe_seed_derselbe_kampf);

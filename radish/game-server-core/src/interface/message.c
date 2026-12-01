@@ -400,6 +400,7 @@ static void RAD_NetUnitFromUnit(const RAD_Unit_t *unit, RAD_NetUnitStorage_t *st
             net_weapon->min_range = RAD_NetUnsigned(weapon->min_range);
             net_weapon->max_range = RAD_NetUnsigned(weapon->max_range);
             net_weapon->penetration = RAD_NetUnsigned(weapon->penetration);
+            net_weapon->requires_preparation = weapon->requires_preparation;
             storage->weapon_pointers[m][w] = net_weapon;
         }
         net_member->n_weapons = number_of_weapons;

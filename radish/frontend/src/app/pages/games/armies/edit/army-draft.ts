@@ -298,7 +298,8 @@ export function mayCarry(entry: ProfileRestricted, type: UnitType, profile: Enti
 export function weaponStats(weapon: Weapon): string {
   return (
     `S ${weapon.shots} · ST ${weapon.strength} · RW ${rangeLabel(weapon)} · ` +
-    `DK ${weapon.armor_penetration}`
+    `DK ${weapon.armor_penetration}` +
+    (weapon.requires_preparation ? ' · Vorbereitung' : '')
   );
 }
 

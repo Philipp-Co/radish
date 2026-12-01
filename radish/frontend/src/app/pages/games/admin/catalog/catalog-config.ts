@@ -157,6 +157,12 @@ export const CATALOG_MODELS: CatalogModel[] = [
       { key: 'min_range', label: 'Min. Reichweite', type: 'number' },
       { key: 'max_range', label: 'Max. Reichweite', type: 'number' },
       { key: 'armor_penetration', label: 'Durchschlag', type: 'number' },
+      {
+        key: 'requires_preparation',
+        label: 'Braucht Vorbereitung',
+        type: 'checkbox',
+        hint: 'Feuert nur, wenn die Einheit einen ganzen Zug stillgestanden hat.',
+      },
       { key: 'cost', label: 'Kosten', type: 'number' },
     ],
     blank: () => ({
@@ -166,6 +172,7 @@ export const CATALOG_MODELS: CatalogModel[] = [
       min_range: 0,
       max_range: null,
       armor_penetration: null,
+      requires_preparation: false,
       cost: null,
       weapon_class: 'standard',
     }),

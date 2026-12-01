@@ -795,6 +795,7 @@ static RAD_NetCodecResult_t RAD_NetFillUnit(RAD_NetUnit_t *out, const NetUnit *u
             net_weapon->min_range = weapon->min_range;
             net_weapon->max_range = weapon->max_range;
             net_weapon->penetration = weapon->penetration;
+            net_weapon->requires_preparation = weapon->requires_preparation;
         }
         net_member->number_of_weapons = (uint32_t)member->n_weapons;
     }

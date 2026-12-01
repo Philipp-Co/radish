@@ -45,9 +45,14 @@
 /// **Die Sicht** versperren Gelaende (RAD_Terrain_t.blocks_sight) und Einheiten
 /// auf den Feldern zwischen Schuetze und Ziel (RAD_GameHasLineOfSight).
 ///
+/// **Eine Waffe, die Vorbereitung braucht** (RAD_Weapon_t.requires_preparation),
+/// feuert nur, wenn ihre Einheit vorbereitet ist (RAD_Unit_t.conditions.prepared).
+/// Sonst schweigt sie still wie eine ausser Reichweite -- und erreicht auch fuer
+/// die Regel kein Feld. Der Angriff selbst nimmt der Einheit die Vorbereitung nicht.
+///
 
 static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y);
-static bool RAD_GameWeaponReaches(const RAD_Weapon_t *weapon, int32_t distance);
+static bool RAD_GameWeaponMayFire(const RAD_Unit_t *unit, const RAD_Weapon_t *weapon, int32_t distance);
 static bool RAD_GameTileBlocksSight(const RAD_Game_t *game, int32_t x, int32_t y);
 static void RAD_GameFireShot(RAD_Game_t *game, const RAD_UnitMember_t *shooter, const RAD_Weapon_t *weapon,
                              RAD_Unit_t *target, RAD_AttackWeaponResult_t *counts);
@@ -182,7 +187,7 @@ void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *at
         for(int32_t w = 0; (target != NULL) && (w < shooter->number_of_weapons) && (w < RAD_UNIT_MAX_WEAPONS); ++w)
         {
             const RAD_Weapon_t *weapon = &shooter->weapons[w];
-            if(!RAD_GameWeaponReaches(weapon, distance) || (weapon->shots <= 0))
+            if(!RAD_GameWeaponMayFire(unit, weapon, distance) || (weapon->shots <= 0))
             {
                 continue;
             }
@@ -298,7 +303,8 @@ static void RAD_GameRemoveMember(RAD_Unit_t *unit, int32_t member)
 ///
 /// Reicht wenigstens eine Waffe eines Mitglieds von "unit" bis (x, y)? Die
 /// Entfernung in Feldern waagerecht plus senkrecht, zwischen min_range und
-/// max_range der Waffe (RAD_GameCheckAttack). Das eigene Feld nie.
+/// max_range der Waffe (RAD_GameCheckAttack). Das eigene Feld nie. Eine Waffe,
+/// die Vorbereitung braucht, nur, wenn die Einheit vorbereitet ist.
 ///
 static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y)
 {
@@ -313,7 +319,7 @@ static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y)
         const RAD_UnitMember_t *member = &unit->members[m];
         for(int32_t w = 0; (w < member->number_of_weapons) && (w < RAD_UNIT_MAX_WEAPONS); ++w)
         {
-            if(RAD_GameWeaponReaches(&member->weapons[w], distance))
+            if(RAD_GameWeaponMayFire(unit, &member->weapons[w], distance))
             {
                 return true;
             }
@@ -323,8 +329,16 @@ static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y)
     return false;
 }
 
-static bool RAD_GameWeaponReaches(const RAD_Weapon_t *weapon, int32_t distance)
+///
+/// Darf "weapon" von "unit" auf ein Feld "distance" Felder weit feuern? Sie muss
+/// reichen, und braucht sie Vorbereitung, muss die Einheit vorbereitet sein.
+///
+static bool RAD_GameWeaponMayFire(const RAD_Unit_t *unit, const RAD_Weapon_t *weapon, int32_t distance)
 {
+    if(weapon->requires_preparation && !unit->conditions.prepared)
+    {
+        return false;
+    }
     return (distance >= weapon->min_range) && (distance <= weapon->max_range);
 }
 

@@ -102,7 +102,8 @@ typedef enum
     /// Die Einheit hat in diesem Zug schon angegriffen (RAD_Unit_t.turn).
     RAD_GAME_ERROR_UNIT_ALREADY_ATTACKED,
 
-    /// Keine Waffe der Einheit reicht bis zum Ziel (RAD_GameCheckAttack).
+    /// Keine Waffe der Einheit reicht bis zum Ziel (RAD_GameCheckAttack) -- auch
+    /// wenn nur eine reichte, die Vorbereitung braucht, und die Einheit es nicht ist.
     RAD_GAME_ERROR_TARGET_OUT_OF_RANGE,
 
     /// Das Feld liegt nicht in der Aufstellzone des Spielers (RAD_GameDeployZone).
@@ -442,8 +443,9 @@ RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UnitId_t unit
 /// **Die Reichweite:** die Entfernung zum Ziel zaehlt in Feldern waagerecht plus
 /// senkrecht, wie ein Weg ueber die vier Nachbarn. Wenigstens eine Waffe
 /// eines ihrer Mitglieder muss sie abdecken, von min_range (0: ohne
-/// Mindestweite) bis max_range (RAD_Weapon_t). Das Feld der Einheit selbst ist
-/// nie ein Ziel. Ein leeres Feld ist ein gueltiges Ziel, eine eigene Einheit
+/// Mindestweite) bis max_range (RAD_Weapon_t). Eine Waffe, die Vorbereitung
+/// braucht (RAD_Weapon_t.requires_preparation), zaehlt nur, solange die Einheit
+/// vorbereitet ist. Das Feld der Einheit selbst ist nie ein Ziel. Ein leeres Feld ist ein gueltiges Ziel, eine eigene Einheit
 /// ebenso. Was der Angriff bewirkt, steht in control/attack_unit.c.
 ///
 RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UnitId_t unit, int32_t x, int32_t y);

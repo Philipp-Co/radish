@@ -4,8 +4,9 @@
 # radish/backend/api/fixtures/seed.sql -- dem Dump, aus dem ein Admin eine
 # neue Datenbank von Hand fuellt (manage.py seed, siehe
 # radish/backend/api/management/commands/seed.py). Nur von Hand, nichts ruft
-# das Skript automatisch auf. Danach die Aenderungen an seed.sql pruefen und
-# committen.
+# das Skript automatisch auf. Danach die Aenderungen an seed.sql pruefen.
+# Der Dump liegt nicht im Repo (.gitignore schliesst *.sql aus) und wird
+# nicht committet.
 #
 # Nur die Kataloge, die ein Admin pflegt: Spezies, Einheitentypen mit ihren
 # Profilen, Waffen, Ausruestung, Gelaende mit seinen Bildern (TerrainImage,

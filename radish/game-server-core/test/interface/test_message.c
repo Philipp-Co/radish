@@ -445,6 +445,7 @@ void test_message_packt_die_ganze_einheit(void)
     grenadier->weapons[0].penetration = 1;
     strcpy(grenadier->weapons[1].name, "Granate");
     grenadier->weapons[1].weapon_class = RAD_WEAPON_CLASS_HEAVY;
+    grenadier->weapons[1].requires_preparation = true;
     grenadier->weapons[1].min_range = 2;
     grenadier->weapons[1].max_range = 6;
 
@@ -486,6 +487,8 @@ void test_message_packt_die_ganze_einheit(void)
     TEST_ASSERT_EQUAL_UINT32(3, zweites->weapons[0]->strength);
     TEST_ASSERT_EQUAL_UINT32(24, zweites->weapons[0]->max_range);
     TEST_ASSERT_EQUAL_UINT32(1, zweites->weapons[0]->penetration);
+    TEST_ASSERT_FALSE(zweites->weapons[0]->requires_preparation);
+    TEST_ASSERT_TRUE(zweites->weapons[1]->requires_preparation);
     TEST_ASSERT_EQUAL_STRING("Granate", zweites->weapons[1]->name);
     TEST_ASSERT_EQUAL_UINT32(RAD_WEAPON_CLASS_HEAVY, zweites->weapons[1]->weapon_class);
     TEST_ASSERT_EQUAL_UINT32(2, zweites->weapons[1]->min_range);
