@@ -168,6 +168,7 @@ class WeaponPayload(TypedDict, total=False):
     min_range: int
     max_range: int
     armor_penetration: int
+    requires_preparation: bool
     cost: int
     unit_type_ids: list[int]
     profile_ids: list[int]
@@ -276,6 +277,7 @@ class WeaponData(TypedDict):
     min_range: int
     max_range: int
     armor_penetration: int
+    requires_preparation: bool
     cost: int
     unit_type_ids: list[int]
     profile_ids: list[int]

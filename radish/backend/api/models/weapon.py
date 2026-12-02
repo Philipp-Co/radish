@@ -37,6 +37,10 @@ class Weapon(ProfileRestricted):
     min_range = models.PositiveSmallIntegerField(default=0)
     max_range = models.PositiveSmallIntegerField()
     armor_penetration = models.PositiveSmallIntegerField()
+    # Feuert im Spiel nur, wenn ihre Einheit vorbereitet ist (einen ganzen
+    # eigenen Zug stillgestanden hat); sonst schweigt sie. db_default, damit
+    # seed.sql ohne die Spalte weiter laedt.
+    requires_preparation = models.BooleanField(default=False, db_default=False)
     cost = models.PositiveIntegerField()
 
     class Meta(ProfileRestricted.Meta):

@@ -142,7 +142,7 @@
     },
     "waffe": {
       "type": "object",
-      "required": ["name", "klasse", "schuesse", "staerke", "min_reichweite", "max_reichweite", "durchschlag"],
+      "required": ["name", "klasse", "schuesse", "staerke", "min_reichweite", "max_reichweite", "durchschlag", "vorbereitung"],
       "additionalProperties": false,
       "properties": {
         "name": { "description": "Hoechstens 31 Bytes in UTF-8 (RAD_UNIT_NAME_MAX samt Null, MAX_NAME_BYTES im Backend); maxLength zaehlt Zeichen und faengt nur einen Teil ab -- ein Umlaut belegt zwei Bytes, die Bytes prueft das Spiel.", "type": "string", "minLength": 1, "maxLength": 31 },
@@ -160,6 +160,10 @@
         "durchschlag": {
           "description": "Panzerungsdurchschlag.",
           "$ref": "#/$defs/wert"
+        },
+        "vorbereitung": {
+          "description": "Ob die Waffe nur feuert, wenn ihre Einheit vorbereitet ist -- einen ganzen eigenen Zug auf dem Feld gestanden hat, ohne zu ziehen (RAD_Weapon_t.requires_preparation, Weapon.requires_preparation im Backend). Sonst schweigt sie im Angriff.",
+          "type": "boolean"
         }
       }
     },

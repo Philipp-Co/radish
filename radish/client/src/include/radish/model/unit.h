@@ -81,6 +81,12 @@ typedef struct
 
     /// Panzerungsdurchschlag.
     int16_t penetration;
+
+    ///
+    /// Feuert nur, wenn die Einheit vorbereitet ist (RAD_ClientUnit_t.prepared),
+    /// wie der Server es meldet. Sonst schweigt sie im Angriff.
+    ///
+    bool requires_preparation;
 } RAD_ClientWeapon_t;
 
 ///

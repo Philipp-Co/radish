@@ -51,6 +51,7 @@ class WeaponDocument(TypedDict):
     min_reichweite: int
     max_reichweite: int
     durchschlag: int
+    vorbereitung: bool
 
 
 class EquipmentDocument(TypedDict):
@@ -193,6 +194,7 @@ def _weapon_document(weapon: Weapon, items: list[Equipment]) -> WeaponDocument:
         "min_reichweite": weapon.min_range,
         "max_reichweite": values.max_range,
         "durchschlag": values.armor_penetration,
+        "vorbereitung": weapon.requires_preparation,
     }
 
 

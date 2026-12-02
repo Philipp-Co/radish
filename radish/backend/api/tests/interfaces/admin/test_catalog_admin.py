@@ -184,6 +184,25 @@ class CatalogAdminTests(ArmyTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(response.data["min_range"], 0)
 
+    def test_weapon_requires_preparation_defaults_to_false(self) -> None:
+        payload: WeaponPayload = self.weapon_payload()
+
+        response: TestResponse = self.client.post("/api/admin/catalog/weapons/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertFalse(response.data["requires_preparation"])
+
+    def test_weapon_can_require_preparation(self) -> None:
+        response: TestResponse = self.client.post(
+            "/api/admin/catalog/weapons/",
+            self.weapon_payload(requires_preparation=True),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertTrue(response.data["requires_preparation"])
+        self.assertTrue(Weapon.objects.get(pk=response.data["id"]).requires_preparation)
+
     def test_unknown_weapon_class_is_rejected(self) -> None:
         response: TestResponse = self.client.post(
             "/api/admin/catalog/weapons/",

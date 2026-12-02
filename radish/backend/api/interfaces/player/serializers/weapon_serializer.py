@@ -31,6 +31,7 @@ class WeaponSerializer(serializers.ModelSerializer):
             "min_range",
             "max_range",
             "armor_penetration",
+            "requires_preparation",
             "cost",
             "unit_type_ids",
             "profile_ids",

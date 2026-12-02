@@ -496,6 +496,11 @@ seinen Bildern, die Einheitenbilder und die Effekte (die PNGs als `bytea`). Benu
 Spiele und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
 Das Schema kommt weiter aus den Migrationen.
 
+Der Dump liegt **nicht im Repo**: `.gitignore` schließt alle `.sql`-Dateien aus.
+Wer eine neue Umgebung aufsetzt, schreibt ihn aus einer gepflegten Datenbank
+(siehe unten) oder bekommt ihn von jemandem, der eine hat, und legt ihn unter
+`radish/backend/api/fixtures/seed.sql` ab.
+
 **Neue Umgebung:** Nach dem ersten `docker compose up` ist die Datenbank leer.
 Bis die Startdaten geladen sind, fehlen unter anderem die Geländetypen und die
 Einheitenbilder, und jeder Spielstart scheitert. Geladen wird einmal von Hand,
@@ -550,7 +555,7 @@ alle leer sind. Einzelne Bilder lassen sich im Adminbereich unter
 Effekte unter „Effekte“.
 
 Nach dem Pflegen der Kataloge wird der Dump aus der laufenden `backend-db` neu
-geschrieben, geprüft und committet. `pg_dump` läuft dabei im Container
+geschrieben und geprüft; committet wird er nicht. `pg_dump` läuft dabei im Container
 (`docker compose exec`), lokal braucht es weder Python noch Postgres-Werkzeuge:
 
 ```bash

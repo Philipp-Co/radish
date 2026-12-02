@@ -136,6 +136,8 @@ export interface Weapon extends ProfileRestricted {
   min_range: number;
   max_range: number;
   armor_penetration: number;
+  /** Feuert im Spiel nur, wenn die Einheit vorbereitet ist (einen Zug stillstand). */
+  requires_preparation: boolean;
   cost: number;
 }
 

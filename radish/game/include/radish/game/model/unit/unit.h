@@ -95,6 +95,14 @@ typedef struct
 
     /// Panzerungsdurchschlag.
     int16_t penetration;
+
+    ///
+    /// Die Waffe feuert nur, wenn ihre Einheit vorbereitet ist
+    /// (RAD_Unit_t.conditions.prepared). Sonst schweigt sie im Angriff wie eine
+    /// ausser Reichweite, und sie zaehlt auch nicht dafuer, ob die Einheit das
+    /// Ziel erreicht (control/attack_unit.c). Die anderen Waffen feuern.
+    ///
+    bool requires_preparation;
 } RAD_Weapon_t;
 
 ///

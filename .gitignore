@@ -20,3 +20,5 @@ SDL_image/
 radish/frontend/node_modules/
 radish/frontend/dist/
 radish/frontend/.angular/
+# SQL-Dateien, z. B. der Katalog-Dump (scripts/db-dump-seed.sh), gehoeren nicht ins Repo.
+*.sql
