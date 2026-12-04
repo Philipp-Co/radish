@@ -13,7 +13,7 @@ import { AdminSprite, ApiService } from '../../../../core/api.service';
  * (Werte, PNGs, Atlanten) auf seiner eigenen Seite (SpriteEditComponent).
  *
  * Der Client-Build bringt keine Einheitenbilder mit: alle stehen hier, auch
- * die aus dem Dump (api/fixtures/seed.sql).
+ * die aus dem Dump (seed.sql in der Repo-Wurzel).
  */
 @Component({
   selector: 'app-sprite-list',

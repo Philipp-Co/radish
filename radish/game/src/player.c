@@ -68,6 +68,8 @@ const char* RAD_GameResultText(RAD_GameResult_t result)
                                             return "Weg ist weiter als die Bewegung der Einheit";
         case RAD_GAME_ERROR_NO_LINE_OF_SIGHT:
                                             return "Ziel ist nicht in Sicht";
+        case RAD_GAME_ERROR_TARGET_NOT_VISIBLE:
+                                            return "keine eigene Einheit sieht das Ziel";
         default:                           return "unbekanntes Ergebnis";
     }
 }

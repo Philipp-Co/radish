@@ -130,9 +130,17 @@ typedef enum
 
     ///
     /// Zwischen Einheit und Ziel liegt ein sichtblockierendes Feld
-    /// (RAD_Terrain_t.blocks_sight) oder eine Einheit (RAD_GameHasLineOfSight).
+    /// (RAD_Terrain_t.blocks_sight) oder eine Einheit (RAD_GameHasLineOfSight),
+    /// und keine Waffe, die so weit reicht, feuert indirekt.
     ///
-    RAD_GAME_ERROR_NO_LINE_OF_SIGHT
+    RAD_GAME_ERROR_NO_LINE_OF_SIGHT,
+
+    ///
+    /// Keine Einheit des Besitzers sieht das Ziel (RAD_GameIsTileVisible): es
+    /// liegt fuer ihn im Nebel, und dorthin wird nicht geschossen
+    /// (RAD_GameCheckAttack).
+    ///
+    RAD_GAME_ERROR_TARGET_NOT_VISIBLE
 } RAD_GameResult_t;
 
 ///
@@ -438,7 +446,11 @@ RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UnitId_t unit
 ///     RAD_GAME_ERROR_OUT_OF_BOUNDS          (x, y) liegt ausserhalb der Welt
 ///     RAD_GAME_ERROR_TARGET_OUT_OF_RANGE    keine ihrer Waffen reicht bis (x, y)
 ///     RAD_GAME_ERROR_NO_LINE_OF_SIGHT       sie sieht (x, y) nicht
-///                                           (RAD_GameHasLineOfSight)
+///                                           (RAD_GameHasLineOfSight), und
+///                                           keine Waffe in Reichweite feuert
+///                                           indirekt
+///     RAD_GAME_ERROR_TARGET_NOT_VISIBLE     keine Einheit ihres Besitzers
+///                                           sieht (x, y) (RAD_GameIsTileVisible)
 ///
 /// **Die Reichweite:** die Entfernung zum Ziel zaehlt in Feldern waagerecht plus
 /// senkrecht, wie ein Weg ueber die vier Nachbarn. Wenigstens eine Waffe
@@ -447,6 +459,14 @@ RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UnitId_t unit
 /// braucht (RAD_Weapon_t.requires_preparation), zaehlt nur, solange die Einheit
 /// vorbereitet ist. Das Feld der Einheit selbst ist nie ein Ziel. Ein leeres Feld ist ein gueltiges Ziel, eine eigene Einheit
 /// ebenso. Was der Angriff bewirkt, steht in control/attack_unit.c.
+///
+/// **Die Sicht:** angegriffen wird nur ein Feld, das der Besitzer der Einheit
+/// sieht -- irgendeine seiner Einheiten, in ihrer Sichtweite und Sichtlinie
+/// (RAD_GameIsTileVisible), wie der Nebel. Eine Einheit ohne Besitzer greift
+/// deshalb nie an. Dazu zaehlt die Sichtlinie der Einheit selbst je Waffe: hat
+/// sie eine, darf jede Waffe feuern, die reicht; sonst nur eine, die indirekt
+/// feuert (RAD_Weapon_t.indirect_fire) -- dann ist eine andere eigene Einheit
+/// der Beobachter.
 ///
 RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UnitId_t unit, int32_t x, int32_t y);
 

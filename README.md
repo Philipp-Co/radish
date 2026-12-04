@@ -291,9 +291,13 @@ Das Wasm-Programm: [main.c](radish/client/src/main.c) und darunter vier Schichte
 Zwei Regeln rechnet der Client nach, damit die Anzeige zum Server passt: die Sicht
 (`control/visibility.c`, der Nebel) spiegelt `game/src/control/visibility.c`, die
 Sichtlinie beim Angriff (`control/line_of_sight.c`) spiegelt `attack_unit.c` —
-**wer die eine Seite ändert, ändert die andere mit.** Die Werte des Geländes
-(`control/terrain.c`) führt der Client dagegen nicht selbst; sie kommen mit jedem
-Feld vom Server.
+**wer die eine Seite ändert, ändert die andere mit.** Die Zielwahl
+(`view/context_menu/context_menu_view.c`) setzt beide zusammen wie
+`RAD_GameCheckAttack`: angegriffen wird nur ein Feld, das man sieht (nicht im
+Nebel), und ohne Sichtlinie der Einheit feuert nur eine indirekte Waffe -- eine
+andere eigene Einheit sieht dann das Ziel (Beobachter).
+Die Werte des Geländes (`control/terrain.c`) führt der Client dagegen nicht
+selbst; sie kommen mit jedem Feld vom Server.
 
 ## Bauen
 
@@ -506,17 +510,17 @@ von Hand: weder Migrator noch Backend tun es beim Start, und der Dump liegt in
 keinem Image (`.dockerignore`).
 
 Was in einer neuen Datenbank stehen soll, liegt als SQL-Dump in
-`radish/backend/api/fixtures/seed.sql` (`pg_dump
+`seed.sql` in der Wurzel des Repositorys (`pg_dump
 --data-only`, nur Daten, kein Schema): nur die Kataloge, die ein Admin pflegt,
 also Spezies, Einheitentypen mit ihren Profilen, Waffen, Ausrüstung, Gelände mit
 seinen Bildern, die Einheitenbilder und die Effekte (die PNGs als `bytea`). Benutzer, Spieler, Armeen,
 Spiele und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
 Das Schema kommt weiter aus den Migrationen.
 
-Der Dump liegt **nicht im Repo**: `.gitignore` schließt alle `.sql`-Dateien aus.
-Wer eine neue Umgebung aufsetzt, schreibt ihn aus einer gepflegten Datenbank
-(siehe unten) oder bekommt ihn von jemandem, der eine hat, und legt ihn unter
-`radish/backend/api/fixtures/seed.sql` ab.
+Der Dump liegt **nicht im Repo**: `.gitignore` schließt `seed.sql` (und alle
+anderen `.sql`-Dateien) aus. Wer eine neue Umgebung aufsetzt, schreibt ihn aus
+einer gepflegten Datenbank (siehe unten) oder bekommt ihn von jemandem, der eine
+hat, und legt ihn als `seed.sql` in die Wurzel des Repositorys.
 
 **Neue Umgebung:** Nach dem ersten `docker compose up` ist die Datenbank leer.
 Bis die Startdaten geladen sind, fehlen unter anderem die Geländetypen und die

@@ -1,11 +1,11 @@
 #!/bin/sh
 #
-# Schreibt die Kataloge der Backend-Datenbank als SQL-Dump nach
-# radish/backend/api/fixtures/seed.sql -- dem Dump, aus dem ein Admin eine
-# neue Datenbank von Hand fuellt (manage.py seed, siehe
+# Schreibt die Kataloge der Backend-Datenbank als SQL-Dump nach seed.sql in
+# der Wurzel des Repositorys -- dem Dump, aus dem ein Admin eine neue
+# Datenbank von Hand fuellt (manage.py seed, siehe
 # radish/backend/api/management/commands/seed.py). Nur von Hand, nichts ruft
 # das Skript automatisch auf. Danach die Aenderungen an seed.sql pruefen.
-# Der Dump liegt nicht im Repo (.gitignore schliesst *.sql aus) und wird
+# Der Dump gehoert nicht ins Repo: .gitignore schliesst ihn aus, und er wird
 # nicht committet.
 #
 # Nur die Kataloge, die ein Admin pflegt: Spezies, Einheitentypen mit ihren
@@ -43,7 +43,7 @@ DB_SCHEMA="${DJANGO_DB_SCHEMA:-radish}"
 
 cd "$(dirname "$0")/.."
 
-OUT=radish/backend/api/fixtures/seed.sql
+OUT=seed.sql
 RAW="$OUT.tmp"
 
 # In eine eigene Datei, bevor seed.sql ueberschrieben wird: scheitert pg_dump,

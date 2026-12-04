@@ -79,6 +79,8 @@ const char* RAD_ControlResultText(RAD_ControlResult_t result)
         case RAD_CONTROL_ERROR_OUT_OF_MOVEMENT: return "Weg ist weiter als die Bewegung der Einheit";
         case RAD_CONTROL_ERROR_NO_LINE_OF_SIGHT:
                                                 return "Ziel ist nicht in Sicht";
+        case RAD_CONTROL_ERROR_TARGET_NOT_VISIBLE:
+                                                return "keine eigene Einheit sieht das Ziel";
         default:                                return "unbekanntes Ergebnis";
     }
 }
@@ -530,6 +532,7 @@ static RAD_ControlResult_t RAD_ControlFromUnitActionResult(RAD_GameResult_t resu
         case RAD_GAME_ERROR_IMPASSABLE:             return RAD_CONTROL_ERROR_IMPASSABLE;
         case RAD_GAME_ERROR_OUT_OF_MOVEMENT:        return RAD_CONTROL_ERROR_OUT_OF_MOVEMENT;
         case RAD_GAME_ERROR_NO_LINE_OF_SIGHT:       return RAD_CONTROL_ERROR_NO_LINE_OF_SIGHT;
+        case RAD_GAME_ERROR_TARGET_NOT_VISIBLE:     return RAD_CONTROL_ERROR_TARGET_NOT_VISIBLE;
         default:                                    return RAD_CONTROL_ERROR_NOT_EXECUTED;
     }
 }

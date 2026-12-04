@@ -163,6 +163,12 @@ export const CATALOG_MODELS: CatalogModel[] = [
         type: 'checkbox',
         hint: 'Feuert nur, wenn die Einheit einen ganzen Zug stillgestanden hat.',
       },
+      {
+        key: 'indirect_fire',
+        label: 'Indirekter Beschuss',
+        type: 'checkbox',
+        hint: 'Feuert ohne eigene Sicht auf Felder, die eine andere eigene Einheit sieht.',
+      },
       { key: 'cost', label: 'Kosten', type: 'number' },
     ],
     blank: () => ({
@@ -173,6 +179,7 @@ export const CATALOG_MODELS: CatalogModel[] = [
       max_range: null,
       armor_penetration: null,
       requires_preparation: false,
+      indirect_fire: false,
       cost: null,
       weapon_class: 'standard',
     }),

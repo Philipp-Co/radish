@@ -176,6 +176,7 @@ typedef struct
     uint32_t max_range;
     uint32_t penetration;
     bool requires_preparation;
+    bool indirect_fire;
 } RAD_NetWeapon_t;
 
 ///

@@ -70,7 +70,7 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 - Verbindung über `DJANGO_DB_NAME`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT`, `_SCHEMA`
   (`config/database.py`, Standard: `radish`@`localhost:5433`, Schema `radish`).
 - Startdaten (Kataloge samt aller Bilder als `bytea`) kommen aus
-  `api/fixtures/seed.sql`, das nicht im Repo liegt:
+  `seed.sql` in der Repo-Wurzel, das nicht im Repo liegt (`.gitignore`):
   `DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed [--table …]` lädt
   nur in leere Tabellen. Eine neue Katalog-Tabelle muss in `scripts/db-dump-seed.sh`
   eingetragen werden. `seed.py` erkennt nur `COPY` mit ungequoteten Spaltennamen —

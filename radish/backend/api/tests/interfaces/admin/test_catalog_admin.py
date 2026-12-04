@@ -203,6 +203,25 @@ class CatalogAdminTests(ArmyTestCase):
         self.assertTrue(response.data["requires_preparation"])
         self.assertTrue(Weapon.objects.get(pk=response.data["id"]).requires_preparation)
 
+    def test_weapon_indirect_fire_defaults_to_false(self) -> None:
+        payload: WeaponPayload = self.weapon_payload()
+
+        response: TestResponse = self.client.post("/api/admin/catalog/weapons/", payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertFalse(response.data["indirect_fire"])
+
+    def test_weapon_can_fire_indirectly(self) -> None:
+        response: TestResponse = self.client.post(
+            "/api/admin/catalog/weapons/",
+            self.weapon_payload(indirect_fire=True),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertTrue(response.data["indirect_fire"])
+        self.assertTrue(Weapon.objects.get(pk=response.data["id"]).indirect_fire)
+
     def test_unknown_weapon_class_is_rejected(self) -> None:
         response: TestResponse = self.client.post(
             "/api/admin/catalog/weapons/",

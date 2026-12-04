@@ -64,6 +64,7 @@ export function weapon(overrides: Partial<Weapon> = {}): Weapon {
     max_range: 24,
     armor_penetration: 1,
     requires_preparation: false,
+    indirect_fire: false,
     cost: 5,
     unit_type_ids: [],
     profile_ids: [],

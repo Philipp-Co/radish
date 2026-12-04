@@ -87,6 +87,13 @@ typedef struct
     /// wie der Server es meldet. Sonst schweigt sie im Angriff.
     ///
     bool requires_preparation;
+
+    ///
+    /// Feuert indirekt: auch ohne Sichtlinie der Einheit, auf ein Feld, das eine
+    /// andere eigene Einheit sieht (control/visibility.h) -- wie im Spiel
+    /// (RAD_Weapon_t.indirect_fire).
+    ///
+    bool indirect_fire;
 } RAD_ClientWeapon_t;
 
 ///

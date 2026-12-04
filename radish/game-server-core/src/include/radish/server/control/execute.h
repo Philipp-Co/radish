@@ -161,7 +161,13 @@ typedef enum
     /// Aus dem Angreifen (RAD_GameCheckAttack), hinten angehaengt: zwischen
     /// Einheit und Ziel versperrt Gelaende oder eine Einheit die Sicht.
     ///
-    RAD_CONTROL_ERROR_NO_LINE_OF_SIGHT
+    RAD_CONTROL_ERROR_NO_LINE_OF_SIGHT,
+
+    ///
+    /// Aus dem Angreifen (RAD_GameCheckAttack), hinten angehaengt: keine
+    /// Einheit des Spielers sieht das Ziel -- es liegt fuer ihn im Nebel.
+    ///
+    RAD_CONTROL_ERROR_TARGET_NOT_VISIBLE
 } RAD_ControlResult_t;
 
 ///

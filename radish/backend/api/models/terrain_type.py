@@ -18,7 +18,7 @@ class TerrainType(models.Model):
     game_start_document).
 
     Genau eine Zeile je TerrainCode, angelegt aus dem Dump
-    api/fixtures/seed.sql (siehe management/commands/seed.py). Der Admin
+    seed.sql (siehe management/commands/seed.py). Der Admin
     aendert nur die Werte -- anlegen und loeschen gibt es nicht, weil das
     Spiel jeden Typ braucht.
 

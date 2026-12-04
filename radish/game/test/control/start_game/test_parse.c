@@ -15,7 +15,7 @@
 /// Bausteine nach dem Schema, jeder mit allen Pflichtschluesseln.
 #define WAFFE(name, klasse) \
     "{\"name\":\"" name "\",\"klasse\":\"" klasse "\",\"schuesse\":1,\"staerke\":3," \
-    "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"vorbereitung\":false}"
+    "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"vorbereitung\":false,\"indirekt\":false}"
 
 #define MITGLIED(profil, waffen) \
     "{\"profil\":\"" profil "\",\"leben\":1,\"ruestung\":3,\"widerstand\":3,\"staerke\":3,\"genauigkeit\":4," \
@@ -103,7 +103,7 @@ void test_spielstart_liest_die_werte_der_einheiten(void)
               "{\"profil\":\"Anfuehrer\",\"leben\":2,\"ruestung\":3,\"widerstand\":6,\"staerke\":4,\"genauigkeit\":5,"
               "\"waffen\":["
                 "{\"name\":\"Kanone\",\"klasse\":\"super_heavy\",\"schuesse\":7,\"staerke\":9,"
-                "\"min_reichweite\":6,\"max_reichweite\":48,\"durchschlag\":3,\"vorbereitung\":true}"
+                "\"min_reichweite\":6,\"max_reichweite\":48,\"durchschlag\":3,\"vorbereitung\":true,\"indirekt\":true}"
               "],\"ausruestung\":[{\"name\":\"Medipack\"}]}"
             "]}"))));
 
@@ -139,6 +139,7 @@ void test_spielstart_liest_die_werte_der_einheiten(void)
     TEST_ASSERT_EQUAL_INT(48, weapon->max_range);
     TEST_ASSERT_EQUAL_INT(3, weapon->penetration);
     TEST_ASSERT_TRUE(weapon->requires_preparation);
+    TEST_ASSERT_TRUE(weapon->indirect_fire);
 
     RAD_DestroyGameStart(&start);
 }
@@ -340,10 +341,17 @@ void test_spielstart_lehnt_fehlerhafte_dateien_ab(void)
         // Waffe ohne "vorbereitung", und keine Wahrheitswert darin
         ZWEI_SPIELER(SPIELER("a", "aaaaaaaa", EINHEIT("T", MITGLIED("S",
             "{\"name\":\"G\",\"klasse\":\"heavy\",\"schuesse\":1,\"staerke\":3,"
-            "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2}")))),
+            "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"indirekt\":false}")))),
         ZWEI_SPIELER(SPIELER("a", "aaaaaaaa", EINHEIT("T", MITGLIED("S",
             "{\"name\":\"G\",\"klasse\":\"heavy\",\"schuesse\":1,\"staerke\":3,"
-            "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"vorbereitung\":1}")))),
+            "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"vorbereitung\":1,\"indirekt\":false}")))),
+        // Waffe ohne "indirekt", und kein Wahrheitswert darin
+        ZWEI_SPIELER(SPIELER("a", "aaaaaaaa", EINHEIT("T", MITGLIED("S",
+            "{\"name\":\"G\",\"klasse\":\"heavy\",\"schuesse\":1,\"staerke\":3,"
+            "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"vorbereitung\":false}")))),
+        ZWEI_SPIELER(SPIELER("a", "aaaaaaaa", EINHEIT("T", MITGLIED("S",
+            "{\"name\":\"G\",\"klasse\":\"heavy\",\"schuesse\":1,\"staerke\":3,"
+            "\"min_reichweite\":0,\"max_reichweite\":24,\"durchschlag\":2,\"vorbereitung\":false,\"indirekt\":\"ja\"}")))),
         // Ausruestung ohne Namen
         ZWEI_SPIELER(SPIELER("a", "aaaaaaaa", EINHEIT("T",
             "{\"profil\":\"S\",\"leben\":1,\"ruestung\":3,\"widerstand\":3,\"staerke\":3,\"genauigkeit\":4,"
@@ -461,6 +469,8 @@ void test_spielstart_aus_datei(void)
     TEST_ASSERT_EQUAL_INT(RAD_WEAPON_CLASS_HEAVY, trupp->members[0].weapons[1].weapon_class);
     TEST_ASSERT_FALSE(trupp->members[0].weapons[0].requires_preparation);
     TEST_ASSERT_TRUE(trupp->members[0].weapons[1].requires_preparation);
+    TEST_ASSERT_FALSE(trupp->members[0].weapons[0].indirect_fire);
+    TEST_ASSERT_TRUE(trupp->members[0].weapons[1].indirect_fire);
 
     const RAD_Unit_t *transporter = &gelesen->players[0].units[1];
     TEST_ASSERT_EQUAL_STRING("Transporter", transporter->name);

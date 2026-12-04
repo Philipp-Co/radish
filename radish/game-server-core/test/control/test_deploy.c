@@ -113,9 +113,11 @@ static void aufbauen(void)
         strcpy(unit->name, "Trupp");
         unit->number_of_members = 1;
         strcpy(unit->members[0].profile, "Soldat");
-        // Eine Waffe, die 4 Felder weit reicht -- fuer die Angriffe unten.
+        // Eine Waffe, die 4 Felder weit reicht -- fuer die Angriffe unten --,
+        // und so weit sehen: angegriffen wird nur, was der Spieler sieht.
         unit->members[0].number_of_weapons = 1;
         unit->members[0].weapons[0].max_range = 4;
+        unit->sight_range = 4;
         // Ein Feld weit: Boden kostet eins (das Gelaende bleibt 0, wie es kommt).
         unit->movement = 1;
         start->players[p].number_of_units = 1;
@@ -395,6 +397,8 @@ void test_ziehen_und_angreifen_ueber_die_steuerung_nennt_den_grund(void)
     TEST_ASSERT_EQUAL_UINT32(RAD_CONTROL_ERROR_OUT_OF_BOUNDS, RAD_ControlExecuteCommand(control, &command).value);
     command = angreifen(host, eigene, 7, 7);
     TEST_ASSERT_EQUAL_UINT32(RAD_CONTROL_ERROR_TARGET_OUT_OF_RANGE, RAD_ControlExecuteCommand(control, &command).value);
+    TEST_ASSERT_EQUAL_STRING("keine eigene Einheit sieht das Ziel",
+                             RAD_ControlResultText(RAD_CONTROL_ERROR_TARGET_NOT_VISIBLE));
     command = angreifen(host, eigene, 5, 5);
     TEST_ASSERT_EQUAL_UINT32(RAD_CONTROL_OK, RAD_ControlExecuteCommand(control, &command).value);
     command = angreifen(host, eigene, 5, 5);

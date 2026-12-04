@@ -42,7 +42,7 @@ radish/game-server/.venv/
 # Der Dump der Kataloge (scripts/db-dump-seed.sh): laden und schreiben nur von
 # Hand, ausserhalb der Images (README, Abschnitt "Startdaten") -- mit den PNGs
 # der Einheitenbilder rund 20 MB, die kein Image braucht.
-radish/backend/api/fixtures/
+/seed.sql
 
 # Die Tests von Backend und game-server laufen nur ausserhalb der Images.
 radish/backend/**/tests.py
