@@ -143,7 +143,8 @@ const ADMIN_TILE: HubTile = {
       .current .label {
         font-size: 0.8rem;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        /* zusaetzlich zum globalen Abstand (siehe styles.css) */
+        letter-spacing: calc(var(--letter-spacing) + 0.05em);
       }
       .current .name {
         margin: 0.25rem 0;

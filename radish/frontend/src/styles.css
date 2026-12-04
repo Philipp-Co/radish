@@ -34,6 +34,33 @@
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/*
+ * Exo 2 (SIL Open Font License, siehe public/fonts/exo2/OFL.txt) fuer den
+ * Fliesstext, ebenso selbst gehostet und aufgeteilt wie Michroma. Variable
+ * Schrift: eine Datei deckt die Staerken 400 bis 700 ab, fett gesetzter
+ * Text (z. B. Buttons) ist also echtes Fett.
+ */
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/exo2/exo2-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/exo2/exo2-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --bg: #000000;
   /* Hintergrund von Karten und Kacheln (.card), Eingabefeldern usw. */
@@ -52,7 +79,15 @@
   --button-bg: #000000;
   --button-hover: #665b29;
   --button-text: var(--heading);
-  --font: "Michroma", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Fliesstext, Formulare und Buttons in Exo 2; Michroma nur fuer
+     Ueberschriften, damit diese sich deutlich vom Text abheben. */
+  --font: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: "Michroma", var(--font);
+  /* Etwas mehr Abstand zwischen den Buchstaben des Fliesstexts. In em,
+     damit es mit der Schriftgroesse mitwaechst. */
+  --letter-spacing: 0.05em;
+  /* Ueberschriften: weiter gesperrt als der Fliesstext. */
+  --heading-letter-spacing: 0.1em;
 }
 
 * {
@@ -68,19 +103,32 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
+  letter-spacing: var(--letter-spacing);
 }
 
+/* Ueberschriften heben sich ueber Schrift (Michroma) und mehr
+   Buchstabenabstand vom Fliesstext ab. */
 h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
   font-weight: 600;
   color: var(--heading);
+  letter-spacing: var(--heading-letter-spacing);
+}
+
+/* Die oberen beiden Ebenen zusaetzlich in Grossbuchstaben. */
+h1, h2 {
+  text-transform: uppercase;
 }
 
 a {
   color: var(--accent);
 }
 
+/* Formularelemente erben Schrift und Buchstabenabstand sonst nicht (der
+   Browser setzt dort eigene Werte). */
 button, input, select {
   font-family: inherit;
+  letter-spacing: inherit;
   font-size: 1rem;
 }
 
