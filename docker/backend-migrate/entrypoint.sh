@@ -5,7 +5,7 @@
 # docker-compose.yaml).
 #
 # Inhalte laedt der Migrator bewusst nicht: die Kataloge aus
-# api/fixtures/seed.sql laedt ein Admin von Hand (manage.py seed, siehe
+# seed.sql in der Repo-Wurzel laedt ein Admin von Hand (manage.py seed, siehe
 # README, Abschnitt "Startdaten").
 #
 # --skip-checks bei migrate: die System-Checks des Admins verlangen Templates,

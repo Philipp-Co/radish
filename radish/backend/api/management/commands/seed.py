@@ -1,6 +1,6 @@
 """
-`manage.py seed`: fuellt die Datenbank mit den Katalogen aus
-api/fixtures/seed.sql (Spezies, Einheitentypen, Profile, Waffen,
+`manage.py seed`: fuellt die Datenbank mit den Katalogen aus seed.sql in
+der Wurzel des Repositorys (Spezies, Einheitentypen, Profile, Waffen,
 Ausruestung, Gelaende mit seinen Bildern, Einheitenbilder, Effekte). Die
 Migrationen enthalten nur das Schema; was in einer neuen Datenbank stehen
 soll, kommt von hier. Benutzer,
@@ -44,7 +44,21 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.backends.utils import CursorWrapper
 
-FIXTURE = Path(__file__).resolve().parent.parent.parent / "fixtures" / "seed.sql"
+
+
+def _repository_root() -> Path:
+    """
+    Die Wurzel des Repositorys, dorthin schreibt scripts/db-dump-seed.sh den
+    Dump: fuenf Ebenen ueber dieser Datei (commands, management, api, backend,
+    radish). Im Image gibt es sie nicht -- dort liegt auch kein Dump
+    (.dockerignore) --, dann die oberste Ebene, damit schon das Laden des
+    Moduls nicht scheitert.
+    """
+    parents = Path(__file__).resolve().parents
+    return parents[min(5, len(parents) - 1)]
+
+
+FIXTURE = _repository_root() / "seed.sql"
 
 # Wie pg_dump sie schreibt, nach scripts/db-dump-seed.sh ohne Schema-Praefix.
 _COPY = re.compile(r"^COPY (?P<table>[a-z_][a-z0-9_]*) \([a-z0-9_, ]+\) FROM stdin;$")
@@ -78,7 +92,7 @@ class Statement:
 
 
 class Command(BaseCommand):
-    help = "Fuellt leere Katalog-Tabellen aus api/fixtures/seed.sql (nur von Hand)."
+    help = "Fuellt leere Katalog-Tabellen aus seed.sql in der Repo-Wurzel (nur von Hand)."
 
     # Wie migrate im Migrator (--skip-checks): mit config.settings_migrate
     # verlangen die Checks des Admins Templates und Middleware, die es dort
@@ -127,6 +141,8 @@ def tables_in_fixture() -> list[str]:
 
 def read_fixture() -> list[Statement]:
     """Die Anweisungen des Dumps, samt der Zeilen jedes COPY."""
+    if not FIXTURE.is_file():
+        raise CommandError(f"Kein Dump unter {FIXTURE}: erst scripts/db-dump-seed.sh ausfuehren oder ihn dort ablegen.")
     f: TextIO
     with FIXTURE.open(encoding="utf-8") as f:
         return list(_statements(f))

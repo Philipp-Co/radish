@@ -27,7 +27,7 @@ api/
     games.py             Ablauf eines Spiels, den mehrere Schnittstellen teilen
   models/                Datenbankmodelle, eine Datei je Model
   migrations/            Migrationen (generiert)
-  management/, fixtures/ seed-Kommando und Dump der Kataloge
+  management/            seed-Kommando (der Dump der Kataloge liegt als seed.sql in der Repo-Wurzel)
   tests/                 Tests, gegliedert wie interfaces/, domain/, models/
 config/                  Settings, URLs, ASGI
 web/                     Auslieferung von Frontend und Wasm-Client, gegliedert wie api/:

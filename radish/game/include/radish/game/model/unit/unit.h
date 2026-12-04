@@ -103,6 +103,15 @@ typedef struct
     /// Ziel erreicht (control/attack_unit.c). Die anderen Waffen feuern.
     ///
     bool requires_preparation;
+
+    ///
+    /// Die Waffe feuert indirekt: auch ohne Sichtlinie ihrer Einheit, auf ein
+    /// Feld, das ein Beobachter sieht -- irgendeine Einheit desselben Besitzers
+    /// (RAD_GameIsTileVisible). Gelaende und Einheiten dazwischen halten sie
+    /// nicht auf. Sieht die Einheit das Ziel selbst, feuert sie wie jede andere
+    /// (control/attack_unit.c).
+    ///
+    bool indirect_fire;
 } RAD_Weapon_t;
 
 ///

@@ -52,6 +52,7 @@ class WeaponDocument(TypedDict):
     max_reichweite: int
     durchschlag: int
     vorbereitung: bool
+    indirekt: bool
 
 
 class EquipmentDocument(TypedDict):
@@ -195,6 +196,7 @@ def _weapon_document(weapon: Weapon, items: list[Equipment]) -> WeaponDocument:
         "max_reichweite": values.max_range,
         "durchschlag": values.armor_penetration,
         "vorbereitung": weapon.requires_preparation,
+        "indirekt": weapon.indirect_fire,
     }
 
 
@@ -213,7 +215,7 @@ def _terrain_document() -> list[TerrainDocument]:
     """
     Jeder Tile-Typ mit seinen Werten, so wie der Admin sie gepflegt hat. Das
     Spiel verlangt jeden Typ genau einmal; fehlt einer in der Tabelle (der
-    Dump api/fixtures/seed.sql bringt alle mit), ist das ein Fehler hier
+    Dump seed.sql bringt alle mit), ist das ein Fehler hier
     und kein Spiel, das die Instanz still ablehnt.
     """
     terrain: list[TerrainType] = list(TerrainType.objects.all())

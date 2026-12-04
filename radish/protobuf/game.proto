@@ -95,6 +95,11 @@ message NetWeapon
     // Die Waffe feuert nur, wenn ihre Einheit vorbereitet ist (NetUnit.prepared,
     // RAD_Weapon_t.requires_preparation). Sonst schweigt sie im Angriff.
     bool requires_preparation = 8;
+
+    // Die Waffe feuert indirekt (RAD_Weapon_t.indirect_fire): auch ohne
+    // Sichtlinie ihrer Einheit, auf ein Feld, das eine andere Einheit desselben
+    // Spielers sieht. Gelaende und Einheiten dazwischen halten sie nicht auf.
+    bool indirect_fire = 9;
 }
 
 // Ein Mitglied einer Einheit (RAD_UnitMember_t), mit seinem Profil und seinen

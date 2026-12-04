@@ -23,6 +23,9 @@
 
 static const RAD_UserId_t angreifer = (RAD_UserId_t)0x4711;
 
+/// Sichtweite der Einheiten aus bewaffnete_figur: weiter als jede Entfernung in den Tests.
+#define RAD_TEST_SICHTWEITE 20
+
 static RAD_EventManager_t *events;
 static RAD_Game_t *game;
 
@@ -64,11 +67,17 @@ static void bewaffne(RAD_UnitId_t figur, int16_t min_range, int16_t max_range)
     unit->members[0].weapons[0].max_range = max_range;
 }
 
-/// Eine Einheit auf (x, y), deren Waffe "max_range" Felder weit reicht.
+///
+/// Eine Einheit des Angreifers auf (x, y), deren Waffe "max_range" Felder weit
+/// reicht. Sie sieht weit (RAD_TEST_SICHTWEITE) -- angegriffen wird nur, was
+/// ihr Besitzer sieht, und die meisten Tests wollen davon nichts wissen.
+///
 static RAD_UnitId_t bewaffnete_figur(int16_t x, int16_t y, int16_t max_range)
 {
     const RAD_UnitId_t figur = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, x, y, NULL);
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, figur);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, angreifer, figur));
+    RAD_WorldUnitById(&game->world, figur)->sight_range = RAD_TEST_SICHTWEITE;
     bewaffne(figur, 0, max_range);
     // Ein Feld weit ziehen koennen, wie eine aus einer Armee.
     RAD_WorldUnitById(&game->world, figur)->movement = 1;
@@ -110,7 +119,7 @@ void test_attack_frisch_aufgestellt_greift_nicht_an(void)
 {
     aufbauen();
 
-    RAD_Unit_t values = { .number_of_members = 1 };
+    RAD_Unit_t values = { .number_of_members = 1, .sight_range = RAD_TEST_SICHTWEITE };
     RAD_UnitId_t figur = RAD_UNIT_NONE;
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddUnit(game, angreifer, &values, &figur));
 
@@ -236,7 +245,7 @@ void test_attack_prueft_die_reichweite(void)
     aufbauen();
 
     // Eine Waffe von 2 bis 3 Feldern.
-    const RAD_UnitId_t figur = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, 2, 2, NULL);
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 3);
     bewaffne(figur, 2, 3);
 
     TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 2, 2));
@@ -536,7 +545,7 @@ void test_kampf_die_letzte_einheit_faellt_und_das_spiel_endet(void)
     const RAD_UserId_t verteidiger = (RAD_UserId_t)0x0815;
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, verteidiger));
 
-    RAD_Unit_t values = { .number_of_members = 1 };
+    RAD_Unit_t values = { .number_of_members = 1, .sight_range = RAD_TEST_SICHTWEITE };
     RAD_UnitId_t angreifende = RAD_UNIT_NONE;
     RAD_UnitId_t getroffene = RAD_UNIT_NONE;
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddUnit(game, angreifer, &values, &angreifende));
@@ -929,8 +938,9 @@ void test_sicht_ist_gegenseitig(void)
 
 ///
 /// Wer von einer Zerstoerung erfaehrt, bestimmt das Spiel (RAD_GameDestroyUnit,
-/// control/victory.c): bisher nur der Besitzer der zerstoerten Einheit, nicht
-/// der Angreifer. Der Abonnent ohne Empfaenger bekommt sie wie immer.
+/// control/victory.c): der Besitzer der zerstoerten Einheit und jeder, der ihr
+/// Feld sieht -- also auch der Angreifer, denn angegriffen wird nur, was er
+/// sieht. Der Abonnent ohne Empfaenger bekommt sie wie immer.
 ///
 void test_kampf_zerstoerung_meldet_dem_besitzer(void)
 {
@@ -961,7 +971,7 @@ void test_kampf_zerstoerung_meldet_dem_besitzer(void)
     TEST_ASSERT_TRUE(angriffe.result.target_destroyed);
     TEST_ASSERT_EQUAL_INT(1, angriffe.destroyed);
     TEST_ASSERT_EQUAL_INT(1, vom_verteidiger.destroyed);
-    TEST_ASSERT_EQUAL_INT(0, vom_angreifer.destroyed);
+    TEST_ASSERT_EQUAL_INT(1, vom_angreifer.destroyed);
 
     abbauen();
 }
@@ -1146,6 +1156,283 @@ void test_vorbereitung_nur_die_bereiten_waffen_feuern(void)
     greife_an(angreifende, 4, 2);
     TEST_ASSERT_EQUAL_INT(3, angriffe.attacked);
     TEST_ASSERT_EQUAL_INT(2, angriffe.result.shots);
+
+    abbauen();
+}
+
+///
+/// Macht die Waffe "w" des ersten Mitglieds von "figur" indirekt
+/// (RAD_Weapon_t.indirect_fire) und gibt die Einheit dem Angreifer -- ein
+/// Beobachter muss demselben Besitzer gehoeren.
+///
+static void indirekt(RAD_UnitId_t figur, int32_t w)
+{
+    RAD_WorldUnitById(&game->world, figur)->members[0].weapons[w].indirect_fire = true;
+    if(RAD_WorldUnitById(&game->world, figur)->owner != angreifer)
+    {
+        TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, angreifer, figur));
+    }
+}
+
+/// Ein Beobachter auf (x, y): eine Einheit von "besitzer" ohne Waffe, die "sight_range" Felder weit sieht.
+static RAD_UnitId_t beobachter_von(RAD_UserId_t besitzer, int16_t x, int16_t y, uint8_t sight_range)
+{
+    const RAD_UnitId_t figur = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, x, y, NULL);
+    TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, figur);
+    if(besitzer != RAD_USER_NONE)
+    {
+        TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, besitzer, figur));
+    }
+    RAD_WorldUnitById(&game->world, figur)->sight_range = sight_range;
+    return figur;
+}
+
+static RAD_UnitId_t beobachter(int16_t x, int16_t y, uint8_t sight_range)
+{
+    return beobachter_von(angreifer, x, y, sight_range);
+}
+
+///
+/// **Ohne Beobachter kein indirekter Angriff:** hinter dem Wald reicht die
+/// indirekte Waffe, aber niemand sieht das Feld -- abgelehnt, und er zaehlt
+/// nicht. Sieht die Einheit das Ziel selbst, braucht sie keinen Beobachter.
+///
+void test_indirekt_ohne_beobachter_kein_ziel(void)
+{
+    aufbauen();
+
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 5);
+    indirekt(figur, 0);
+    versperre(3, 2);
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+    greife_an(figur, 4, 2);
+    TEST_ASSERT_FALSE(hat_angegriffen(figur));
+
+    // Mit eigener Sichtlinie wie jede Waffe, aber nur so weit, wie der
+    // Besitzer sieht: vier Felder weit sieht die Einheit mit drei nicht.
+    RAD_WorldUnitById(&game->world, figur)->sight_range = 3;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 6));
+
+    // Eine direkte Waffe bleibt ohne Sicht, was sie war.
+    RAD_WorldUnitById(&game->world, figur)->members[0].weapons[0].indirect_fire = false;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    abbauen();
+}
+
+///
+/// **Mit Beobachter ueber Gelaende und Einheiten hinweg:** sieht eine andere
+/// Einheit des Angreifers das Feld, halten weder der Wald noch eine Einheit
+/// dazwischen die indirekte Waffe auf.
+///
+void test_indirekt_mit_beobachter_ueber_wald_und_einheiten(void)
+{
+    aufbauen();
+
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 5);
+    indirekt(figur, 0);
+    versperre(3, 2);
+    const RAD_UnitId_t davor = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, 2, 3, NULL);
+    TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, davor);
+    beobachter(4, 5, 3);
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
+
+    greife_an(figur, 4, 2);
+    TEST_ASSERT_TRUE(hat_angegriffen(figur));
+
+    abbauen();
+}
+
+///
+/// **Beobachter ist nur, wer das Feld sieht und dem Angreifer gehoert:** eine
+/// Einheit eines anderen, eine ohne Besitzer, eine, der das Feld zu weit weg
+/// ist, und eine, deren eigene Sicht versperrt ist, zaehlen nicht.
+///
+void test_indirekt_der_beobachter_muss_sehen_und_dazugehoeren(void)
+{
+    aufbauen();
+    const RAD_UserId_t verteidiger = (RAD_UserId_t)0x0815;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, verteidiger));
+
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 5);
+    indirekt(figur, 0);
+    versperre(3, 2);
+
+    beobachter_von(verteidiger, 6, 2, 3);
+    beobachter_von(RAD_USER_NONE, 5, 1, 3);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    // Zu weit: vier Felder, er sieht drei.
+    beobachter(4, 6, 3);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    // Nah genug, aber hinter dem Wald auf (4,1).
+    versperre(4, 1);
+    beobachter(4, 0, 3);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    // Ein eigener mit freier Sicht.
+    beobachter(5, 3, 3);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    abbauen();
+}
+
+///
+/// **Reichweite und Vorbereitung gelten weiter:** ein Beobachter macht keine
+/// Waffe weiter, und eine indirekte, die Vorbereitung braucht, schweigt ohne sie.
+///
+void test_indirekt_reichweite_und_vorbereitung_gelten_weiter(void)
+{
+    aufbauen();
+
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 3);
+    indirekt(figur, 0);
+    versperre(3, 2);
+    beobachter(6, 3, 3);
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 6, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    RAD_Unit_t *unit = RAD_WorldUnitById(&game->world, figur);
+    unit->members[0].weapons[0].requires_preparation = true;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 4, 2));
+    unit->conditions.prepared = 1;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+
+    abbauen();
+}
+
+///
+/// **Ohne eigene Sicht feuern nur die indirekten Waffen** -- die direkte
+/// schweigt still, ohne Eintrag im Ergebnis. Sieht die Einheit das Ziel, feuern
+/// beide.
+///
+void test_indirekt_ohne_sicht_feuern_nur_die_indirekten(void)
+{
+    aufbauen();
+    mitschreiben();
+    // Trifft nie: gezaehlt werden nur die Schuesse.
+    const RAD_UnitId_t angreifende = schuetze(2, 2, 11, 2, 0, 0);
+    ziel(4, 2, 1, 100, 11, 11);
+
+    RAD_Unit_t *unit = RAD_WorldUnitById(&game->world, angreifende);
+    unit->members[0].number_of_weapons = 2;
+    unit->members[0].weapons[1] = unit->members[0].weapons[0];
+    unit->members[0].weapons[1].shots = 7;
+    indirekt(angreifende, 1);
+    versperre(3, 2);
+    beobachter(5, 3, 3);
+
+    greife_an(angreifende, 4, 2);
+    TEST_ASSERT_EQUAL_INT(1, angriffe.attacked);
+    TEST_ASSERT_EQUAL_INT(7, angriffe.result.shots);
+    TEST_ASSERT_EQUAL_INT(1, angriffe.result.number_of_weapons);
+    TEST_ASSERT_EQUAL_INT(1, angriffe.result.weapons[0].weapon);
+
+    // Freie Sicht im naechsten Zug: beide.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, angreifer));
+    RAD_WorldTileAt(&game->world, 3, 2)->terrain.blocks_sight = false;
+    greife_an(angreifende, 4, 2);
+    TEST_ASSERT_EQUAL_INT(2, angriffe.attacked);
+    TEST_ASSERT_EQUAL_INT(9, angriffe.result.shots);
+    TEST_ASSERT_EQUAL_INT(2, angriffe.result.number_of_weapons);
+
+    abbauen();
+}
+
+///
+/// **Der Getroffene erfaehrt nicht, woher es kam:** er sieht sein Feld, aber
+/// nicht den Schuetzen hinter dem Wald -- er bekommt den Angriff ohne
+/// Angreifer. Der Angreifer bekommt ihn ganz.
+///
+void test_indirekt_der_getroffene_erfaehrt_nicht_woher(void)
+{
+    aufbauen();
+    const RAD_UserId_t verteidiger = (RAD_UserId_t)0x0815;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, verteidiger));
+
+    mitschreiben();
+    RAD_AngriffMitschrift_t vom_angreifer, vom_verteidiger;
+    memset(&vom_angreifer, 0, sizeof(vom_angreifer));
+    memset(&vom_verteidiger, 0, sizeof(vom_verteidiger));
+    RAD_EventManagerSubscribeToUnitEventsOf(events, angreifer, (RAD_EventsUnitChangedCallback_t){
+        .user_argument = &vom_angreifer, .attacked = notiere_angriff, .destroyed = notiere_zerstoerung
+    });
+    RAD_EventManagerSubscribeToUnitEventsOf(events, verteidiger, (RAD_EventsUnitChangedCallback_t){
+        .user_argument = &vom_verteidiger, .attacked = notiere_angriff, .destroyed = notiere_zerstoerung
+    });
+
+    const RAD_UnitId_t angreifende = schuetze(2, 2, 11, 1, 0, 0);
+    indirekt(angreifende, 0);
+    const RAD_UnitId_t getroffene = ziel(4, 2, 1, 100, 11, 11);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, verteidiger, getroffene));
+    RAD_WorldUnitById(&game->world, getroffene)->sight_range = 5;
+    versperre(3, 2);
+    beobachter(5, 3, 3);
+
+    greife_an(angreifende, 4, 2);
+
+    TEST_ASSERT_EQUAL_INT(1, vom_angreifer.attacked);
+    TEST_ASSERT_EQUAL_INT(angreifende, vom_angreifer.result.attacker);
+    TEST_ASSERT_EQUAL_INT(getroffene, vom_angreifer.result.target);
+    TEST_ASSERT_EQUAL_INT(1, vom_verteidiger.attacked);
+    TEST_ASSERT_EQUAL_INT(RAD_UNIT_NONE, vom_verteidiger.result.attacker);
+    TEST_ASSERT_EQUAL_INT(getroffene, vom_verteidiger.result.target);
+
+    abbauen();
+}
+
+///
+/// **Angegriffen wird nur, was der Besitzer sieht** -- auch mit einer direkten
+/// Waffe und freier Sichtlinie: weiter, als die Einheit sieht, nur, wenn eine
+/// andere eigene Einheit das Feld sieht. Ein abgelehnter Angriff zaehlt nicht.
+///
+void test_sicht_nur_was_der_besitzer_sieht(void)
+{
+    aufbauen();
+
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 5);
+    RAD_WorldUnitById(&game->world, figur)->sight_range = 2;
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 5));
+    greife_an(figur, 2, 5);
+    TEST_ASSERT_FALSE(hat_angegriffen(figur));
+
+    // Eine Einheit eines anderen hilft nicht, eine eigene schon.
+    const RAD_UserId_t verteidiger = (RAD_UserId_t)0x0815;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, verteidiger));
+    beobachter_von(verteidiger, 4, 5, 3);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 5));
+    beobachter(3, 6, 3);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
+    greife_an(figur, 2, 5);
+    TEST_ASSERT_TRUE(hat_angegriffen(figur));
+
+    abbauen();
+}
+
+///
+/// **Ohne Besitzer kein Angriff:** eine herrenlose Einheit sieht fuer niemanden
+/// (RAD_GameIsTileVisible), also auch kein Ziel -- gleich, wie weit sie sieht.
+///
+void test_sicht_ohne_besitzer_kein_angriff(void)
+{
+    aufbauen();
+
+    const RAD_UnitId_t figur = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, 2, 2, NULL);
+    TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, figur);
+    bewaffne(figur, 0, 5);
+    RAD_WorldUnitById(&game->world, figur)->sight_range = RAD_TEST_SICHTWEITE;
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 4));
+    greife_an(figur, 2, 4);
+    TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
     abbauen();
 }

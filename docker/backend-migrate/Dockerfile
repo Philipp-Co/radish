@@ -1,6 +1,6 @@
 # Migrator fuer die Datenbank des Django-Backends (radish/backend/): fuehrt
 # einmal `migrate` aus und endet (siehe entrypoint.sh). Inhalte laedt er
-# nicht -- den Dump der Kataloge (api/fixtures/seed.sql) laedt ein Admin von
+# nicht -- den Dump der Kataloge (seed.sql in der Repo-Wurzel) laedt ein Admin von
 # Hand, er ist deshalb auch nicht im Image. Laeuft beim
 # Deployment vor dem Backend
 # (Service "backend-migrate" in docker-compose.yaml); das Backend selbst

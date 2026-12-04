@@ -138,6 +138,11 @@ export interface Weapon extends ProfileRestricted {
   armor_penetration: number;
   /** Feuert im Spiel nur, wenn die Einheit vorbereitet ist (einen Zug stillstand). */
   requires_preparation: boolean;
+  /**
+   * Feuert im Spiel ohne eigene Sichtlinie auf ein Feld, das eine andere
+   * eigene Einheit sieht; Gelaende und Einheiten dazwischen halten sie nicht auf.
+   */
+  indirect_fire: boolean;
   cost: number;
 }
 

@@ -42,8 +42,23 @@
 /// leeres -- dann wird nicht geschossen -- und auch eine eigene Einheit, die dann
 /// wie jede andere getroffen wird. Spaetere Regeln koennen das einschraenken.
 ///
-/// **Die Sicht** versperren Gelaende (RAD_Terrain_t.blocks_sight) und Einheiten
-/// auf den Feldern zwischen Schuetze und Ziel (RAD_GameHasLineOfSight).
+/// **Nur, was der Besitzer sieht.** Angegriffen wird grundsaetzlich nur ein
+/// Feld, das der Besitzer der Einheit sieht -- mit wenigstens einer seiner
+/// Einheiten, in ihrer Sichtweite und Sichtlinie (RAD_GameIsTileVisible), wie
+/// der Nebel. Ins Unbekannte schiesst keiner, auch nicht mit einer Waffe, die
+/// weiter reicht, als ihre Einheit sieht. Eine Einheit ohne Besitzer sieht fuer
+/// niemanden und greift deshalb nie an.
+///
+/// **Die Sichtlinie** der Einheit braucht dazu jede Waffe, die direkt feuert:
+/// sie versperren Gelaende (RAD_Terrain_t.blocks_sight) und Einheiten auf den
+/// Feldern zwischen Schuetze und Ziel (RAD_GameHasLineOfSight).
+///
+/// **Eine Waffe, die indirekt feuert** (RAD_Weapon_t.indirect_fire), braucht
+/// sie nicht: sie feuert auch auf ein Feld, das ihre Einheit nicht sieht, wenn
+/// es eine andere Einheit desselben Besitzers sieht -- ein Beobachter.
+/// Entschieden wird je Waffe (RAD_AttackSight_t): Sieht die Einheit das Ziel
+/// selbst, feuern alle Waffen, die reichen; sieht es nur ein Beobachter, nur die
+/// indirekten, und die anderen schweigen still wie eine ausser Reichweite.
 ///
 /// **Eine Waffe, die Vorbereitung braucht** (RAD_Weapon_t.requires_preparation),
 /// feuert nur, wenn ihre Einheit vorbereitet ist (RAD_Unit_t.conditions.prepared).
@@ -51,8 +66,27 @@
 /// die Regel kein Feld. Der Angriff selbst nimmt der Einheit die Vorbereitung nicht.
 ///
 
-static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y);
-static bool RAD_GameWeaponMayFire(const RAD_Unit_t *unit, const RAD_Weapon_t *weapon, int32_t distance);
+///
+/// Wer das Zielfeld sieht -- davon haengt ab, welche Waffen darauf feuern
+/// duerfen (RAD_GameWeaponMayFire).
+///
+typedef enum
+{
+    /// Der Besitzer sieht das Feld nicht (RAD_GameIsTileVisible): keine Waffe.
+    RAD_ATTACK_SIGHT_NONE = 0,
+
+    /// Er sieht es, aber nicht die Einheit selbst: nur die indirekten Waffen.
+    RAD_ATTACK_SIGHT_OBSERVED,
+
+    /// Er sieht es, und die Einheit hat Sichtlinie (RAD_GameHasLineOfSight):
+    /// jede Waffe.
+    RAD_ATTACK_SIGHT_DIRECT
+} RAD_AttackSight_t;
+
+static RAD_AttackSight_t RAD_GameAttackSight(const RAD_Game_t *game, const RAD_Unit_t *unit, int32_t x, int32_t y);
+static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y, RAD_AttackSight_t sight);
+static bool RAD_GameWeaponMayFire(const RAD_Unit_t *unit, const RAD_Weapon_t *weapon, int32_t distance,
+                                  RAD_AttackSight_t sight);
 static bool RAD_GameTileBlocksSight(const RAD_Game_t *game, int32_t x, int32_t y);
 static void RAD_GameFireShot(RAD_Game_t *game, const RAD_UnitMember_t *shooter, const RAD_Weapon_t *weapon,
                              RAD_Unit_t *target, RAD_AttackWeaponResult_t *counts);
@@ -99,13 +133,22 @@ RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UnitId_t unit, 
     {
         return RAD_GAME_ERROR_OUT_OF_BOUNDS;
     }
-    if(!RAD_GameUnitReaches(candidate, x, y))
+    // Erst die Reichweite, als saehe die Einheit das Ziel; dann ihre
+    // Sichtlinie -- ohne sie zaehlen nur die indirekten Waffen --; zuletzt, ob
+    // ihr Besitzer das Feld ueberhaupt sieht. So sagt die Antwort, woran es
+    // liegt: an den Waffen oder an dem, was man sieht.
+    if(!RAD_GameUnitReaches(candidate, x, y, RAD_ATTACK_SIGHT_DIRECT))
     {
         return RAD_GAME_ERROR_TARGET_OUT_OF_RANGE;
     }
-    if(!RAD_GameHasLineOfSight(game, candidate->x, candidate->y, x, y))
+    if(!RAD_GameHasLineOfSight(game, candidate->x, candidate->y, x, y)
+       && !RAD_GameUnitReaches(candidate, x, y, RAD_ATTACK_SIGHT_OBSERVED))
     {
         return RAD_GAME_ERROR_NO_LINE_OF_SIGHT;
+    }
+    if(!RAD_GameIsTileVisible(game, candidate->owner, x, y))
+    {
+        return RAD_GAME_ERROR_TARGET_NOT_VISIBLE;
     }
 
     return RAD_GAME_OK;
@@ -156,7 +199,8 @@ void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *at
     //
     // Wer nur den Schuetzen sieht, bekommt das ganze Ergebnis, auch das Ziel.
     // Eine bekannte Luecke: er erfaehrt so, was auf einem Feld stand, das er
-    // nicht sieht.
+    // nicht sieht. Den Besitzer des Schuetzen betrifft sie nicht -- er sieht
+    // das Zielfeld immer (RAD_GameCheckAttack).
     RAD_Recipients_t whole;
     RAD_GameRecipientsForTile(game, unit->owner, unit->x, unit->y, &whole);
     RAD_Recipients_t at_target;
@@ -181,13 +225,17 @@ void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *at
 
     const int32_t distance = RAD_GameDistance(unit, attack->x, attack->y);
 
+    // Vor dem Kampf, wie die Empfaenger: faellt das Ziel, saehe danach mancher
+    // anders. RAD_GameCheckAttack hat schon verlangt, dass der Besitzer sieht.
+    const RAD_AttackSight_t sight = RAD_GameAttackSight(game, unit, attack->x, attack->y);
+
     for(int32_t m = 0; (target != NULL) && (m < unit->number_of_members) && (m < RAD_UNIT_MAX_MEMBERS); ++m)
     {
         const RAD_UnitMember_t *shooter = &unit->members[m];
         for(int32_t w = 0; (target != NULL) && (w < shooter->number_of_weapons) && (w < RAD_UNIT_MAX_WEAPONS); ++w)
         {
             const RAD_Weapon_t *weapon = &shooter->weapons[w];
-            if(!RAD_GameWeaponMayFire(unit, weapon, distance) || (weapon->shots <= 0))
+            if(!RAD_GameWeaponMayFire(unit, weapon, distance, sight) || (weapon->shots <= 0))
             {
                 continue;
             }
@@ -304,9 +352,10 @@ static void RAD_GameRemoveMember(RAD_Unit_t *unit, int32_t member)
 /// Reicht wenigstens eine Waffe eines Mitglieds von "unit" bis (x, y)? Die
 /// Entfernung in Feldern waagerecht plus senkrecht, zwischen min_range und
 /// max_range der Waffe (RAD_GameCheckAttack). Das eigene Feld nie. Eine Waffe,
-/// die Vorbereitung braucht, nur, wenn die Einheit vorbereitet ist.
+/// die Vorbereitung braucht, nur, wenn die Einheit vorbereitet ist, und bei
+/// "sight" RAD_ATTACK_SIGHT_OBSERVED nur eine, die indirekt feuert.
 ///
-static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y)
+static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y, RAD_AttackSight_t sight)
 {
     const int32_t distance = RAD_GameDistance(unit, x, y);
     if(distance == 0)
@@ -319,7 +368,7 @@ static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y)
         const RAD_UnitMember_t *member = &unit->members[m];
         for(int32_t w = 0; (w < member->number_of_weapons) && (w < RAD_UNIT_MAX_WEAPONS); ++w)
         {
-            if(RAD_GameWeaponMayFire(unit, &member->weapons[w], distance))
+            if(RAD_GameWeaponMayFire(unit, &member->weapons[w], distance, sight))
             {
                 return true;
             }
@@ -330,16 +379,40 @@ static bool RAD_GameUnitReaches(const RAD_Unit_t *unit, int32_t x, int32_t y)
 }
 
 ///
-/// Darf "weapon" von "unit" auf ein Feld "distance" Felder weit feuern? Sie muss
-/// reichen, und braucht sie Vorbereitung, muss die Einheit vorbereitet sein.
+/// Darf "weapon" von "unit" auf ein Feld "distance" Felder weit feuern, das so
+/// gesehen wird, wie "sight" sagt? Sie muss reichen, und braucht sie
+/// Vorbereitung, muss die Einheit vorbereitet sein. Sieht der Besitzer das Feld
+/// nicht, feuert keine; hat die Einheit keine Sichtlinie, nur eine indirekte.
 ///
-static bool RAD_GameWeaponMayFire(const RAD_Unit_t *unit, const RAD_Weapon_t *weapon, int32_t distance)
+static bool RAD_GameWeaponMayFire(const RAD_Unit_t *unit, const RAD_Weapon_t *weapon, int32_t distance,
+                                  RAD_AttackSight_t sight)
 {
     if(weapon->requires_preparation && !unit->conditions.prepared)
     {
         return false;
     }
+    if((sight == RAD_ATTACK_SIGHT_NONE) || ((sight == RAD_ATTACK_SIGHT_OBSERVED) && !weapon->indirect_fire))
+    {
+        return false;
+    }
     return (distance >= weapon->min_range) && (distance <= weapon->max_range);
+}
+
+///
+/// Wie (x, y) fuer einen Angriff von "unit" gesehen wird: gar nicht, wenn ihr
+/// Besitzer es nicht sieht; sonst mit Sichtlinie der Einheit oder ohne.
+///
+static RAD_AttackSight_t RAD_GameAttackSight(const RAD_Game_t *game, const RAD_Unit_t *unit, int32_t x, int32_t y)
+{
+    if(!RAD_GameIsTileVisible(game, unit->owner, x, y))
+    {
+        return RAD_ATTACK_SIGHT_NONE;
+    }
+    if(RAD_GameHasLineOfSight(game, unit->x, unit->y, x, y))
+    {
+        return RAD_ATTACK_SIGHT_DIRECT;
+    }
+    return RAD_ATTACK_SIGHT_OBSERVED;
 }
 
 ///

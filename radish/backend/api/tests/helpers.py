@@ -73,7 +73,7 @@ SERVER_TOKEN: TestToken = {"realm_access": {"roles": ["Technischer-User-Server"]
 
 # Fester Katalog fuer die Tests: die Spezies "Menschen" und je TerrainCode
 # eine Zeile. Die Migrationen enthalten nur das Schema, und der Dump
-# api/fixtures/seed.sql aendert sich mit jeder Pflege der Daten -- die Tests
+# seed.sql aendert sich mit jeder Pflege der Daten -- die Tests
 # sollen davon nicht abhaengen. Die Werte sind die, mit denen das Gelaende
 # frueher angelegt wurde.
 TEST_TERRAIN: list[tuple[str, int, int, bool, bool]] = [
@@ -169,6 +169,7 @@ class WeaponPayload(TypedDict, total=False):
     max_range: int
     armor_penetration: int
     requires_preparation: bool
+    indirect_fire: bool
     cost: int
     unit_type_ids: list[int]
     profile_ids: list[int]
@@ -278,6 +279,7 @@ class WeaponData(TypedDict):
     max_range: int
     armor_penetration: int
     requires_preparation: bool
+    indirect_fire: bool
     cost: int
     unit_type_ids: list[int]
     profile_ids: list[int]

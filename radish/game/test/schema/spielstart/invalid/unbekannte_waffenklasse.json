@@ -31,7 +31,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 24,
                     "durchschlag": 0,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   },
                   {
                     "name": "Kanone",
@@ -41,7 +42,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 48,
                     "durchschlag": 3,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   }
                 ],
                 "ausruestung": [
@@ -66,7 +68,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 24,
                     "durchschlag": 0,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   },
                   {
                     "name": "Gewehr",
@@ -76,7 +79,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 24,
                     "durchschlag": 0,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   }
                 ],
                 "ausruestung": []
@@ -137,7 +141,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 24,
                     "durchschlag": 0,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   },
                   {
                     "name": "Kanone",
@@ -147,7 +152,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 48,
                     "durchschlag": 3,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   }
                 ],
                 "ausruestung": [
@@ -172,7 +178,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 24,
                     "durchschlag": 0,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   },
                   {
                     "name": "Gewehr",
@@ -182,7 +189,8 @@
                     "min_reichweite": 0,
                     "max_reichweite": 24,
                     "durchschlag": 0,
-                    "vorbereitung": false
+                    "vorbereitung": false,
+                    "indirekt": false
                   }
                 ],
                 "ausruestung": []

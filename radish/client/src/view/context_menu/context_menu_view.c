@@ -4,6 +4,7 @@
 #include <radish/control/line_of_sight.h>
 #include <radish/control/move_unit.h>
 #include <radish/control/terrain.h>
+#include <radish/control/visibility.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -98,12 +99,14 @@
 ///
 /// Wie weit eine Waffe der angreifenden Einheit reicht, in Feldern
 /// (RAD_ClientWeapon_t): von "min_range" -- 0 heisst ohne Mindestweite -- bis
-/// "max_range".
+/// "max_range". "indirect": sie feuert auch ohne Sichtlinie, wenn eine andere
+/// eigene Einheit das Ziel sieht (RAD_ClientWeapon_t.indirect_fire).
 ///
 typedef struct
 {
     int32_t min_range;
     int32_t max_range;
+    bool indirect;
 } RAD_ContextMenuViewWeaponRange_t;
 
 ///
@@ -291,7 +294,7 @@ static void RAD_ContextMenuViewFinishAnimation(RAD_ContextMenuView_t *context_me
 static void RAD_ContextMenuViewApplyScale(RAD_ContextMenuView_t *context_menu_view, float scale);
 static void RAD_ContextMenuViewFillRing(SDL_Renderer *renderer, float center_x, float center_y, float inner_radius, float outer_radius, SDL_Color color);
 static void RAD_ContextMenuViewFillTile(SDL_Renderer *renderer, float center_x, float center_y, SDL_Color color);
-static bool RAD_ContextMenuViewInRange(const RAD_ContextMenuView_t *context_menu_view, int32_t distance);
+static bool RAD_ContextMenuViewInRange(const RAD_ContextMenuView_t *context_menu_view, int32_t distance, bool only_indirect);
 static const char* RAD_ContextMenuViewAttackRejection(const RAD_ContextMenuView_t *context_menu_view, int32_t x, int32_t y);
 static void RAD_ContextMenuViewDrawPath(const RAD_ContextMenuView_t *context_menu_view, SDL_Renderer *renderer);
 static void RAD_ContextMenuViewDrawReach(const RAD_ContextMenuView_t *context_menu_view, SDL_Renderer *renderer);
@@ -1143,7 +1146,8 @@ static void RAD_ContextMenuViewReadWeaponRanges(RAD_ContextMenuView_t *context_m
             }
             context_menu_view->attack_ranges[context_menu_view->attack_range_count++] = (RAD_ContextMenuViewWeaponRange_t){
                 .min_range = member->weapons[w].min_range,
-                .max_range = member->weapons[w].max_range
+                .max_range = member->weapons[w].max_range,
+                .indirect = member->weapons[w].indirect_fire
             };
         }
     }
@@ -1442,14 +1446,18 @@ static void RAD_ContextMenuViewFillTile(SDL_Renderer *renderer, float center_x, 
 ///
 /// Deckt wenigstens eine Waffe der Einheit die Entfernung "distance" ab, in
 /// Feldern waagerecht plus senkrecht, zwischen min_range und max_range
-/// (attack_ranges)? Ein Teil der Frage nach einem Ziel
-/// (RAD_ContextMenuViewAttackRejection).
+/// (attack_ranges)? Mit "only_indirect" zaehlen nur die, die indirekt feuern.
+/// Ein Teil der Frage nach einem Ziel (RAD_ContextMenuViewAttackRejection).
 ///
-static bool RAD_ContextMenuViewInRange(const RAD_ContextMenuView_t *context_menu_view, int32_t distance)
+static bool RAD_ContextMenuViewInRange(const RAD_ContextMenuView_t *context_menu_view, int32_t distance, bool only_indirect)
 {
     for(int32_t i = 0; i < context_menu_view->attack_range_count; i++)
     {
         const RAD_ContextMenuViewWeaponRange_t range = context_menu_view->attack_ranges[i];
+        if(only_indirect && !range.indirect)
+        {
+            continue;
+        }
         if(distance >= range.min_range && distance <= range.max_range)
         {
             return true;
@@ -1466,7 +1474,11 @@ static bool RAD_ContextMenuViewInRange(const RAD_ContextMenuView_t *context_menu
 ///   - eine eigene Einheit darauf (das Spiel liesse sie zu, die Zielwahl nicht)
 ///   - keine Waffe reicht so weit (RAD_ContextMenuViewInRange)
 ///   - nicht in Sicht (RAD_ControlHasLineOfSight, dieselbe Regel wie
-///     RAD_GameHasLineOfSight im Spiel)
+///     RAD_GameHasLineOfSight im Spiel), und keine Waffe, die so weit reicht,
+///     feuert indirekt
+///   - im Nebel: keine eigene Einheit sieht das Feld (RAD_ControlTileVisible,
+///     wie RAD_GameIsTileVisible im Spiel) -- angegriffen wird grundsaetzlich
+///     nur, was man sieht
 ///
 /// Ein leeres Feld ist ein Ziel. Ein statischer Text fuers Log. Dieselbe Frage
 /// fuer die Zielwahl (RAD_ContextMenuViewSelectTarget) und die Markierung
@@ -1496,13 +1508,22 @@ static const char* RAD_ContextMenuViewAttackRejection(const RAD_ContextMenuView_
         return "eigene Einheit";
     }
 
-    if(!RAD_ContextMenuViewInRange(context_menu_view, abs(x - from_x) + abs(y - from_y)))
+    // In der Reihenfolge von RAD_GameCheckAttack: erst die Reichweite, dann
+    // die Sichtlinie der Einheit -- ohne sie nur indirekt --, zuletzt der
+    // Nebel.
+    const int32_t distance = abs(x - from_x) + abs(y - from_y);
+    if(!RAD_ContextMenuViewInRange(context_menu_view, distance, false))
     {
         return "keine Waffe reicht so weit";
     }
-    if(!RAD_ControlHasLineOfSight(context_menu_view->world, from_x, from_y, x, y))
+    if(!RAD_ControlHasLineOfSight(context_menu_view->world, from_x, from_y, x, y)
+       && !RAD_ContextMenuViewInRange(context_menu_view, distance, true))
     {
         return "nicht in Sicht";
+    }
+    if(!RAD_ControlTileVisible(context_menu_view->world, own, x, y))
+    {
+        return "im Nebel";
     }
     return NULL;
 }
@@ -1526,8 +1547,9 @@ static void RAD_ContextMenuViewDrawPath(const RAD_ContextMenuView_t *context_men
 
 ///
 /// Markiert die Felder rot, die die angreifende Einheit als Ziel waehlen kann
-/// (RAD_ContextMenuViewAttackRejection): in Reichweite, in Sicht und ohne eigene
-/// Einheit darauf -- und mit "with_target" das gewaehlte Ziel kraeftiger.
+/// (RAD_ContextMenuViewAttackRejection): in Reichweite, nicht im Nebel, in
+/// Sichtlinie -- oder fuer eine indirekte Waffe auch ohne sie -- und ohne
+/// eigene Einheit darauf; mit "with_target" das gewaehlte Ziel kraeftiger.
 /// Abgesucht wird die Raute bis zur groessten Reichweite um die Einheit; was die
 /// Karte nicht zeichnet, faellt weg (RAD_ContextMenuViewMarkTile). Gerechnet wird
 /// in jedem Bild neu: bewegt sich eine fremde Einheit, folgt die Markierung. Den

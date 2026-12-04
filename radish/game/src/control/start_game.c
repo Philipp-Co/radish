@@ -714,7 +714,7 @@ static RAD_GameStartResult_t RAD_ReadWeapon(const RAD_GameStartTokens_t *t, int3
         return RAD_GAME_START_ERROR_SCHEMA;
     }
 
-    enum { NAME, KLASSE, SCHUESSE, STAERKE, MIN, MAX, DURCHSCHLAG, VORBEREITUNG, ALLE = (1u << 8) - 1 };
+    enum { NAME, KLASSE, SCHUESSE, STAERKE, MIN, MAX, DURCHSCHLAG, VORBEREITUNG, INDIREKT, ALLE = (1u << 9) - 1 };
     uint32_t found = 0;
 
     int32_t key = index + 1;
@@ -781,6 +781,11 @@ static RAD_GameStartResult_t RAD_ReadWeapon(const RAD_GameStartTokens_t *t, int3
         {
             result = RAD_ReadBool(t, value, &weapon->requires_preparation) ? RAD_GAME_START_OK : RAD_GAME_START_ERROR_SCHEMA;
             found |= RAD_FOUND(VORBEREITUNG);
+        }
+        else if(RAD_KeyIs(t, key, "indirekt"))
+        {
+            result = RAD_ReadBool(t, value, &weapon->indirect_fire) ? RAD_GAME_START_OK : RAD_GAME_START_ERROR_SCHEMA;
+            found |= RAD_FOUND(INDIREKT);
         }
 
         if(result != RAD_GAME_START_OK)

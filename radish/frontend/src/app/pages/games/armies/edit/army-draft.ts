@@ -299,7 +299,8 @@ export function weaponStats(weapon: Weapon): string {
   return (
     `S ${weapon.shots} · ST ${weapon.strength} · RW ${rangeLabel(weapon)} · ` +
     `DK ${weapon.armor_penetration}` +
-    (weapon.requires_preparation ? ' · Vorbereitung' : '')
+    (weapon.requires_preparation ? ' · Vorbereitung' : '') +
+    (weapon.indirect_fire ? ' · Indirekt' : '')
   );
 }
 

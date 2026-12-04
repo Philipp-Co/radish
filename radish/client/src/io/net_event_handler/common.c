@@ -134,6 +134,7 @@ void RAD_IoNetUnitToClient(const RAD_NetUnit_t *unit, RAD_ClientUnit_t *out)
             weapon->max_range = RAD_IoNetValue(net_weapon->max_range);
             weapon->penetration = RAD_IoNetValue(net_weapon->penetration);
             weapon->requires_preparation = net_weapon->requires_preparation;
+            weapon->indirect_fire = net_weapon->indirect_fire;
         }
         member.number_of_weapons = net_member->number_of_weapons;
 

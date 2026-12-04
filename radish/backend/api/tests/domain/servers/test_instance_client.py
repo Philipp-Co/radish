@@ -103,6 +103,20 @@ class InstanceClientTests(GameTestCase):
         others = [w["vorbereitung"] for e in entities for w in e["waffen"] if w["name"] != "Gewehr"]
         self.assertNotIn(True, others)
 
+    def test_document_carries_indirect_fire_of_weapon(self) -> None:
+        # Der Anfuehrer traegt ein Gewehr (squad_payload).
+        Weapon.objects.filter(pk=self.rifle.pk).update(indirect_fire=True)
+
+        guest: instance_client.PlayerDocument = instance_client.game_start_document(self.game)["spieldaten"][1]
+
+        entities: list[instance_client.EntityDocument] = guest["armee"]["einheiten"][0]["entitaeten"]
+        rifle: instance_client.WeaponDocument = find_by(entities, profil="Anfuehrer")["waffen"][0]
+        self.assertEqual(rifle["name"], "Gewehr")
+        self.assertTrue(rifle["indirekt"])
+        # Die anderen Waffen feuern direkt.
+        others: list[bool] = [w["indirekt"] for e in entities for w in e["waffen"] if w["name"] != "Gewehr"]
+        self.assertNotIn(True, others)
+
     def test_document_carries_sprite_of_unit_type(self) -> None:
         self.squad.sprite = "heavy_tank"
         self.squad.save(update_fields=["sprite"])

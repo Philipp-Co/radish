@@ -34,6 +34,7 @@ class AdminWeaponSerializer(_RestrictedCatalogAdminSerializer):
             "max_range",
             "armor_penetration",
             "requires_preparation",
+            "indirect_fire",
             "cost",
             "unit_type_ids",
             "profile_ids",

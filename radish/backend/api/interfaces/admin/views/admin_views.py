@@ -300,7 +300,7 @@ class AdminTerrainTypeListView(generics.ListAPIView):
     """
     Alle Tile-Typen mit ihren Werten, in der Reihenfolge des Spiels, unter
     {"terrain": [...]}. Angelegt werden sie nur aus dem Dump
-    api/fixtures/seed.sql (siehe management/commands/seed.py) -- es gibt
+    seed.sql (siehe management/commands/seed.py) -- es gibt
     genau die, die das Spiel kennt, deshalb kein POST.
     """
 

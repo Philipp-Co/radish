@@ -17,6 +17,7 @@ import {
   unitCost,
   unitProblems,
   weaponStatCells,
+  weaponStats,
 } from './army-draft';
 
 describe('army-draft', () => {
@@ -132,6 +133,14 @@ describe('army-draft', () => {
     it('rangeLabel zeigt die Mindestreichweite nur, wenn es eine gibt', () => {
       expect(rangeLabel(weapon({ min_range: 0, max_range: 24 }))).toBe('24');
       expect(rangeLabel(weapon({ min_range: 6, max_range: 72 }))).toBe('6–72');
+    });
+
+    it('weaponStats haengt Vorbereitung und indirekten Beschuss nur an, wenn gesetzt', () => {
+      expect(weaponStats(weapon())).toBe('S 2 · ST 3 · RW 24 · DK 1');
+      expect(weaponStats(weapon({ indirect_fire: true }))).toBe('S 2 · ST 3 · RW 24 · DK 1 · Indirekt');
+      expect(weaponStats(weapon({ requires_preparation: true, indirect_fire: true }))).toBe(
+        'S 2 · ST 3 · RW 24 · DK 1 · Vorbereitung · Indirekt',
+      );
     });
 
     it('modifierSummary zeigt nur Modifikatoren ungleich 0, mit echtem Minuszeichen', () => {

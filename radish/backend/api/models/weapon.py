@@ -41,6 +41,11 @@ class Weapon(ProfileRestricted):
     # eigenen Zug stillgestanden hat); sonst schweigt sie. db_default, damit
     # seed.sql ohne die Spalte weiter laedt.
     requires_preparation = models.BooleanField(default=False, db_default=False)
+    # Feuert im Spiel ohne eigene Sichtlinie auf ein Feld, das eine andere
+    # Einheit desselben Spielers sieht (Beobachter); Gelaende und Einheiten
+    # dazwischen halten sie nicht auf. db_default, damit seed.sql ohne die
+    # Spalte weiter laedt.
+    indirect_fire = models.BooleanField(default=False, db_default=False)
     cost = models.PositiveIntegerField()
 
     class Meta(ProfileRestricted.Meta):
