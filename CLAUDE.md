@@ -52,7 +52,9 @@ WASM-Client ⇄ Angular GameSocketService ⇄ WS /ws/echo/?token=… ⇄ backend
 
 **Spielstart:** Lobby → Backend (`api/domain/servers/instance_client.py`) → game-server
 `POST /api/instances/<name>/game/start/` → Codes in die Whitelist, `spielstart.json`
-schreiben, `SIGUSR1` → `server` setzt das Spiel zurück und richtet es neu ein.
+schreiben, `SIGUSR1` → `server` setzt das Spiel zurück und richtet es neu ein. Die Karte,
+die der Host gewählt hat, reist als `welt` (Weltdefinition wie `world.schema.json`) im
+Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
 **Spielende:** `server` startet `RADISH_GAME_FINISHED_COMMAND`
 (`docker/game-server/register_instance.py game-finished …`) → Backend
 `POST /api/servers/<name>/game-finished/`.
@@ -79,7 +81,8 @@ schreiben, `SIGUSR1` → `server` setzt das Spiel zurück und richtet es neu ein
   `io/net_codec.c`, `model/tile.c`, `control/terrain.c`, `view/rendering/iso_tile/`
   (eigene Datei + `CMakeLists.txt`) und `iso_tile_images.c`, im Backend
   `api/models/terrain_code.py` mit Migration und Zeile im Seed-Dump, dazu
-  `api/domain/maps/rules.py`, wenn ein Siegfeld darauf liegen darf.
+  `api/domain/maps/world.py` (sein Zeichen) und `api/domain/maps/rules.py`, wenn ein
+  Siegfeld darauf liegen darf.
   `git grep -il high_grass` zeigt die vollständige Liste.
 - **Assets:** nur die Schrift kommt aus dem Client-Build. Einheiten-, Gelände- und
   Effektbilder gibt es nur in der Datenbank; das Backend ergänzt das Manifest unter

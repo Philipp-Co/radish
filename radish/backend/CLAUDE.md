@@ -62,8 +62,8 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   jeweils über den Namen. Format, Prüfung und Speichern liegen in `api/domain/maps/`;
   `rules.py` spiegelt die Regeln, mit denen das Spiel eine Welt lädt
   (`game/src/serialization/world_definition.c`, `world.schema.json`). Der Host nennt
-  die Karte beim Start (`client/game/start/`, `{"map": <name>}`); `GameStartView` prüft
-  sie, reicht sie aber noch nicht an die Instanz weiter.
+  die Karte beim Start (`client/game/start/`, `{"map": <name>}`); sie geht als `welt`
+  (Weltdefinition, `api/domain/maps/world.py`) im Startdokument an die Instanz.
 
 ## Datenbank
 

@@ -45,7 +45,7 @@ import os
 from pathlib import Path
 import re
 import signal
-from typing import TextIO, TypedDict
+from typing import NotRequired, TextIO, TypedDict
 
 from django.conf import settings
 from django.http import Http404
@@ -72,10 +72,15 @@ class InstanceNotRunningError(Exception):
 
 
 class GameStartFile(TypedDict):
-    """Was in spielstart.json landet: die Spieldaten des Backends ohne die Codes."""
+    """
+    Was in spielstart.json landet: die Spieldaten des Backends ohne die Codes --
+    die Spieler, das Gelaende und, wenn das Backend sie schickt, die Karte
+    ("welt"; ohne sie spielt radish_server seine Standardwelt).
+    """
 
     spieldaten: list[object]
     gelaende: list[object]
+    welt: NotRequired[dict[str, object]]
 
 
 def _instance_dir(name: str) -> Path:

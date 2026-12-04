@@ -10,7 +10,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APISimpleTestCase
 
-from instances.tests.helpers import CODES, SPIELDATEN, START, TestResponse
+from instances.tests.helpers import CODES, SPIELDATEN, SPIELDATEN_MIT_WELT, START, START_MIT_WELT, TestResponse
 
 
 class GameDataFileTests(APISimpleTestCase):
@@ -56,6 +56,13 @@ class GameDataFileTests(APISimpleTestCase):
         self.assertEqual(written, SPIELDATEN)
         self.assertFalse((self.directory / "spielstart.json.tmp").exists())
         self.kill.assert_called_once_with(4711, signal.SIGUSR1)
+
+    def test_start_schreibt_die_karte_in_die_datei(self) -> None:
+        response: TestResponse = self.client.post(self.start_url, START_MIT_WELT, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        written: object = json.loads((self.directory / "spielstart.json").read_text())
+        self.assertEqual(written, SPIELDATEN_MIT_WELT)
 
     def test_start_whitelists_codes_and_keeps_them_out_of_the_file(self) -> None:
         self.client.post(self.start_url, START, format="json")

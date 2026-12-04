@@ -140,7 +140,14 @@ typedef enum
     /// liegt fuer ihn im Nebel, und dorthin wird nicht geschossen
     /// (RAD_GameCheckAttack).
     ///
-    RAD_GAME_ERROR_TARGET_NOT_VISIBLE
+    RAD_GAME_ERROR_TARGET_NOT_VISIBLE,
+
+    ///
+    /// Die Welt aus dem Spielstart liess sich beim Einrichten nicht laden
+    /// (RAD_StartGame, control/start_game.h). Gelesen und geprueft ist sie da
+    /// schon -- uebrig bleibt nur: kein Speicher.
+    ///
+    RAD_GAME_ERROR_WORLD_NOT_LOADED
 } RAD_GameResult_t;
 
 ///

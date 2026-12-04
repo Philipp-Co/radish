@@ -24,6 +24,16 @@ SPIELDATEN: GameStartFile = {
     ],
 }
 
+# Die Karte, die der Host gewaehlt hat, als Weltdefinition ("welt" im Schema).
+WELT: dict[str, object] = {
+    "version": 1,
+    "rows": [":^~", "+:_"],
+    "heights": ["020", "100"],
+    "victory_tiles": [{"x": 0, "y": 1}],
+}
+SPIELDATEN_MIT_WELT: GameStartFile = {**SPIELDATEN, "welt": WELT}
+
 # Was das Backend schickt: die Spieldaten und daneben die geheimen Codes.
 CODES: list[str] = ["1122334455667788", "99aabbccddeeff00"]
 START: dict[str, object] = {**SPIELDATEN, "zugangscodes": CODES}
+START_MIT_WELT: dict[str, object] = {**SPIELDATEN_MIT_WELT, "zugangscodes": CODES}

@@ -545,8 +545,8 @@ export class ApiService {
    * zweitem Spieler (siehe radish/backend/api/interfaces/player/views/client_views.py, GameStartView).
    * Synchron: die Antwort kommt erst, wenn die Spielinstanz das Spiel aufgesetzt
    * hat, und liefert es dann schon als "running". "mapName" ist der Name der Karte
-   * (aus getMapNames); das Backend prüft sie, reicht sie aber noch nicht an
-   * die Spielinstanz weiter.
+   * (aus getMapNames); das Backend prüft sie und gibt sie der Spielinstanz, die
+   * darauf spielt.
    */
   startGame(mapName: string): Observable<GameDetail> {
     return this.http.post<GameDetail>('/api/client/game/start/', { map: mapName });

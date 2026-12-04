@@ -60,16 +60,30 @@ entweder der Antwort auf ein Kommando (`NetCommandResponse`) oder einem Ereignis
 
 ### Spielstart und Spielende
 
-Startet der Host ein Spiel aus der Lobby, ruft das Backend synchron die
-Spielinstanz auf ([instance_client.py](radish/backend/api/domain/servers/instance_client.py)
+Startet der Host ein Spiel aus der Lobby, wählt er dabei die Karte, auf der gespielt
+wird — eine der Karten, die Admins im Adminbereich unter „Karten“ pflegen
+(`GameMap`, [api/domain/maps/](radish/backend/api/domain/maps/)). Das Backend ruft
+dann synchron die Spielinstanz auf
+([instance_client.py](radish/backend/api/domain/servers/instance_client.py)
 → `POST /api/instances/<name>/game/start/`, siehe
-[radish/game-server/README.md](radish/game-server/README.md)). Deren Django trägt
-die Codes der beiden Spieler in die Zucchini-Whitelist ein
+[radish/game-server/README.md](radish/game-server/README.md)). Im Body stehen die
+beiden Spieler mit ihren Armeen, die Werte des Geländes und die Karte als
+Weltdefinition (`"welt"`, dasselbe Format wie
+[world.schema.json](radish/game/schema/world.schema.json)). Das Django der Instanz
+trägt die Codes der beiden Spieler in die Zucchini-Whitelist ein
 ([whitelist.py](radish/game-server/instances/domain/whitelist.py)), legt die
 Spieldaten als `spielstart.json` ab
 ([spielstart.schema.json](radish/game/schema/spielstart.schema.json)) und weckt
 `server` mit `SIGUSR1`. Der setzt sein Spiel zurück und richtet es aus der Datei neu
-ein — eine Instanz spielt also nacheinander beliebig viele Spiele.
+ein, auf der Karte aus der Datei statt seiner Standardwelt — eine Instanz spielt also
+nacheinander beliebig viele Spiele auf beliebigen Karten.
+
+Ob das Spiel eine Karte so laden kann, prüft das Backend schon beim Speichern, nach
+denselben Regeln wie der Weltleser des Spiels
+([rules.py](radish/backend/api/domain/maps/rules.py) ↔
+[world_definition.c](radish/game/src/serialization/world_definition.c)). Der
+Spielserver prüft die Karte beim Lesen der Datei trotzdem noch einmal; lehnt er sie
+ab, bleibt das Spiel leer, und der Grund steht im Log.
 
 Ist ein Spiel vorbei, startet `server` das Programm aus
 `RADISH_GAME_FINISHED_COMMAND` (im Container
@@ -86,10 +100,10 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 | `radish/client/` | Das Wasm-Programm: Verbindung, eigenes Abbild der Welt und die isometrische Darstellung mit SDL2; Tests der SDL-freien Teile unter `test/`, Schemas der Bilddateien unter `schema/` |
 | `radish/game-server-core/` | Das Host-Programm `server`: hält ein Spiel, hängt über die Zucchini-Api am Netz; Tests unter `test/` |
 | `radish/cmake/` | CMake-Beiwerk: die Einbindung von `jsmn`, `zucchini`, `Unity`, `protobuf-c` und SDL |
-| `radish/assets/` | Schrift des Clients und die Weltdefinitionen (`worlds/`). Die Schrift legt der Build einzeln nach `radish/web/assets/`. Einheiten-, Gelände- und Effektbilder liegen nicht hier, sondern in der Datenbank (siehe „Startdaten“) |
+| `radish/assets/` | Schrift des Clients und die Standardwelt (`worlds/default.json`), auf der eine Instanz spielt, wenn ein Spielstart keine Karte mitbringt. Die Schrift legt der Build einzeln nach `radish/web/assets/`. Einheiten-, Gelände- und Effektbilder und die Karten liegen nicht hier, sondern in der Datenbank (siehe „Startdaten“) |
 | `radish/web/` | Build-Ziel des Wasm-Clients: `client.js` / `client.wasm` und unter `assets/` die Schrift mit Hash im Namen samt `manifest.json`; Einheiten-, Gelände- und Effektbilder ergänzt das Backend zur Laufzeit aus der Datenbank |
-| `radish/frontend/` | Angular-Frontend: Login, Spielübersicht, Lobby, Armeen, Spielansicht, Adminbereich (Rolle „Radish-Admin“) — bindet `radish/web/` unter `/wasm/` ein — siehe [radish/frontend/README.md](radish/frontend/README.md) |
-| `radish/backend/` | Django: Matchmaking, Armeen, Katalog, Keycloak-Login und der WebSocket zum Spielserver (`api/`); liefert `radish/frontend/` und `radish/web/` unter `/` bzw. `/wasm/` mit aus (`web/`) — siehe [radish/backend/README.md](radish/backend/README.md) |
+| `radish/frontend/` | Angular-Frontend: Login, Spielübersicht, Lobby mit Kartenwahl, Armeen, Spielansicht, Adminbereich (Rolle „Radish-Admin“, darunter der Karteneditor) — bindet `radish/web/` unter `/wasm/` ein — siehe [radish/frontend/README.md](radish/frontend/README.md) |
+| `radish/backend/` | Django: Matchmaking, Armeen, Katalog, Karten, Keycloak-Login und der WebSocket zum Spielserver (`api/`); liefert `radish/frontend/` und `radish/web/` unter `/` bzw. `/wasm/` mit aus (`web/`) — siehe [radish/backend/README.md](radish/backend/README.md) |
 | `radish/game-server/` | Django im game-server-Container: startet und bricht die Spiele seiner Instanzen ab — siehe [radish/game-server/README.md](radish/game-server/README.md) |
 | `docker/` | Dockerfiles der drei Images (`backend`, `backend-migrate`, `game-server`), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
 | `scripts/` | Abhängigkeiten holen (`fetch-deps.sh`), Seed-Dump schreiben, Hilfen für Tokens, Spiele und das Anmelden eines Servers |
@@ -169,11 +183,21 @@ Einheiten stehen in der Reserve. Mit der Datei kommt auch das Gelände
 (`RAD_Tile_t.terrain`); das Spiel prüft damit Wege (`RAD_GameCheckMovePath`) und
 Treffer, und der Client bekommt sie mit jedem `NetTile`.
 
+Und die Datei bringt die Karte mit (`"welt"`, optional): eine Weltdefinition wie in
+einer Weltdatei. `RAD_ParseGameStart` prüft sie schon beim Lesen mit dem Weltleser
+und behält ihren Text; `RAD_StartGame` ersetzt damit die Welt des Spiels, nachdem
+die Spieler beigetreten sind und bevor ihre Einheiten entstehen, und meldet jedes
+Feld, das sich dabei ändert. Fehlt `"welt"`, bleibt die Welt, die das Spiel schon
+hat — im Server die aus `RADISH_WORLD_PATH`. Ihre Größe erfährt der Client mit der
+Antwort auf seine Discover-Anfrage (Ereignis `world_size`) und passt seine Karte an.
+
 `game/src/serialization/` liest die Weltdefinition aus JSON (Gelände, Höhen,
 Größe — Format in [world.schema.json](radish/game/schema/world.schema.json)).
 `json_reader` kapselt den Token-Lauf über jsmn, `world_definition` baut daraus die
 Welt auf, und `world_file` liest die Datei ein. Nach außen geht davon nur
-`RAD_LoadWorldFromFile` in [game.h](radish/game/include/radish/game/game.h).
+`RAD_LoadWorldFromFile` in [game.h](radish/game/include/radish/game/game.h); innen
+liest der Spielstart die Karte mit demselben Leser
+(`RAD_CheckWorldDefinitionJson`, `RAD_DeserializeWorldDefinitionFromJson`).
 Entschieden wird dort nichts: ob ein misslungener Ladevorgang den Server anhält,
 steht im Loader des Servers.
 
@@ -213,7 +237,7 @@ Alles Weitere kommt aus der Umgebung:
 
 | Variable | Bedeutung |
 |---|---|
-| `RADISH_WORLD_PATH` | Weltdefinition, mit der jedes Spiel beginnt; ohne sie ein Raster aus Grund, mit einer unlesbaren bricht der Server ab. Das Image bringt [assets/worlds/](radish/assets/worlds/) unter `/usr/local/share/radish/worlds/` mit und setzt `default.json` |
+| `RADISH_WORLD_PATH` | Die Standardwelt: mit ihr beginnt jedes Spiel, bis der Spielstart seine Karte (`"welt"`) einrichtet; ohne sie ein Raster aus Grund, mit einer unlesbaren bricht der Server ab. Das Image bringt [assets/worlds/](radish/assets/worlds/) unter `/usr/local/share/radish/worlds/` mit und setzt `default.json` |
 | `RADISH_GAME_START_PATH` | Die Spielstart-Datei, die das Django der Instanz schreibt |
 | `RADISH_GAME_PID_PATH` | Hierhin schreibt der Server seine PID, sobald sein Handler für `SIGUSR1` steht |
 | `RADISH_GAME_FINISHED_COMMAND` | Programm, mit dem das Ende eines Spiels gemeldet wird; fehlt es, wird nicht gemeldet |
@@ -372,7 +396,7 @@ ctest --test-dir build-host
 | `model` | Welt, Zug, Einheitenpool, Reserve und Spieler — den Spielzustand selbst |
 | `control_events` | den Event-Manager: abonnieren und veröffentlichen |
 | `control_move_unit` | das Ziehen |
-| `control_start_game` | das Lesen der Spielstart-Datei und das Einrichten des Spiels |
+| `control_start_game` | das Lesen der Spielstart-Datei samt Karte und das Einrichten des Spiels darauf |
 | `control_dice` | die Würfel |
 | `control_visibility` | die Sicht: welche Felder und Einheiten ein Spieler sieht |
 | `server_control` | Spielstart, Aufstellen, Zurücksetzen und Zeitmessung über die Steuerung des Servers |
@@ -513,7 +537,8 @@ Was in einer neuen Datenbank stehen soll, liegt als SQL-Dump in
 `seed.sql` in der Wurzel des Repositorys (`pg_dump
 --data-only`, nur Daten, kein Schema): nur die Kataloge, die ein Admin pflegt,
 also Spezies, Einheitentypen mit ihren Profilen, Waffen, Ausrüstung, Gelände mit
-seinen Bildern, die Einheitenbilder und die Effekte (die PNGs als `bytea`). Benutzer, Spieler, Armeen,
+seinen Bildern, die Einheitenbilder, die Effekte (die PNGs als `bytea`) und die
+Karten mit ihren Feldern. Benutzer, Spieler, Armeen,
 Spiele und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
 Das Schema kommt weiter aus den Migrationen.
 
@@ -523,8 +548,9 @@ einer gepflegten Datenbank (siehe unten) oder bekommt ihn von jemandem, der eine
 hat, und legt ihn als `seed.sql` in die Wurzel des Repositorys.
 
 **Neue Umgebung:** Nach dem ersten `docker compose up` ist die Datenbank leer.
-Bis die Startdaten geladen sind, fehlen unter anderem die Geländetypen und die
-Einheitenbilder, und jeder Spielstart scheitert. Geladen wird einmal von Hand,
+Bis die Startdaten geladen sind, fehlen unter anderem die Geländetypen, die
+Einheitenbilder und die Karten, und jeder Spielstart scheitert — ohne Karte lässt
+sich in der Lobby keine wählen und also kein Spiel starten. Geladen wird einmal von Hand,
 aus `radish/backend/` mit einer Python-Umgebung aus
 [requirements-migrate.txt](radish/backend/requirements-migrate.txt), gegen
 `backend-db` auf localhost:5433 (andere Datenbank über `DJANGO_DB_*` wie in
@@ -570,10 +596,17 @@ zufällig eine Explosion:
 DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table api_effect --table api_effectimage --table api_effectatlas
 ```
 
+Und für die Karten, auf denen gespielt wird: je Karte ihre Größe und je Feld Typ,
+Höhe und ob es ein Siegfeld ist:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table api_gamemap --table api_gamemaptile
+```
+
 `--table` lädt nur diese Tabellen samt ihren Sequenzen, und auch nur, wenn sie
 alle leer sind. Einzelne Bilder lassen sich im Adminbereich unter
 „Einheitenbilder“ hochladen, die Geländebilder unter „Gelände“ → „Aussehen“, die
-Effekte unter „Effekte“.
+Effekte unter „Effekte“; Karten entstehen im Editor unter „Karten“.
 
 Nach dem Pflegen der Kataloge wird der Dump aus der laufenden `backend-db` neu
 geschrieben und geprüft; committet wird er nicht. `pg_dump` läuft dabei im Container

@@ -250,6 +250,38 @@ RAD_SerializeResult_t RAD_DeserializeWorldDefinitionFromJson(RAD_Game_t *game, c
     return result;
 }
 
+RAD_SerializeResult_t RAD_CheckWorldDefinitionJson(const char *json, size_t length)
+{
+    if(json == NULL)
+    {
+        return RAD_SERIALIZE_ERROR_SCHEMA;
+    }
+
+    // Eine eigene Welt ohne Ereignisverwaltung und ohne Pool: geladen wird nur ihr
+    // Raster, und gemeldet wird nichts (RAD_DeserializeWorldDefinition baut still
+    // auf). Auf dem Heap wie die Raster oben -- sie waechst mit der Obergrenze.
+    RAD_World_t *scratch = malloc(sizeof(RAD_World_t));
+    if(scratch == NULL)
+    {
+        return RAD_SERIALIZE_ERROR_OUT_OF_MEMORY;
+    }
+    RAD_CreateWorld(scratch, NULL, NULL);
+
+    jsmntok_t *tokens = NULL;
+    int32_t number_of_tokens = 0;
+    RAD_SerializeResult_t result = RAD_JsonTokenize(json, length, &tokens, &number_of_tokens);
+    if(result == RAD_SERIALIZE_OK)
+    {
+        RAD_JsonReader_t reader;
+        RAD_JsonReaderInit(&reader, json, tokens, number_of_tokens);
+        result = RAD_DeserializeWorldDefinition(&reader, scratch);
+        free(tokens);
+    }
+
+    free(scratch);
+    return result;
+}
+
 ///
 /// Ein Array aus Strings gleicher Laenge, als Raster. Die Grenzen der Welt werden
 /// hier geprueft und nicht beim Aufbau: eine zu breite Zeile passt gar nicht erst

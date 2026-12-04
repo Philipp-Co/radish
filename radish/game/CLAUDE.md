@@ -68,7 +68,10 @@ sie dort mit.
   (`radish/backend/api/domain/servers/instance_client.py`), gelesen von `start_game.c`;
   Beispiele unter `test/schema/spielstart/{valid,invalid}/`, die auch
   `test_server_control` und die Python-Tests benutzen. Eine Änderung braucht Schema,
-  Leser, Beispiele und das Dokument im Backend zusammen.
+  Leser, Beispiele und das Dokument im Backend zusammen. Die optionale `welt` (die Karte
+  des Hosts) hat das Format von `world.schema.json`, steht dort aber noch einmal
+  (`$defs/welt`): ein neues Geländezeichen gehört in beide Schemas. `start_game.c`
+  prüft sie beim Lesen mit dem Weltleser und lädt sie beim Einrichten.
 
 ## Stil
 

@@ -6,7 +6,7 @@ from unittest import mock
 
 from rest_framework import status
 
-from api.models import Game, GameStatus
+from api.models import Game, GameMap, GameStatus
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import TestResponse
 
@@ -15,8 +15,8 @@ from api.tests.helpers import TestResponse
 class GameStartMapTests(GameTestCase):
     """
     client_views.GameStartView: der Host nennt beim Start die Karte
-    ({"map": "<name>"}). Sie wird geprueft, geht aber noch nicht an die
-    Instanz (instance_client ist gemockt).
+    ({"map": "<name>"}). Sie wird geprueft und geht an die Instanz
+    (instance_client ist gemockt).
     """
 
     def setUp(self) -> None:
@@ -52,10 +52,12 @@ class GameStartMapTests(GameTestCase):
         self.assertEqual(self.status_now(), GameStatus.LOBBY)
         start_game.assert_not_called()
 
-    def test_karte_geht_noch_nicht_an_die_instanz(self, start_game: mock.MagicMock) -> None:
+    def test_karte_geht_an_die_instanz(self, start_game: mock.MagicMock) -> None:
         self.post_start()
 
-        # Die Instanz bekommt weiter nur das Spiel; die Karte reicht ein
-        # spaeterer Schritt durch.
-        start_game.assert_called_once_with(mock.ANY)
-        self.assertEqual(start_game.call_args.args[0].pk, self.game.pk)
+        start_game.assert_called_once_with(mock.ANY, mock.ANY)
+        game: Game
+        game_map: GameMap
+        game, game_map = start_game.call_args.args
+        self.assertEqual(game.pk, self.game.pk)
+        self.assertEqual(game_map.name, "Furt")

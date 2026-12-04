@@ -4,7 +4,8 @@ radish/game-server/instances/interfaces/): ein Spiel starten und abbrechen.
 
 Was beim Start uebergeben wird, beschreibt radish/game/schema/
 spielstart.schema.json (siehe game_start_document): die Spieler mit ihren
-Armeen und das Gelaende (TerrainType).
+Armeen, das Gelaende (TerrainType) und die Karte, die der Host gewaehlt hat
+(GameMap, als Weltdefinition -- api/domain/maps/world.py).
 
 Der Start ist synchron: die Instanz setzt das Spiel noch im Aufruf auf
 (eine Datei schreiben, den C-Prozess benachrichtigen) und antwortet erst
@@ -19,10 +20,12 @@ import requests
 
 from api.domain.army_queries import armies_with_costs
 from api.domain.equipment_modifiers import ProfileValues, WeaponValues, modified_profile, modified_weapon
+from api.domain.maps.world import WorldDocument, world_document
 from api.models import (
     Army,
     Equipment,
     Game,
+    GameMap,
     GameServer,
     Player,
     TerrainCode,
@@ -113,10 +116,15 @@ class TerrainDocument(TypedDict):
 
 
 class GameStartDocument(TypedDict):
-    """Das ganze Dokument (Wurzel des Schemas)."""
+    """
+    Das ganze Dokument (Wurzel des Schemas). "welt" ist im Schema freiwillig
+    (ohne sie spielt die Instanz ihre Standardwelt); das Backend schickt sie
+    immer mit, ein Start verlangt eine Karte.
+    """
 
     spieldaten: list[PlayerDocument]
     gelaende: list[TerrainDocument]
+    welt: WorldDocument
 
 
 class GameStartRequest(GameStartDocument):
@@ -234,11 +242,11 @@ def _terrain_document() -> list[TerrainDocument]:
     ]
 
 
-def game_start_document(game: Game) -> GameStartDocument:
+def game_start_document(game: Game, game_map: GameMap) -> GameStartDocument:
     """
     Die Spieldaten fuer den Start nach radish/game/schema/
     spielstart.schema.json: Host und zweiter Spieler mit ihren Armeen, dazu
-    das Gelaende.
+    das Gelaende und die Karte "game_map".
     """
     # Gestartet wird nur ein Spiel mit zweitem Spieler (siehe GameStartView).
     assert game.second_player is not None
@@ -252,10 +260,11 @@ def game_start_document(game: Game) -> GameStartDocument:
             _player_document(game.second_player, armies[game.second_player_army_id]),
         ],
         "gelaende": _terrain_document(),
+        "welt": world_document(game_map),
     }
 
 
-def game_start_request(game: Game) -> GameStartRequest:
+def game_start_request(game: Game, game_map: GameMap) -> GameStartRequest:
     """
     Was die Instanz beim Start bekommt: die Spieldaten nach dem Schema und
     daneben die Zucchini-Codes der beiden Spieler, in derselben Reihenfolge
@@ -264,15 +273,18 @@ def game_start_request(game: Game) -> GameStartRequest:
     Spielstart-Datei -- der Spielserver braucht sie nicht.
     """
     return {
-        **game_start_document(game),
+        **game_start_document(game, game_map),
         "zugangscodes": [game.host_zucchini_code, game.second_player_zucchini_code],
     }
 
 
-def start_game(game: Game) -> None:
+def start_game(game: Game, game_map: GameMap) -> None:
     """
-    Laesst die Instanz des Spiels es aufsetzen. Kehrt erst zurueck, wenn sie
-    fertig ist; wirft InstanceError, wenn sie es nicht aufsetzen konnte.
+    Laesst die Instanz des Spiels es auf der Karte "game_map" aufsetzen. Kehrt
+    erst zurueck, wenn sie fertig ist; wirft InstanceError, wenn sie es nicht
+    aufsetzen konnte. Ob das Spiel die Karte annimmt, prueft radish_server erst
+    beim Lesen der Datei -- das Backend prueft sie beim Speichern nach denselben
+    Regeln (api/domain/maps/rules.py).
 
     Die Zucchini-Codes muessen am Spiel schon gesetzt sein (GameStartView).
     """
@@ -284,7 +296,7 @@ def start_game(game: Game) -> None:
 
     try:
         response: requests.Response = requests.post(
-            _url(server, "start"), json=game_start_request(game), timeout=TIMEOUT_SECONDS
+            _url(server, "start"), json=game_start_request(game, game_map), timeout=TIMEOUT_SECONDS
         )
     except requests.RequestException as exc:
         raise InstanceError(f"Instanz '{server.name}' nicht erreichbar: {exc}") from exc

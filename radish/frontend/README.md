@@ -88,8 +88,8 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     `api/client/game/current/` alle 2s. Der Host waehlt eine Karte aus
     einem Dropdown (`api/client/maps/`) und startet das Spiel per Knopf
     (`api/client/game/start/` mit `{"map": <name>}`), sobald ein Gegner da
-    ist. Die Karte prueft das Backend, reicht sie aber noch nicht an die
-    Spielinstanz weiter. Der Aufruf
+    ist. Das Backend gibt die Karte im Startdokument an die Spielinstanz,
+    die darauf spielt. Der Aufruf
     ist synchron: er kehrt erst zurueck, wenn die Spielinstanz das Spiel
     aufgesetzt hat, und liefert es dann als `running` -- dann geht es weiter
     auf `current/`. Der zweite Spieler erfaehrt den Start ueber das Polling.

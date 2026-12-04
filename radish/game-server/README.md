@@ -32,9 +32,9 @@ Angelegt und beim Start der Instanz geleert wird es von
 [`game-instance-entrypoint.sh`](../../docker/game-server/game-instance-entrypoint.sh),
 das `radish_server` auch die beiden Pfade mitgibt (`RADISH_GAME_START_PATH`,
 `RADISH_GAME_PID_PATH`). Auf das Signal liest `radish_server` die Datei neu
-und schreibt ins Log, wer mit welcher Armee antritt; fehlt sie, ist kein
-Spiel mehr angesetzt. Der Abbruch loescht die Datei und schickt dasselbe
-Signal.
+und schreibt ins Log, wer antritt, mit wie vielen Einheiten und auf einer wie
+grossen Welt; fehlt sie, ist kein Spiel mehr angesetzt. Der Abbruch loescht die
+Datei und schickt dasselbe Signal.
 
 **Keine Rueckmeldung des C-Prozesses:** 200 heisst "Datei liegt, Prozess ist
 benachrichtigt", nicht "Prozess hat sie gelesen". Nur wenn es gar keinen
@@ -52,7 +52,11 @@ Registrieren mit (`RADISH_GAME_SERVER_CONTROL_URL`, siehe
 Der Body von `game/start/` sind die Spieldaten nach
 [`radish/game/schema/spielstart.schema.json`](../game/schema/spielstart.schema.json):
 beide Spieler (Keycloak-Name, Spieler-Kennung) mit ihren Armeen samt allen
-Katalogwerten -- die Instanz braucht keinen Zugriff aufs Backend.
+Katalogwerten, die Werte des Gelaendes und die Karte, die der Host gewaehlt hat
+("welt", eine Weltdefinition wie in `radish/game/schema/world.schema.json`) -- die
+Instanz braucht keinen Zugriff aufs Backend. An der Karte prueft Django nur, dass
+sie ein Objekt ist; ob das Spiel sie laden kann, prueft `radish_server` beim Lesen.
+Ohne "welt" spielt die Instanz ihre Standardwelt (`RADISH_WORLD_PATH`).
 
 Django REST Framework, klassenbasierte Views in
 [`instances/interfaces/`](instances/interfaces/), eine Datei je View; die
@@ -64,7 +68,7 @@ diesem Container, wie `docker/game-server/supervisord.conf` ihn vergibt (z.B.
 
 | Methode | Pfad                                  | View             | Antwort |
 |---------|---------------------------------------|------------------|---------|
-| POST    | `/api/instances/<name>/game/start/`   | `GameStartView`  | 200 + `{"instance": ..., "status": "ready"}`, 400 ohne zwei Spieler unter `spieldaten` oder ohne Liste unter `gelaende`, 500 wenn die Datei nicht zu schreiben ist oder kein `radish_server` laeuft |
+| POST    | `/api/instances/<name>/game/start/`   | `GameStartView`  | 200 + `{"instance": ..., "status": "ready"}`, 400 ohne zwei Spieler unter `spieldaten`, ohne Liste unter `gelaende` oder mit einer `welt`, die kein Objekt ist, 500 wenn die Datei nicht zu schreiben ist oder kein `radish_server` laeuft |
 | POST    | `/api/instances/<name>/game/cancel/`  | `GameCancelView` | 204, loescht die Spielstart-Datei und benachrichtigt `radish_server` |
 
 Ohne Authentifizierung und ohne CSRF-Pruefung -- nur fuer Dev, die Auth

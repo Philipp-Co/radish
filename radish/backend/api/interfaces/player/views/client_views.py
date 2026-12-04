@@ -306,8 +306,8 @@ class GameStartView(APIView):
     - Der anfragende Spieler ist Host seines Spiels.
     - Das Spiel ist in der Lobby und hat einen zweiten Spieler.
     - Er nennt die Karte, auf der gespielt wird ({"map": "<name>"}, siehe
-      GameStartSerializer); eine unbekannte gibt 400. Noch geht sie nicht an
-      die Instanz -- die spielt weiter ihre Standardwelt.
+      GameStartSerializer); eine unbekannte gibt 400. Sie geht mit dem
+      Startdokument an die Instanz (instance_client.start_game).
 
     Synchron: die Instanz setzt das Spiel noch in diesem Aufruf auf (siehe
     instance_client.start_game). Klappt das, laeuft das Spiel (RUNNING);
@@ -324,8 +324,6 @@ class GameStartView(APIView):
     def post(self, request: Request) -> Response:
         serializer: GameStartSerializer = GameStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        # Geprueft, aber noch nicht weitergereicht: an die Instanz geht die
-        # Karte erst in einem spaeteren Schritt (instance_client.start_game).
         game_map: GameMap = serializer.validated_data["map"]
         user: User | AnonymousUser = request.user
         with transaction.atomic():
@@ -364,7 +362,7 @@ class GameStartView(APIView):
             game.second_player_zucchini_code = access.new_zucchini_code()
 
             try:
-                instance_client.start_game(game)
+                instance_client.start_game(game, game_map)
             except instance_client.InstanceError as exc:
                 return Response(
                     {"detail": f"Spielinstanz konnte nicht gestartet werden: {exc}"},
@@ -373,7 +371,7 @@ class GameStartView(APIView):
 
             game.status = GameStatus.RUNNING
             game.save(update_fields=["status", "host_zucchini_code", "second_player_zucchini_code"])
-            logger.info("Spiel %r gestartet, gewaehlte Karte %r (noch nicht an der Instanz).", game.name, game_map.name)
+            logger.info("Spiel %r auf Karte %r gestartet.", game.name, game_map.name)
 
         return Response(
             GameDetailSerializer(game, context={"player": player}).data,
