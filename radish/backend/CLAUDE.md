@@ -1,0 +1,97 @@
+# CLAUDE.md — radish/backend
+
+Django 5.2 mit DRF und Channels (daphne). Zwei Apps: `api` (Matchmaking, Armeen,
+Katalog, Keycloak-Auth, Aufrufe an die Spielinstanzen, WebSocket-Brücke zum Spielserver)
+und `web` (liefert das Frontend unter `/` und den Wasm-Client unter `/wasm/` aus).
+Ausführlich: `README.md` in diesem Verzeichnis.
+
+## Befehle
+
+Alles aus `radish/backend/`, Python 3.14:
+
+```bash
+python3.14 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+docker compose up -d backend-db                              # Postgres auf localhost:5433
+python manage.py test api web
+python manage.py test api.tests.interfaces.player.test_army_crud   # ein Modul, Klasse oder Methode
+mypy api config web
+pylint api config web
+scripts/lizard.sh
+python manage.py makemigrations api
+```
+
+Alle vier Prüfungen müssen ohne Befund durchgehen (CI). Die Tests legen eine eigene
+Testdatenbank in derselben Postgres an; das Schema `radish` muss dafür in `template1`
+stehen (das Compose-Init-Skript legt es an, die CI per `psql`). Die Tests unter `web/`
+brauchen keine Datenbank.
+
+## Architektur
+
+```
+api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,auth}
+```
+
+Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach
+oben importieren; `admin`, `player` und `servers` importieren einander nicht — was mehrere
+brauchen, gehört nach `domain/` (z.B. `games.end_started_game`); `auth` importiert keinen
+dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
+
+- Jeder Bereich unter `interfaces/` hat `views/`, `roles/`, `serializers/`. Rollen sind
+  Keycloak-Realm-Rollen: „Player“ → `/api/client/…` und `ws/`, „Radish-Admin“ →
+  `/api/admin/…`, „Technischer-User-Server“ → `/api/servers/…`. Der Testnutzer
+  `radish-admin` hat **nur** Radish-Admin, nicht Player.
+- Ein Model je Datei unter `api/models/`, ein Testmodul je Thema unter `api/tests/`
+  (gegliedert wie `interfaces/`, `domain/`, `models/`).
+- `api/interfaces/player/views/consumers.py` (`EchoConsumer`, Route `ws/echo/`): die
+  UDP-Brücke zum Spielserver. Setzt vor jedes Kommando den geheimen Zucchini-Code und die
+  Spieler-Id (`api/domain/servers/access.py`); parst kein Protobuf.
+- `api/domain/servers/instance_client.py`: Start (synchron) und Abbruch eines Spiels an
+  der Instanz-API in `radish/game-server/`; das Startdokument folgt
+  `radish/game/schema/spielstart.schema.json`. Änderungen an der Instanz-API betreffen
+  beide Seiten.
+- `api/domain/{sprites,tiles,effects}/document.py` erzeugen die `sprite.json`,
+  `tile.json`, `effect.json` für den Client nach `radish/client/schema/*.schema.json`;
+  `web/interfaces/sprite_views.py` ergänzt damit das Asset-Manifest. Die Tests prüfen die
+  Dokumente gegen dieselben Schemas — eine Formatänderung betrifft auch die Leser im
+  Client.
+- `api/models/terrain_code.py` spiegelt die Tile-Typen des Spiels (`RAD_TileType_t`) und
+  das Enum `"gelaende"` im Spielstart-Schema.
+
+## Datenbank
+
+- Migrationen enthalten nur Schema, keine Daten. Das Backend läuft als `radish_app` und
+  prüft nur `migrate --check`. Migriert wird als `radish_owner` mit
+  `DJANGO_SETTINGS_MODULE=config.settings_migrate … migrate --skip-checks` (wie
+  `docker/backend-migrate/entrypoint.sh`). Gegen die Compose-DB deshalb mit
+  `DJANGO_DB_USER=radish_owner DJANGO_DB_PASSWORD=radish-owner-dev`, sonst fehlen
+  `radish_app` die Rechte auf neuen Tabellen. Für Wegwerf- und Testdatenbanken reicht der
+  Standardbenutzer `radish`.
+- Verbindung über `DJANGO_DB_NAME`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT`, `_SCHEMA`
+  (`config/database.py`, Standard: `radish`@`localhost:5433`, Schema `radish`).
+- Startdaten (Kataloge samt aller Bilder als `bytea`) kommen aus
+  `api/fixtures/seed.sql`, das nicht im Repo liegt:
+  `DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed [--table …]` lädt
+  nur in leere Tabellen. Eine neue Katalog-Tabelle muss in `scripts/db-dump-seed.sh`
+  eingetragen werden. `seed.py` erkennt nur `COPY` mit ungequoteten Spaltennamen —
+  reservierte Namen wie `position` als Feldnamen in Katalogmodellen vermeiden; ebenso
+  Fremdschlüssel im Kreis zwischen Katalogtabellen.
+
+## Stil
+
+Google Python Style Guide mit Abweichungen (Details in `README.md`):
+
+- Zeilenlänge 120; Importe einzelner Namen erlaubt, aber immer absolut.
+- Docstrings keine Pflicht, ohne `Args:`/`Returns:`; Kommentare und Docstrings deutsch.
+- **Type Hints überall, auch für jede lokale Variable.** Schleifen-, `with`- und
+  Tupel-Variablen in einer eigenen Zeile davor deklarieren (`unit: Unit` vor
+  `for unit in …`). Strukturierte Daten als `TypedDict`.
+- `Any`, `cast(...)` und `# type: ignore[code]` nur mit Begründungskommentar
+  (`# Any: <Grund>`). pylint-Ausnahmen nur als `# pylint: disable-next=<meldung>` mit
+  Begründung in der Zeile darüber.
+- lizard: höchstens CCN 5, 6 Parameter je Funktion — zu komplexe Funktionen in kleine
+  Prüf-/Hilfsfunktionen aufteilen (`_check_joinable`).
+
+Tests ersetzen Keycloak-Tokens und Aufrufe an die Instanzen; gemeinsame Helfer,
+Testkatalog und Basisklassen in `api/tests/helpers.py`, `army_test_case.py`,
+`game_test_case.py`, für `web/` in `web/tests/helpers.py` (`ServingTestCase`).
