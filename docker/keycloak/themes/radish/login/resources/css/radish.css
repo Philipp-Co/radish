@@ -1,0 +1,344 @@
+/*
+ * Login-Seiten von Keycloak im Look des Frontends. Farben, Schriften und
+ * Buchstabenabstaende stammen aus radish/frontend/src/styles.css (:root,
+ * h1-h6) -- bei Aenderungen dort hier nachziehen.
+ *
+ * Keycloak.v2 schaltet PatternFly je nach Betriebssystem auf hell oder
+ * dunkel (Klasse pf-v5-theme-dark auf <html>). radish ist immer dunkel,
+ * daher gelten die Variablen unten fuer beide Faelle.
+ */
+
+/* Dieselben Schriftdateien wie im Frontend (radish/frontend/public/fonts,
+   per Volume eingebunden, siehe docker-compose.yaml, Service "keycloak"):
+   Exo 2 fuer Text, Formulare und Buttons, Michroma fuer Ueberschriften. */
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/exo2/exo2-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fonts/exo2/exo2-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Michroma";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/michroma/michroma-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Michroma";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/michroma/michroma-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root,
+.pf-v5-theme-dark {
+  --radish-bg: #000000;
+  --radish-bg-elevated: #332f1f;
+  --radish-border: #2a2a30;
+  --radish-heading: #cca300;
+  --radish-text: #99811f;
+  --radish-text-dim: #99831f;
+  --radish-accent: #5fb9a3;
+  --radish-accent-hover: #79cbb6;
+  --radish-danger: #d97a7a;
+  --radish-button-hover: #665b29;
+  --radish-font: "Exo 2", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  --radish-font-heading: "Michroma", var(--radish-font);
+  --radish-letter-spacing: 0.05em;
+  --radish-heading-letter-spacing: 0.1em;
+
+  /* PatternFly-Grundwerte, auf die die Komponenten zurueckgreifen. */
+  --pf-v5-global--FontFamily--text: var(--radish-font);
+  --pf-v5-global--FontFamily--heading: var(--radish-font-heading);
+  --pf-v5-global--BackgroundColor--100: var(--radish-bg-elevated);
+  --pf-v5-global--BackgroundColor--200: var(--radish-bg);
+  --pf-v5-global--Color--100: var(--radish-text);
+  --pf-v5-global--Color--200: var(--radish-text-dim);
+  --pf-v5-global--BorderColor--100: var(--radish-button-hover);
+  --pf-v5-global--primary-color--100: var(--radish-heading);
+  --pf-v5-global--link--Color: var(--radish-accent);
+  --pf-v5-global--link--Color--hover: var(--radish-accent-hover);
+  --pf-v5-global--danger-color--100: var(--radish-danger);
+  --pf-v5-global--danger-color--200: var(--radish-danger);
+  --pf-v5-global--BorderRadius--sm: 6px;
+}
+
+html.login-pf body,
+.login-pf body {
+  background: var(--radish-bg);
+  color: var(--radish-text);
+  font-family: var(--radish-font);
+  letter-spacing: var(--radish-letter-spacing);
+}
+
+/* Formularelemente erben Schrift und Abstand wie im Frontend. */
+.login-pf input,
+.login-pf select,
+.login-pf textarea,
+.login-pf button {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+.pf-v5-c-login {
+  background: var(--radish-bg);
+}
+
+/* Kopfleiste wie im Frontend (.topbar in
+   radish/frontend/src/app/pages/games/games-shell.component.ts): ueber die
+   ganze Breite oben, "radish" links, Linie darunter -- bei Aenderungen dort
+   hier nachziehen. Nur per CSS, Keycloaks template.ftl bleibt unveraendert:
+   #kc-header sitzt dort im zentrierten Raster und wird hier herausgeloest. */
+.pf-v5-c-login {
+  /* Platz fuer die feste Kopfleiste (Hoehe siehe #kc-header). */
+  padding-top: calc(52px + var(--pf-v5-global--spacer--lg));
+}
+
+#kc-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--radish-bg);
+  border-bottom: 1px solid var(--radish-border);
+}
+
+/* "radish" wie die h1 der Kopfleiste: Michroma, 1.25rem, gross, gesperrt.
+   min-height entspricht dem Logout-Button im Frontend, der dort die Hoehe
+   der Leiste bestimmt -- so sind beide Leisten gleich hoch (52px). */
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  min-height: 2.2rem;
+  margin: 0;
+  font-family: var(--radish-font-heading);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: normal;
+  color: var(--radish-heading) !important;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: var(--radish-heading-letter-spacing);
+}
+
+/* "<- Zur Startseite" rechts in der Kopfleiste (template.ftl), wie
+   .hub-link im Frontend (games-shell.component.ts): im Look der Buttons. */
+.radish-header-link {
+  margin-left: auto;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--radish-button-hover);
+  border-radius: 6px;
+  background: #000000;
+  color: var(--radish-heading);
+  font-family: var(--radish-font);
+  font-size: 1rem;
+  font-weight: 600;
+  /* PatternFly setzt 1.5, das Frontend die Browser-Vorgabe -- sonst waere
+     der Link (und damit die Leiste) hoeher als dort. */
+  line-height: normal;
+  letter-spacing: var(--radish-letter-spacing);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.radish-header-link:hover,
+.radish-header-link:focus {
+  background: var(--radish-button-hover);
+  color: var(--radish-heading);
+  text-decoration: none;
+}
+
+/* Die Karte wie .card im Frontend. */
+.pf-v5-c-login__main {
+  background: var(--radish-bg-elevated);
+  border: 1px solid var(--radish-border);
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--radish-text);
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body,
+.pf-v5-c-login__main-footer,
+.pf-v5-c-login__main-footer-band {
+  background: transparent;
+}
+
+.pf-v5-c-login__main-footer-band {
+  border-top: 1px solid var(--radish-border);
+  color: var(--radish-text-dim);
+}
+
+/* keycloak.v2 haelt im Kopf der Karte 30 % fuer die Sprachauswahl frei
+   (styles.css, ab 768px). radish hat nur Deutsch, die Auswahl erscheint
+   nicht -- der Titel bekommt die ganze Breite, sonst bricht er mitten im
+   Wort um. */
+@media (min-width: 768px) {
+  div.pf-v5-c-login__main-header {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Seitentitel ist eine h1: wie h1/h2 im Frontend gross geschrieben. */
+#kc-page-title,
+.pf-v5-c-title {
+  font-family: var(--radish-font-heading);
+  font-weight: 600;
+  color: var(--radish-heading);
+  letter-spacing: var(--radish-heading-letter-spacing);
+  text-transform: uppercase;
+  /* Michroma ist breit: auf schmalen Bildschirmen kleiner, damit Titel wie
+     "Registrieren" nicht mitten im Wort umbrechen. Ab ~470px wie bisher
+     PatternFlys 3xl (1.75rem). */
+  font-size: clamp(1.25rem, 6vw, 1.75rem);
+}
+
+.pf-v5-c-form__label,
+.pf-v5-c-form__label-text,
+.pf-v5-c-check__label {
+  color: var(--radish-text);
+  /* PatternFly setzt Labels fett, im Frontend sind sie normal. */
+  font-weight: 400;
+}
+
+/* Eingabefelder wie input[type=text] im Frontend: umlaufender Rahmen statt
+   der PatternFly-Unterstreichung (die ueber ::before/::after gezeichnet wird). */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--radish-bg-elevated);
+  --pf-v5-c-form-control--Color: var(--radish-text);
+  border: 1px solid var(--radish-button-hover);
+  border-radius: 6px;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border: 0 !important;
+}
+
+.pf-v5-c-form-control:hover,
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--radish-heading);
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-color: var(--radish-danger);
+}
+
+/* Feld mit Auge-Button daneben: aussen rund, innen gerade. */
+.pf-v5-c-input-group > .pf-v5-c-input-group__item:not(:last-child) .pf-v5-c-form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select,
+.pf-v5-c-form-control > textarea {
+  color: var(--radish-text);
+}
+
+/* Alle Buttons wie im Frontend: schwarz, Goldrahmen, beim Hover gefuellt. */
+.pf-v5-c-button.pf-m-primary,
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--after--BorderWidth: 0;
+  background: #000000;
+  color: var(--radish-heading);
+  border: 1px solid var(--radish-button-hover);
+  border-radius: 6px;
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus,
+.pf-v5-c-button.pf-m-secondary:hover,
+.pf-v5-c-button.pf-m-secondary:focus {
+  background: var(--radish-button-hover);
+  color: var(--radish-heading);
+}
+
+.pf-v5-c-button.pf-m-primary:disabled,
+.pf-v5-c-button.pf-m-secondary:disabled {
+  opacity: 0.5;
+}
+
+/* Auge-Button im Passwortfeld: unauffaellig im Feldstil. */
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--after--BorderWidth: 0;
+  background: var(--radish-bg-elevated);
+  border: 1px solid var(--radish-button-hover);
+  border-left: 0;
+  color: var(--radish-text);
+  border-radius: 0 6px 6px 0;
+}
+
+.pf-v5-c-button.pf-m-control:hover,
+.pf-v5-c-button.pf-m-control:focus {
+  color: var(--radish-heading);
+}
+
+a,
+.pf-v5-c-button.pf-m-link {
+  color: var(--radish-accent);
+}
+
+a:hover,
+.pf-v5-c-button.pf-m-link:hover {
+  color: var(--radish-accent-hover);
+}
+
+/* Meldungen (falsches Passwort usw.). */
+.pf-v5-c-alert {
+  --pf-v5-c-alert--BackgroundColor: var(--radish-bg);
+  border-radius: 6px;
+}
+
+.pf-v5-c-alert__title,
+.pf-v5-c-helper-text__item-text.pf-m-error,
+.kc-feedback-text {
+  color: var(--radish-danger);
+}
+
+/* Tastaturfokus in Gold statt PatternFly-Blau. Bei Eingabefeldern um den
+   ganzen Rahmen (.pf-v5-c-form-control), nicht nur um das innere <input>. */
+.pf-v5-c-button:focus-visible,
+.pf-v5-c-check__input:focus-visible,
+a:focus-visible,
+.pf-v5-c-form-control:has(> :focus-visible) {
+  outline: 2px solid var(--radish-heading);
+  outline-offset: 1px;
+}
+
+.pf-v5-c-form-control > :focus-visible {
+  outline: none;
+}
