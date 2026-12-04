@@ -38,7 +38,7 @@ class GameFinishedTests(GameTestCase):
         with mock.patch("api.domain.servers.instance_client.start_game"):
             authenticate(self.client, self.user, PLAYER_TOKEN)
             self.assertEqual(
-                self.client.post("/api/client/game/start/").status_code, status.HTTP_200_OK
+                self.post_start().status_code, status.HTTP_200_OK
             )
 
     def finish(

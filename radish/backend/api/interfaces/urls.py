@@ -1,8 +1,14 @@
 from django.urls import path
 
-from api.interfaces.admin.views import admin_effect_views, admin_sprite_views, admin_terrain_views, admin_views
+from api.interfaces.admin.views import (
+    admin_effect_views,
+    admin_map_views,
+    admin_sprite_views,
+    admin_terrain_views,
+    admin_views,
+)
 from api.interfaces.auth.views import auth_views
-from api.interfaces.player.views import army_views, client_views
+from api.interfaces.player.views import army_views, client_views, map_views
 from api.interfaces.servers.views import server_views
 
 app_name = "api"
@@ -26,6 +32,8 @@ urlpatterns = [
     path("client/game/leave/", client_views.LeaveGameView.as_view(), name="client-game-leave"),
     path("client/games/", client_views.GameListView.as_view(), name="client-game-list"),
     path("client/catalog/", army_views.CatalogView.as_view(), name="client-catalog"),
+    path("client/maps/", map_views.MapListView.as_view(), name="client-map-list"),
+    path("client/maps/<str:name>/", map_views.MapDetailView.as_view(), name="client-map-detail"),
     path("client/armies/", army_views.ArmyListView.as_view(), name="client-army-list"),
     path(
         "client/armies/<int:army_id>/",
@@ -165,6 +173,8 @@ urlpatterns = [
         admin_effect_views.AdminEffectAtlasesView.as_view(),
         name="admin-effect-atlases",
     ),
+    path("admin/maps/", admin_map_views.AdminMapListView.as_view(), name="admin-map-list"),
+    path("admin/maps/<str:name>/", admin_map_views.AdminMapDetailView.as_view(), name="admin-map-detail"),
     path("login/", auth_views.LoginView.as_view(), name="login"),
     path("login/callback/", auth_views.LoginCallbackView.as_view(), name="login-callback"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

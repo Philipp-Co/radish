@@ -23,6 +23,7 @@ api/
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
+    maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
     army_queries.py      Armeen samt Kosten laden
     games.py             Ablauf eines Spiels, den mehrere Schnittstellen teilen
   models/                Datenbankmodelle, eine Datei je Model

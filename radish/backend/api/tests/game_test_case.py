@@ -1,7 +1,8 @@
 from api.interfaces.player.serializers.army_write_serializer import ArmyWriteSerializer
-from api.models import Army, Game, GameServer, Player
+from api.models import Army, Game, GameMap, GameServer, Player
 from api.tests.army_test_case import ArmyTestCase
 from api.tests.helpers import TestResponse, UnitPayload, User
+from api.tests.map_helpers import save_furt
 
 
 class GameTestCase(ArmyTestCase):
@@ -41,6 +42,30 @@ class GameTestCase(ArmyTestCase):
             },
             format="json",
         )
+
+    def post_start(self, body: dict[str, object] | None = None) -> TestResponse:
+        """
+        Startet das Spiel des angemeldeten Spielers -- ohne "body" auf der
+        kleinen Karte aus map_helpers, die es dafuer erst bei Bedarf anlegt:
+        sie steht auf Tile-Typen, die andere Tests loeschen wollen.
+        """
+        if body is None:
+            body = {"map": self._start_map().name}
+        return self.client.post("/api/client/game/start/", body, format="json")
+
+    def _start_map(self) -> GameMap:
+        existing: GameMap | None = GameMap.objects.filter(name="Furt").first()
+        return existing if existing is not None else save_furt()
+
+    def game_with_guest(self) -> Game:
+        """Ein Spiel von self.player in der Lobby, mit einem zweiten Spieler samt Armee."""
+        self.create_game()
+        game: Game = Game.objects.get(name="spiel")
+        guest: Player = Player.objects.create(user=User.objects.create(username="gast"))
+        game.second_player = guest
+        game.second_player_army = self.army_for(guest)
+        game.save()
+        return game
 
     def open_game(self, points_limit: int = 100) -> Game:
         """Ein Spiel eines anderen Spielers, dem self.user beitreten kann."""

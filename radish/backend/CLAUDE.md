@@ -57,6 +57,13 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   Client.
 - `api/models/terrain_code.py` spiegelt die Tile-Typen des Spiels (`RAD_TileType_t`) und
   das Enum `"gelaende"` im Spielstart-Schema.
+- Karten (`GameMap`, ein `GameMapTile` je Feld mit `TerrainType`, Höhe `z` und
+  Siegfeld): schreiben unter `/api/admin/maps/`, lesen auch unter `/api/client/maps/`,
+  jeweils über den Namen. Format, Prüfung und Speichern liegen in `api/domain/maps/`;
+  `rules.py` spiegelt die Regeln, mit denen das Spiel eine Welt lädt
+  (`game/src/serialization/world_definition.c`, `world.schema.json`). Der Host nennt
+  die Karte beim Start (`client/game/start/`, `{"map": <name>}`); `GameStartView` prüft
+  sie, reicht sie aber noch nicht an die Instanz weiter.
 
 ## Datenbank
 

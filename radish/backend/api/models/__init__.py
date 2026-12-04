@@ -98,6 +98,18 @@ from api.models.effect import Effect, EffectKind
 from api.models.effect_image import EffectImage
 from api.models.effect_atlas import EffectAtlas
 
+# ---------------------------------------------------------------------------
+# Karten
+#
+# Die Karten, auf denen gespielt werden kann (GameMap mit einem GameMapTile je
+# Feld) -- gepflegt im Adminbereich, gelesen auch von den Spielern. Die Typen
+# der Felder sind die Tile-Typen oben (TerrainType).
+# ---------------------------------------------------------------------------
+
+from api.models.limits import MAP_HEIGHT_MAX, MAP_NAME_MAX_LENGTH, MAP_WIDTH_MAX, MAP_Z_MAX
+from api.models.game_map import GameMap
+from api.models.game_map_tile import GameMapTile
+
 __all__ = [
     "GameServer",
     "Player",
@@ -145,4 +157,10 @@ __all__ = [
     "EffectImage",
     "EffectAtlas",
     "EFFECT_FIRST_FRAME_MAX",
+    "MAP_WIDTH_MAX",
+    "MAP_HEIGHT_MAX",
+    "MAP_Z_MAX",
+    "MAP_NAME_MAX_LENGTH",
+    "GameMap",
+    "GameMapTile",
 ]
