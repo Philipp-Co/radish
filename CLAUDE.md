@@ -1,0 +1,117 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Sprache und Konventionen
+
+Das Projekt ist durchgehend deutsch: Kommentare, Docstrings, READMEs, Commit-Messages
+(kurz, Imperativ mit Punkt, z.B. „Schriftarten anpassen.“) und auch die Namen der
+Testfunktionen (`test_world_faengt_leer_an`). Neuer Code folgt dem.
+
+Die ausführliche Begründung der Architektur steht in der Root-`README.md` und den
+Header-Kommentaren. Im Zweifel gelten die `CMakeLists.txt`, die Header-Kommentare und
+`.github/workflows/ci.yml`.
+
+## Komponenten
+
+Jedes Unterprojekt hat eine eigene `CLAUDE.md` mit Befehlen, Aufbau und Regeln; diese
+Datei hier beschreibt nur, was über die Grenzen geht.
+
+| Pfad | Was |
+|---|---|
+| `radish/game/` | `radish_game`, statische C-Bibliothek mit der Spiellogik, ohne Umgebungsabhängigkeiten |
+| `radish/game-server-core/` | Host-Programm `server` (im Image `radish_server`): hält ein Spiel, hängt über die Zucchini-Api am Netz |
+| `radish/client/` | Wasm-Programm `client` (Emscripten + SDL2): isometrische Darstellung im Browser |
+| `radish/protobuf/` | `*.proto` → `radish_protobuf`; die einzige Schnittstelle zwischen Client und Server |
+| `radish/backend/` | Django + Channels: Matchmaking, Armeen, Katalog, Keycloak-Auth, WebSocket-Brücke; liefert Frontend (`/`) und Wasm-Client (`/wasm/`) aus |
+| `radish/game-server/` | Django-App `instances` im game-server-Container: setzt Spiele der lokalen Instanzen auf und bricht sie ab |
+| `radish/frontend/` | Angular 20 (zonenlos, Signals), wird vom Backend ausgeliefert |
+| `docker/` | Dockerfiles, Keycloak-Realm und Login-Theme, DB-Init-Skript |
+
+Abhängigkeitsrichtung im C-Teil: `server` → `radish_game` + `radish_protobuf` +
+`zucchini_api`; `client` → `radish_protobuf`, **nicht** `radish_game`. Client
+(Emscripten) und Server (POSIX) schließen sich im Build aus; welcher gebaut wird,
+entscheidet allein die Toolchain.
+
+## Datenfluss im Spiel
+
+```
+WASM-Client ⇄ Angular GameSocketService ⇄ WS /ws/echo/?token=… ⇄ backend EchoConsumer
+   ⇄ UDP [Zucchini-Code 8 B][Spieler-Id 8 B][NetUserRequest]
+   ⇄ zucchini_server (Whitelist, schneidet den Code ab)
+   ⇄ Shared-Memory-Ringpuffer + Wakeup-FIFO ⇄ server (game-server-core)
+```
+
+- Client → Server: `zuc_js_send` (EM_JS) → `Module.sendToChannel` → WS-Textnachricht
+  `{"type":"command","data":<base64>}`; der `EchoConsumer` setzt Code und Spieler-Id davor.
+- Server → Client: `NetServerMessage` als binäre WS-Frames → `RAD_OnMessageReceived`.
+  Textframes sind Ping bzw. `{"type":"identity"}` mit der öffentlichen Spieler-Id. Den
+  geheimen Code sieht kein Client.
+- Spieler-Id = Spielerkennung, Zeichen für Zeichen in eine `uint64_t` gepackt
+  (`RAD_UserIdFromIdentifier`).
+
+**Spielstart:** Lobby → Backend (`api/domain/servers/instance_client.py`) → game-server
+`POST /api/instances/<name>/game/start/` → Codes in die Whitelist, `spielstart.json`
+schreiben, `SIGUSR1` → `server` setzt das Spiel zurück und richtet es neu ein.
+**Spielende:** `server` startet `RADISH_GAME_FINISHED_COMMAND`
+(`docker/game-server/register_instance.py game-finished …`) → Backend
+`POST /api/servers/<name>/game-finished/`.
+
+## Was über die Grenzen geht
+
+- **Protobuf-Nachrichten** ändern sich immer in `protobuf/`, Server und Client zusammen —
+  die Kette steht in `radish/protobuf/CLAUDE.md`.
+- **JSON-Formate** haben ein Schema, und beide Seiten testen dagegen:
+  `radish/game/schema/spielstart.schema.json` (Backend schreibt, `game` liest),
+  `radish/game/schema/world.schema.json` (`radish/assets/worlds/`),
+  `radish/client/schema/{sprite,tile,effect}.schema.json` (Backend erzeugt aus der
+  Datenbank, Client liest). Eine Formatänderung braucht Schema, Beispiele, Leser und
+  Erzeuger zusammen.
+- **Gespiegelte Regeln:** der Client rechnet Sicht und Sichtlinie nach
+  (`client/src/control/{visibility,line_of_sight}.c` ↔
+  `game/src/control/{visibility,attack_unit}.c`).
+- **Ein neuer Geländetyp** steht an vielen Stellen: `RAD_TileType_t`
+  (`game/include/radish/game/model/model.h`), `game/src/serialization/world_definition.c`
+  und `control/start_game.c`, beide Schemas unter `game/schema/`, `NetTileType` in
+  `protobuf/tile.proto`, `game-server-core/src/interface/message.c`, im Client
+  `io/net_codec.c`, `model/tile.c`, `control/terrain.c`, `view/rendering/iso_tile/`
+  (eigene Datei + `CMakeLists.txt`) und `iso_tile_images.c`, im Backend
+  `api/models/terrain_code.py` mit Migration und Zeile im Seed-Dump.
+  `git grep -il high_grass` zeigt die vollständige Liste.
+- **Assets:** nur die Schrift kommt aus dem Client-Build. Einheiten-, Gelände- und
+  Effektbilder gibt es nur in der Datenbank; das Backend ergänzt das Manifest unter
+  `/wasm/assets/manifest.json`, das Frontend legt alle Dateien vor `main()` ins
+  Wasm-Dateisystem. PNGs müssen RGBA sein.
+
+## Befehle
+
+C-Teil, aus der Repo-Wurzel. Braucht `protoc` und `protoc-gen-c`
+(`brew install protobuf protobuf-c`); ohne `check-jsonschema` fallen die Schema-Tests
+still weg.
+
+```bash
+scripts/fetch-deps.sh jsmn zucchini protobuf-c Unity   # Klone neben radish/
+cmake -S radish -B build-host -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-host --parallel
+ctest --test-dir build-host --output-on-failure
+ctest --test-dir build-host -R model                   # einzelner Test (Regex)
+```
+
+Klone an anderem Ort (z.B. in einem Worktree):
+`-DJSMN_INCLUDE_DIR=… -DZUCCHINI_DIR=… -DUNITY_DIR=… -DPROTOBUF_C_DIR=…`.
+Wasm-Client, Backend, game-server und Frontend: siehe die `CLAUDE.md` des jeweiligen
+Unterprojekts.
+
+Gesamtsystem:
+
+```bash
+docker compose up --build     # alles unter http://localhost:8000, Keycloak auf :8081
+```
+
+Dienste: `backend` (:8000), `backend-db` (:5433), `backend-migrate` (läuft einmal und
+endet), `game-server` (Django :8090, vier Instanzen auf UDP 9999–10002), `keycloak`
+(:8081), `keycloak-db`. Logins aus `docker/keycloak/realm-radish.json`:
+`test-user`/`test-user`, `test-user-2`/`test-user-2` (Player), `radish-admin`/`radish-admin`
+(nur Radish-Admin). Hilfsskripte für Tokens, Spiele und Server-Registrierung liegen unter
+`scripts/`. Die CI (`.github/workflows/ci.yml`) fährt bei jedem Push C-Tests, Wasm-Build,
+Backend, game-server und Frontend und baut danach die Images.

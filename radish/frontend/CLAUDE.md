@@ -1,0 +1,67 @@
+# CLAUDE.md — radish/frontend
+
+Angular 20 mit Standalone-Komponenten, **zonenlos** und mit Signals. Im Betrieb liefert
+das Django-Backend das Bundle unter `/` aus; den Wasm-Client bindet die App unter
+`/wasm/` ein. Ausführlich: `README.md` in diesem Verzeichnis.
+
+## Befehle
+
+Aus `radish/frontend/`, Node 22:
+
+```bash
+npm ci
+npm start                     # ng serve auf :4200; /api, /wasm, /ws gehen per Proxy an :8000
+npm run lint
+npx ng test --watch=false
+npx ng test --watch=false --include src/app/core/pkce.spec.ts
+npm run build -- --configuration production
+```
+
+`npm start` braucht das laufende Backend und Keycloak (`docker compose up`). Keycloak
+(:8081) spricht der Browser direkt an; `http://localhost:4200` ist im Client `radish-web`
+eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Player),
+`radish-admin`/`radish-admin` (nur Radish-Admin, ohne Player).
+
+## Aufbau
+
+- `src/app/core/` — `AuthService` (Authorization Code Flow mit PKCE gegen Keycloak, liest
+  die Realm-Rollen aus dem Token), `authGuard`/`adminGuard`, `authInterceptor` (Bearer an
+  `/api/`), `ApiService`, `GameSocketService` (WebSocket `/ws/echo/`),
+  `UnitSpriteService`, `api-error.ts`.
+- `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
+  mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
+  `armies` und `admin/` (`servers`, `catalog`, `terrain`, `sprites`, `effects`). Routen in
+  `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
+  erzeugt.
+- `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
+  alle Dateien aus `/wasm/assets/manifest.json` ins Wasm-Dateisystem und ruft die
+  exportierten C-Funktionen per `ccall`. Die Konstanten `ZUC_STATE_*` spiegeln
+  `ZucConnectionState` in `radish/client/src/main.c` — beide Seiten zusammen ändern.
+
+## Regeln
+
+- **Zonenlos:** Angular zeichnet nur neu, wenn sich ein Signal ändert, ein
+  Template-Ereignis oder ein Output feuert. Zustand, der sich asynchron ändert
+  (HTTP, Polling, Timer, WebSocket), gehört in ein `signal()` — ein Feld, das nur in
+  `subscribe()` oder `.then()` gesetzt wird, erscheint sonst nicht.
+- TypeScript `strict` und `strictTemplates`.
+- ESLint (`eslint.config.js`): empfohlene Regeln von ESLint, typescript-eslint (inkl.
+  `stylistic`) und angular-eslint samt Barrierefreiheit in Templates. Selektoren
+  `app-…` (kebab-case), Direktiven `appName`. Ausnahmen nur mit Begründung in der Zeile
+  darüber.
+- Angular Style Guide und Google TypeScript Style Guide; Kommentare deutsch.
+- Versionen hängen an Angular 20: ESLint 9 (angular-eslint 20 kann kein 10), Vitest ^3.
+
+## Tests
+
+Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `*.spec.ts`
+neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
+jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`).
+
+- `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
+  `Array.from(el.querySelectorAll(…))` statt Spread.
+- Komponenten mit Routing über `RouterTestingHarness` testen.
+- TestBed ersetzt `PlatformLocation` durch einen Mock. Wer `window.history.state` liest
+  (z.B. `ArmyEditComponent`), braucht
+  `{ provide: PlatformLocation, useClass: BrowserPlatformLocation }`.
+- Polling und Timer mit `vi.useFakeTimers({ toFake: [...] })`, nur für die nötigen Timer.
