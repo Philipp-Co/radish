@@ -21,6 +21,10 @@ import { AuthService } from '../../core/auth.service';
  * "Zum Hub" (home/), auf Unterseiten zweiter Ebene dagegen zu ihrer Liste:
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
  * Armee (armies/:id, armies/new) zu "Armeen" (armies/) -- siehe backLink.
+ *
+ * Die Login-Seiten von Keycloak zeigen dieselbe Kopfleiste (ohne Buttons),
+ * nachgebaut in docker/keycloak/themes/radish/login/resources/css/radish.css
+ * (#kc-header) -- Aenderungen an .topbar dort nachziehen.
  */
 @Component({
   selector: 'app-games-shell',

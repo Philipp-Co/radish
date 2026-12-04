@@ -6,10 +6,15 @@
   "registrationEmailAsUsername": false,
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": true,
+  "loginTheme": "radish",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["de"],
+  "defaultLocale": "de",
   "clients": [
     {
       "clientId": "radish-web",
       "name": "radish web client",
+      "baseUrl": "http://localhost:8000/",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -45,6 +50,7 @@
     {
       "clientId": "radish-backend",
       "name": "radish django backend",
+      "baseUrl": "http://localhost:8000/",
       "enabled": true,
       "publicClient": false,
       "protocol": "openid-connect",

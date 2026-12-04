@@ -262,6 +262,11 @@ services:
       - "8081:8080"
     volumes:
       - ./docker/keycloak/realm-radish.json:/opt/keycloak/data/import/realm-radish.json
+      # Login-Theme im Look des Frontends (loginTheme im Realm). start-dev
+      # cacht Themes nicht: Aenderungen am CSS gelten nach einem Reload.
+      - ./docker/keycloak/themes/radish:/opt/keycloak/themes/radish:ro
+      # Dieselben Schriften wie im Frontend, statt die Dateien zu kopieren.
+      - ./radish/frontend/public/fonts:/opt/keycloak/themes/radish/login/resources/fonts:ro
     depends_on:
       - keycloak-db
     restart: unless-stopped
