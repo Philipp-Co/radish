@@ -1,5 +1,6 @@
 #include <radish/view/unit_deployment_view.h>
 #include <radish/view/text_view.h>
+#include <radish/view/theme.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -99,6 +100,8 @@ static int32_t RAD_UnitDeploymentViewMaxScroll(const RAD_UnitDeploymentView_t *u
 static void RAD_UnitDeploymentViewSetScroll(RAD_UnitDeploymentView_t *unit_deployment_view, int32_t scroll);
 static void RAD_UnitDeploymentViewClick(RAD_UnitDeploymentView_t *unit_deployment_view, const SDL_MouseButtonEvent *button);
 static void RAD_UnitDeploymentViewDrawScrollbar(const RAD_UnitDeploymentView_t *unit_deployment_view, SDL_Renderer *renderer);
+static bool RAD_UnitDeploymentViewRowVisible(const RAD_UnitDeploymentView_t *unit_deployment_view, int32_t row_y);
+static void RAD_UnitDeploymentViewDrawRow(const RAD_UnitDeploymentView_t *unit_deployment_view, SDL_Renderer *renderer, int32_t i, int32_t row_y);
 
 
 RAD_UnitDeploymentView_t* RAD_CreateUnitDeploymentView(int32_t x, int32_t y, int32_t width, int32_t height, const RAD_Font_t *font)
@@ -266,7 +269,7 @@ void RAD_UpdateUnitDeploymentView(RAD_UnitDeploymentView_t *unit_deployment_view
         return;
     }
 
-    SDL_SetRenderDrawColor(renderer, 32, 32, 32, 255);
+    RAD_ThemeSetDrawColor(renderer, RAD_THEME_BG_ELEVATED);
     SDL_RenderFillRect(renderer, &unit_deployment_view->area);
 
     // Nur in die Liste zeichnen: halb sichtbare Zeilen oben und unten werden
@@ -276,30 +279,47 @@ void RAD_UpdateUnitDeploymentView(RAD_UnitDeploymentView_t *unit_deployment_view
     SDL_RenderGetClipRect(renderer, &previous_clip);
     SDL_RenderSetClipRect(renderer, &unit_deployment_view->list_area);
 
-    const SDL_Rect *list = &unit_deployment_view->list_area;
-    const int32_t row_height = unit_deployment_view->row_height;
     for(int32_t i = 0; i < unit_deployment_view->count; i++)
     {
-        const int32_t row_y = list->y + i * row_height - unit_deployment_view->scroll;
-        if(row_y + row_height <= list->y || row_y >= list->y + list->h)
+        const int32_t row_y = unit_deployment_view->list_area.y + i * unit_deployment_view->row_height - unit_deployment_view->scroll;
+        if(RAD_UnitDeploymentViewRowVisible(unit_deployment_view, row_y))
         {
-            continue;
+            RAD_UnitDeploymentViewDrawRow(unit_deployment_view, renderer, i, row_y);
         }
-
-        if(unit_deployment_view->entry_ids[i] == unit_deployment_view->selected_id)
-        {
-            const SDL_Rect highlight = { .x = list->x, .y = row_y, .w = list->w, .h = row_height };
-            SDL_SetRenderDrawColor(renderer, 0, 96, 160, 255);
-            SDL_RenderFillRect(renderer, &highlight);
-        }
-
-        RAD_TextViewSetPosition(unit_deployment_view->entries[i], list->x, row_y + RAD_UNIT_DEPLOYMENT_VIEW_GAP / 2);
-        RAD_UpdateTextView(unit_deployment_view->entries[i], renderer);
     }
 
     SDL_RenderSetClipRect(renderer, was_clipping ? &previous_clip : NULL);
 
     RAD_UnitDeploymentViewDrawScrollbar(unit_deployment_view, renderer);
+    RAD_ThemeDrawFrame(renderer, &unit_deployment_view->area, RAD_THEME_BUTTON_HOVER);
+}
+
+static bool RAD_UnitDeploymentViewRowVisible(const RAD_UnitDeploymentView_t *unit_deployment_view, int32_t row_y)
+{
+    const SDL_Rect *list = &unit_deployment_view->list_area;
+    return row_y + unit_deployment_view->row_height > list->y && row_y < list->y + list->h;
+}
+
+///
+/// Zeichnet Zeile "i", die bei "row_y" beginnt: die ausgewaehlte wie ein Button
+/// im Frontend unter der Maus -- Grund --button-hover, Schrift --heading --,
+/// jede andere in --text auf dem Grund der Liste.
+///
+static void RAD_UnitDeploymentViewDrawRow(const RAD_UnitDeploymentView_t *unit_deployment_view, SDL_Renderer *renderer, int32_t i, int32_t row_y)
+{
+    const SDL_Rect *list = &unit_deployment_view->list_area;
+    const bool selected = (unit_deployment_view->entry_ids[i] == unit_deployment_view->selected_id);
+    if(selected)
+    {
+        const SDL_Rect highlight = { .x = list->x, .y = row_y, .w = list->w, .h = unit_deployment_view->row_height };
+        RAD_ThemeSetDrawColor(renderer, RAD_THEME_BUTTON_HOVER);
+        SDL_RenderFillRect(renderer, &highlight);
+    }
+
+    RAD_TextView_t *entry = unit_deployment_view->entries[i];
+    RAD_TextViewSetColor(entry, selected ? RAD_THEME_HEADING : RAD_THEME_TEXT);
+    RAD_TextViewSetPosition(entry, list->x, row_y + RAD_UNIT_DEPLOYMENT_VIEW_GAP / 2);
+    RAD_UpdateTextView(entry, renderer);
 }
 
 
@@ -503,7 +523,7 @@ static void RAD_UnitDeploymentViewClick(RAD_UnitDeploymentView_t *unit_deploymen
 static void RAD_UnitDeploymentViewDrawScrollbar(const RAD_UnitDeploymentView_t *unit_deployment_view, SDL_Renderer *renderer)
 {
     const SDL_Rect *track = &unit_deployment_view->scrollbar_area;
-    SDL_SetRenderDrawColor(renderer, 64, 64, 64, 255);
+    RAD_ThemeSetDrawColor(renderer, RAD_THEME_BG);
     SDL_RenderFillRect(renderer, track);
 
     const int32_t content_height = unit_deployment_view->count * unit_deployment_view->row_height;
@@ -525,6 +545,6 @@ static void RAD_UnitDeploymentViewDrawScrollbar(const RAD_UnitDeploymentView_t *
         thumb.y = track->y + (int)(((int64_t)(track->h - thumb.h) * unit_deployment_view->scroll) / max_scroll);
     }
 
-    SDL_SetRenderDrawColor(renderer, 160, 160, 160, 255);
+    RAD_ThemeSetDrawColor(renderer, RAD_THEME_BUTTON_HOVER);
     SDL_RenderFillRect(renderer, &thumb);
 }

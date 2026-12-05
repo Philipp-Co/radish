@@ -1,4 +1,5 @@
 #include <radish/view/context_menu/context_menu_item.h>
+#include <radish/view/theme.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +11,7 @@
 #define RAD_CONTEXT_MENU_ITEM_SEGMENTS 32
 
 ///
-/// Wie ein Button im Frontend (frontend/src/styles.css): sein Kreis ist schwarz
+/// Wie ein Button im Frontend (view/theme.h): sein Kreis ist schwarz
 /// (--button-bg), unter der Maus oliv (--button-hover, button:hover), und sein
 /// Symbol hat die Farbe der Schrift (--heading). Am Rand ein Rahmen von
 /// RAD_CONTEXT_MENU_ITEM_BORDER Pixeln in --button-hover, auch unter der Maus --
@@ -18,14 +19,14 @@
 /// (RAD_ContextMenuItemSetHighlighted) ist er gold (--tile-hover) und sein Symbol
 /// schwarz, damit es darauf zu sehen ist -- das geht vor.
 ///
-#define RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR ((SDL_Color){ 0x00, 0x00, 0x00, 255 })  // --button-bg
-#define RAD_CONTEXT_MENU_ITEM_HOVER_COLOR ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })       // --button-hover
-#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR ((SDL_Color){ 0xcc, 0xa7, 0x00, 255 })   // --tile-hover
-#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR ((SDL_Color){ 0x00, 0x00, 0x00, 255 })
-#define RAD_CONTEXT_MENU_ITEM_ICON_COLOR ((SDL_Color){ 0xcc, 0xa3, 0x00, 255 })        // --heading
-#define RAD_CONTEXT_MENU_ITEM_BORDER_COLOR ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })      // --button-hover
-#define RAD_CONTEXT_MENU_ITEM_DIMMED_ICON_COLOR ((SDL_Color){ 0x66, 0x52, 0x00, 255 })  // --heading, halb
-#define RAD_CONTEXT_MENU_ITEM_DIMMED_BORDER_COLOR ((SDL_Color){ 0x33, 0x2e, 0x15, 255 })  // --button-hover, halb
+#define RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR RAD_THEME_BUTTON_BG
+#define RAD_CONTEXT_MENU_ITEM_HOVER_COLOR RAD_THEME_BUTTON_HOVER
+#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR RAD_THEME_TILE_HOVER
+#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR RAD_THEME_BG
+#define RAD_CONTEXT_MENU_ITEM_ICON_COLOR RAD_THEME_HEADING
+#define RAD_CONTEXT_MENU_ITEM_BORDER_COLOR RAD_THEME_BUTTON_HOVER
+#define RAD_CONTEXT_MENU_ITEM_DIMMED_ICON_COLOR RAD_THEME_HEADING_DIMMED
+#define RAD_CONTEXT_MENU_ITEM_DIMMED_BORDER_COLOR RAD_THEME_BUTTON_HOVER_DIMMED
 #define RAD_CONTEXT_MENU_ITEM_BORDER 2.0f
 
 

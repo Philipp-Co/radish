@@ -14,6 +14,12 @@
 /// (RAD_ClientReserveUnitAt). Die Reserve nennt nur Ids; die Namen schlaegt sie
 /// im Unit-Repository nach (model/unit_repository.h).
 ///
+/// **In den Farben des Frontends** (view/theme.h): der Grund wie eine Karte dort
+/// (--bg-elevated), mit einem Rahmen wie ein Button (--button-hover), die Namen
+/// in --text. Die ausgewaehlte Zeile sieht aus wie ein Button unter der Maus:
+/// Grund --button-hover, Schrift --heading. Der Scrollbalken hat eine schwarze
+/// Schiene (--bg) und einen Griff in --button-hover.
+///
 /// **Die Reserve beobachtet sie nicht**, sie haelt nur eine Referenz darauf
 /// (RAD_UnitDeploymentViewSetReserve) und liest sie bei jedem Einblenden neu.
 /// Was sich danach an der Reserve aendert, zeigt sie erst beim naechsten

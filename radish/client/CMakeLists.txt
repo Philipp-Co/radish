@@ -17,6 +17,7 @@ add_executable(client
     src/main.c
     src/view/rendering/iso_object.c
     src/view/rendering/shapes.c
+    src/view/theme.c
     src/view/rendering/iso_map.c
     src/view/rendering/entity.c
     src/view/rendering/iso_tile_images.c
