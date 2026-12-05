@@ -11,7 +11,8 @@
 # Nur die Kataloge, die ein Admin pflegt: Spezies, Einheitentypen mit ihren
 # Profilen, Waffen, Ausruestung, Gelaende mit seinen Bildern (TerrainImage,
 # TerrainDecor), die Einheitenbilder (UnitSprite mit seinen PNGs und
-# Atlanten) und die Effekte (Effect mit seinen PNGs und Atlanten). Die PNGs
+# Atlanten), die Effekte (Effect mit seinen PNGs und Atlanten) und die Karten
+# (GameMap mit ihren Feldern, GameMapTile). Die PNGs
 # stehen als bytea in Hex im Dump, es gibt sie sonst nirgends: der Client-Build
 # bringt weder Einheiten- noch Tile- noch Effekt-Bilder mit.
 # Sie verweisen nur untereinander. Nicht dabei sind die Daten, die im Betrieb
@@ -70,6 +71,8 @@ docker compose exec -T backend-db pg_dump \
     --table "$DB_SCHEMA.api_effect" \
     --table "$DB_SCHEMA.api_effectimage" \
     --table "$DB_SCHEMA.api_effectatlas" \
+    --table "$DB_SCHEMA.api_gamemap" \
+    --table "$DB_SCHEMA.api_gamemaptile" \
     > "$RAW"
 
 sed \

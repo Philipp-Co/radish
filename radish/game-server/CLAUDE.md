@@ -26,7 +26,7 @@ Alle vier müssen ohne Befund durchgehen (CI).
 
 | Endpunkt | Was passiert |
 |---|---|
-| `POST /api/instances/<name>/game/start/` | prüft zwei Spieler unter `spieldaten` und eine Liste unter `gelaende`; `prepare_game` (`instances/domain/game_files.py`) nimmt alte Codes aus der Zucchini-Whitelist, trägt die neuen ein, schreibt `spielstart.json` atomar (`.tmp`, dann umbenennen) und schickt `SIGUSR1` an die PID aus `radish_server.pid`. 500, wenn kein `radish_server` läuft |
+| `POST /api/instances/<name>/game/start/` | prüft zwei Spieler unter `spieldaten`, eine Liste unter `gelaende` und, wenn da, ein Objekt unter `welt` (die Karte); `prepare_game` (`instances/domain/game_files.py`) nimmt alte Codes aus der Zucchini-Whitelist, trägt die neuen ein, schreibt `spielstart.json` atomar (`.tmp`, dann umbenennen) und schickt `SIGUSR1` an die PID aus `radish_server.pid`. 500, wenn kein `radish_server` läuft |
 | `POST /api/instances/<name>/game/cancel/` | Codes austragen, Datei löschen, Signal — 204 |
 
 - Je Instanz ein Verzeichnis `$RADISH_GAME_DATA_DIR/<name>/` (`spielstart.json`,

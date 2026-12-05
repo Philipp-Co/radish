@@ -85,8 +85,11 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     auf `lobby/` um; pollt alle 5s, ob der Gegner das Spiel beendet hat.
     Verlassen beendet das Spiel fuer beide Spieler.
   - `lobby/` -- Wartebereich nach Erstellen/Beitreten, pollt
-    `api/client/game/current/` alle 2s. Der Host startet das Spiel per
-    Knopf (`api/client/game/start/`), sobald ein Gegner da ist. Der Aufruf
+    `api/client/game/current/` alle 2s. Der Host waehlt eine Karte aus
+    einem Dropdown (`api/client/maps/`) und startet das Spiel per Knopf
+    (`api/client/game/start/` mit `{"map": <name>}`), sobald ein Gegner da
+    ist. Das Backend gibt die Karte im Startdokument an die Spielinstanz,
+    die darauf spielt. Der Aufruf
     ist synchron: er kehrt erst zurueck, wenn die Spielinstanz das Spiel
     aufgesetzt hat, und liefert es dann als `running` -- dann geht es weiter
     auf `current/`. Der zweite Spieler erfaehrt den Start ueber das Polling.
@@ -123,6 +126,12 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
       `terrain/terrain-admin.component.ts`): MV, CV und unbegehbar je Typ in
       einer Tabelle, je Zeile gespeichert. Nichts anzulegen oder zu loeschen
       -- die Typen gehoeren zum Spiel. Gilt ab dem naechsten Spielstart.
+    - `/games/admin/maps` -- die Karten (`api/admin/maps/`, `maps/`): die
+      Liste der Namen mit Loeschen, dazu ein Editor fuer eine neue
+      (`maps/new`) und je Karte (`maps/edit/<name>`). Im Editor Gelaende,
+      Hoehe und Siegfelder Feld fuer Feld malen, in den Farben des Clients;
+      gespeichert wird die ganze Karte, pruefen tut das Backend
+      (`map-draft.ts` haelt den Stand als unveraenderliche Werte).
 - `src/app/shared/game-canvas` -- `GameCanvasComponent`: Canvas und
   WASM-Client (`client.js`/`client.wasm`), aktuell ohne Verbindung zu einem
   Spielserver (die bisherige WebRTC/Relay-Verbindung ist entfernt, siehe

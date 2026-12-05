@@ -345,6 +345,32 @@ export type AdminTerrainValues = Pick<
   'movement_modifier' | 'cover' | 'impassable' | 'blocks_sight'
 >;
 
+/** Ein Feld einer Karte in Weltkoordinaten: x die Stelle in der Zeile, y die Zeile von oben. */
+export interface MapPosition {
+  x: number;
+  y: number;
+}
+
+/**
+ * Eine Karte, wie sie gespeichert wird (api/admin/maps/, siehe radish/backend/
+ * api/domain/maps/document.py): das Gelände Zeile für Zeile als Codes der
+ * Tile-Typen (AdminTerrainType.code), die Höhe jedes Feldes (0–9) im selben
+ * Raster und die Siegfelder. Breite und Höhe ergeben sich aus "rows".
+ */
+export interface AdminMapInput {
+  /** Eindeutig, höchstens 128 Zeichen, kein "/" -- die Karte wird über ihn angesprochen. */
+  name: string;
+  rows: string[][];
+  heights: number[][];
+  victory_tiles: MapPosition[];
+}
+
+/** Eine Karte, wie die API sie liefert: dazu Breite und Höhe. */
+export interface AdminMap extends AdminMapInput {
+  width: number;
+  height: number;
+}
+
 /** Filter fuer listCatalogEntries; search sucht im Namen (ohne Gross-/Kleinschreibung). */
 export interface CatalogFilter {
   species?: number;
@@ -518,10 +544,17 @@ export class ApiService {
    * Startet das eigene Spiel aus der Lobby heraus -- nur als Host und erst mit
    * zweitem Spieler (siehe radish/backend/api/interfaces/player/views/client_views.py, GameStartView).
    * Synchron: die Antwort kommt erst, wenn die Spielinstanz das Spiel aufgesetzt
-   * hat, und liefert es dann schon als "running".
+   * hat, und liefert es dann schon als "running". "mapName" ist der Name der Karte
+   * (aus getMapNames); das Backend prüft sie und gibt sie der Spielinstanz, die
+   * darauf spielt.
    */
-  startGame(): Observable<GameDetail> {
-    return this.http.post<GameDetail>('/api/client/game/start/', {});
+  startGame(mapName: string): Observable<GameDetail> {
+    return this.http.post<GameDetail>('/api/client/game/start/', { map: mapName });
+  }
+
+  /** Die Namen aller Karten für die Auswahl beim Spielstart, alphabetisch (api/client/maps/). */
+  getMapNames(): Observable<string[]> {
+    return this.http.get<{ maps: string[] }>('/api/client/maps/').pipe(map((response) => response.maps));
   }
 
   /** Verlaesst das aktuelle Spiel, siehe radish/backend/api/interfaces/player/views/client_views.py, LeaveGameView. */
@@ -641,6 +674,28 @@ export class ApiService {
     return this.http.put<AdminTerrainType>(`/api/admin/terrain/${code}/look/`, look);
   }
 
+  /** Die Namen aller Karten, alphabetisch. */
+  listMaps(): Observable<string[]> {
+    return this.http.get<{ maps: string[] }>('/api/admin/maps/').pipe(map((response) => response.maps));
+  }
+
+  getMap(name: string): Observable<AdminMap> {
+    return this.http.get<AdminMap>(mapUrl(name));
+  }
+
+  createMap(input: AdminMapInput): Observable<AdminMap> {
+    return this.http.post<AdminMap>('/api/admin/maps/', input);
+  }
+
+  /** Ersetzt die Karte "name" ganz -- auch ihren Namen, wenn input einen anderen nennt. */
+  updateMap(name: string, input: AdminMapInput): Observable<AdminMap> {
+    return this.http.put<AdminMap>(mapUrl(name), input);
+  }
+
+  deleteMap(name: string): Observable<void> {
+    return this.http.delete<void>(mapUrl(name));
+  }
+
   // --- Einheitenbilder -------------------------------------------------------
 
   listSprites(): Observable<AdminSprite[]> {
@@ -754,4 +809,9 @@ export class ApiService {
   putEffectAtlases(id: number, atlases: AdminEffectAtlas[]): Observable<AdminEffect> {
     return this.http.put<AdminEffect>(`/api/admin/effects/${id}/atlases/`, atlases);
   }
+}
+
+/** Die URL einer Karte; ihr Name kann Leerzeichen, Umlaute und andere Zeichen enthalten. */
+function mapUrl(name: string): string {
+  return `/api/admin/maps/${encodeURIComponent(name)}/`;
 }

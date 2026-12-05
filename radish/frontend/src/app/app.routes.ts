@@ -108,7 +108,7 @@ export const routes: Routes = [
         // GamesShellComponent ebenfalls an diese Rolle geknuepft, aber wer
         // die URL direkt aufruft, soll trotzdem nicht durchkommen.
         // adminGuard sitzt am Rahmen und gilt damit fuer servers/, catalog/,
-        // terrain/, sprites/ und effects/.
+        // terrain/, maps/, sprites/ und effects/.
         path: 'admin',
         loadComponent: () =>
           import('./pages/games/admin/admin-shell.component').then((m) => m.AdminShellComponent),
@@ -141,6 +141,33 @@ export const routes: Routes = [
                     (m) => m.TerrainDetailComponent,
                   ),
                 title: 'radish -- Admin: Geländetyp',
+              },
+            ],
+          },
+          {
+            // Karten: die Liste der Namen, der Editor fuer eine neue und je
+            // Karte derselbe Editor unter edit/<name>. "edit/" davor, weil der
+            // Name frei ist -- eine Karte namens "new" saehe sonst aus wie die
+            // Route fuer eine neue.
+            path: 'maps',
+            children: [
+              {
+                path: '',
+                loadComponent: () =>
+                  import('./pages/games/admin/maps/map-list.component').then((m) => m.MapListComponent),
+                title: 'radish -- Admin: Karten',
+              },
+              {
+                path: 'new',
+                loadComponent: () =>
+                  import('./pages/games/admin/maps/map-edit.component').then((m) => m.MapEditComponent),
+                title: 'radish -- Admin: Neue Karte',
+              },
+              {
+                path: 'edit/:name',
+                loadComponent: () =>
+                  import('./pages/games/admin/maps/map-edit.component').then((m) => m.MapEditComponent),
+                title: 'radish -- Admin: Karte',
               },
             ],
           },

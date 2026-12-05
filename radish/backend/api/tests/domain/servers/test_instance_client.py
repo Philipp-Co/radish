@@ -2,10 +2,13 @@ import json
 import unittest
 from unittest import mock
 
+from api.domain.maps.saving import create_map
+from api.domain.maps.world import world_document
 from api.domain.servers import instance_client
-from api.models import Equipment, Game, TerrainCode, TerrainType, Weapon
+from api.models import Equipment, Game, GameMap, TerrainCode, TerrainType, Weapon
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import SPIELSTART_SCHEMA, find_by
+from api.tests.map_helpers import save_furt
 
 try:
     import jsonschema
@@ -22,6 +25,14 @@ class InstanceClientTests(GameTestCase):
         self.game = self.open_game()
         self.join(self.game)
         self.game.refresh_from_db()
+        # Ein Feld Wiese: steht auf keinem Tile-Typ, den ein Test hier loescht.
+        self.game_map: GameMap = create_map(
+            {"name": "Wiese", "rows": [["meadow"]], "heights": [[0]], "victory_tiles": []}
+        )
+
+    def document(self) -> instance_client.GameStartDocument:
+        """Das Startdokument des Spiels aus setUp auf der Karte von dort."""
+        return instance_client.game_start_document(self.game, self.game_map)
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
     def test_start_posts_game_start_document(self, post: mock.MagicMock) -> None:
@@ -30,14 +41,15 @@ class InstanceClientTests(GameTestCase):
         self.game.host_zucchini_code = "00000000000000aa"
         self.game.second_player_zucchini_code = "00000000000000bb"
 
-        instance_client.start_game(self.game)
+        instance_client.start_game(self.game, self.game_map)
 
         url: str = post.call_args.args[0]
         self.assertEqual(url, "http://instanz:8000/api/instances/game-instance-1/game/start/")
         sent: instance_client.GameStartRequest = post.call_args.kwargs["json"]
         # Die Spieldaten nach dem Schema, die Codes daneben -- nicht darin.
-        self.assertEqual(sent["spieldaten"], instance_client.game_start_document(self.game)["spieldaten"])
+        self.assertEqual(sent["spieldaten"], self.document()["spieldaten"])
         self.assertEqual(sent["zugangscodes"], ["00000000000000aa", "00000000000000bb"])
+        self.assertEqual(sent["welt"], world_document(self.game_map))
 
     def test_document_carries_players_and_army_values(self) -> None:
         self.game.host.name = "host-name"
@@ -45,7 +57,7 @@ class InstanceClientTests(GameTestCase):
 
         host: instance_client.PlayerDocument
         guest: instance_client.PlayerDocument
-        host, guest = instance_client.game_start_document(self.game)["spieldaten"]
+        host, guest = self.document()["spieldaten"]
 
         self.assertEqual((host["name"], host["kennung"]), ("host-name", self.game.host.identifier))
         # Ohne Keycloak-Namen ersatzweise die Kennung.
@@ -73,7 +85,7 @@ class InstanceClientTests(GameTestCase):
             armor_modifier=1, accuracy_modifier=-4, weapon_range_modifier=6, weapon_shots_modifier=1
         )
 
-        guest: instance_client.PlayerDocument = instance_client.game_start_document(self.game)["spieldaten"][1]
+        guest: instance_client.PlayerDocument = self.document()["spieldaten"][1]
 
         entities: list[instance_client.EntityDocument] = guest["armee"]["einheiten"][0]["entitaeten"]
         leader: instance_client.EntityDocument = find_by(entities, profil="Anfuehrer")
@@ -93,7 +105,7 @@ class InstanceClientTests(GameTestCase):
         # Der Anfuehrer traegt ein Gewehr (squad_payload).
         Weapon.objects.filter(pk=self.rifle.pk).update(requires_preparation=True)
 
-        guest: instance_client.PlayerDocument = instance_client.game_start_document(self.game)["spieldaten"][1]
+        guest: instance_client.PlayerDocument = self.document()["spieldaten"][1]
 
         entities: list[instance_client.EntityDocument] = guest["armee"]["einheiten"][0]["entitaeten"]
         rifle: instance_client.WeaponDocument = find_by(entities, profil="Anfuehrer")["waffen"][0]
@@ -107,7 +119,7 @@ class InstanceClientTests(GameTestCase):
         # Der Anfuehrer traegt ein Gewehr (squad_payload).
         Weapon.objects.filter(pk=self.rifle.pk).update(indirect_fire=True)
 
-        guest: instance_client.PlayerDocument = instance_client.game_start_document(self.game)["spieldaten"][1]
+        guest: instance_client.PlayerDocument = self.document()["spieldaten"][1]
 
         entities: list[instance_client.EntityDocument] = guest["armee"]["einheiten"][0]["entitaeten"]
         rifle: instance_client.WeaponDocument = find_by(entities, profil="Anfuehrer")["waffen"][0]
@@ -121,17 +133,17 @@ class InstanceClientTests(GameTestCase):
         self.squad.sprite = "heavy_tank"
         self.squad.save(update_fields=["sprite"])
 
-        guest: instance_client.PlayerDocument = instance_client.game_start_document(self.game)["spieldaten"][1]
+        guest: instance_client.PlayerDocument = self.document()["spieldaten"][1]
 
         self.assertEqual(guest["armee"]["einheiten"][0]["bild"], "heavy_tank")
 
     def test_document_query_count_is_constant(self) -> None:
         game: Game = Game.objects.select_related("host", "second_player").get(pk=self.game.pk)
         # Armeen samt Spezies, Einheiten mit Typ, Entitaeten mit Profil,
-        # Waffen, Ausruestung, dazu das Gelaende -- unabhaengig von der
-        # Groesse der Armeen.
-        with self.assertNumQueries(6):
-            instance_client.game_start_document(game)
+        # Waffen, Ausruestung, dazu das Gelaende und die Felder der Karte --
+        # unabhaengig von der Groesse der Armeen und der Karte.
+        with self.assertNumQueries(7):
+            instance_client.game_start_document(game, self.game_map)
 
     @unittest.skipUnless(jsonschema, "jsonschema nicht installiert")
     def test_document_matches_schema(self) -> None:
@@ -139,12 +151,27 @@ class InstanceClientTests(GameTestCase):
         self.game.host.save()
         schema: dict[str, object] = json.loads(SPIELSTART_SCHEMA.read_text())
 
-        jsonschema.validate(instance_client.game_start_document(self.game), schema)
+        jsonschema.validate(self.document(), schema)
+
+    def test_dokument_traegt_die_karte(self) -> None:
+        furt: GameMap = save_furt()
+
+        welt: object = instance_client.game_start_document(self.game, furt)["welt"]
+
+        self.assertEqual(
+            welt,
+            {
+                "version": 1,
+                "rows": [":^~", "+:_"],
+                "heights": ["020", "100"],
+                "victory_tiles": [{"x": 0, "y": 1}],
+            },
+        )
 
     def test_document_carries_the_terrain(self) -> None:
         TerrainType.objects.filter(code="forest").update(movement_modifier=-2, cover=4)
 
-        terrain: list[instance_client.TerrainDocument] = instance_client.game_start_document(self.game)["gelaende"]
+        terrain: list[instance_client.TerrainDocument] = self.document()["gelaende"]
 
         # Jeder Typ genau einmal, in der Reihenfolge des Spiels.
         self.assertEqual([entry["typ"] for entry in terrain], TerrainCode.values)
@@ -161,7 +188,7 @@ class InstanceClientTests(GameTestCase):
         TerrainType.objects.filter(code="road").delete()
 
         with self.assertRaises(instance_client.InstanceError):
-            instance_client.start_game(self.game)
+            instance_client.start_game(self.game, self.game_map)
         post.assert_not_called()
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
@@ -171,7 +198,7 @@ class InstanceClientTests(GameTestCase):
         self.game.refresh_from_db()
 
         with self.assertRaises(instance_client.InstanceError):
-            instance_client.start_game(self.game)
+            instance_client.start_game(self.game, self.game_map)
         post.assert_not_called()
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
@@ -181,7 +208,7 @@ class InstanceClientTests(GameTestCase):
         self.game.refresh_from_db()
 
         with self.assertRaises(instance_client.InstanceError):
-            instance_client.start_game(self.game)
+            instance_client.start_game(self.game, self.game_map)
         post.assert_not_called()
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
@@ -189,4 +216,4 @@ class InstanceClientTests(GameTestCase):
         post.return_value = mock.Mock(status_code=400, text="kaputt")
 
         with self.assertRaises(instance_client.InstanceError):
-            instance_client.start_game(self.game)
+            instance_client.start_game(self.game, self.game_map)

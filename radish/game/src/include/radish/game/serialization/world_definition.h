@@ -80,4 +80,16 @@ RAD_SerializeResult_t RAD_DeserializeWorldDefinition(RAD_JsonReader_t *reader, R
 ///
 RAD_SerializeResult_t RAD_DeserializeWorldDefinitionFromJson(RAD_Game_t *game, const char *json, size_t length);
 
+///
+/// Prueft eine Weltdefinition in JSON, ohne sie irgendwo zu laden: dasselbe
+/// Ergebnis, das RAD_DeserializeWorldDefinitionFromJson fuer ein Spiel ohne
+/// Figuren liefern wuerde, und nichts wird gemeldet.
+///
+/// Fuer den Spielstart (control/start_game.c): der liest die Welt mit seiner Datei
+/// und laedt sie erst beim Einrichten -- was dieser Leser ablehnt, soll schon beim
+/// Lesen auffallen und nicht erst, wenn sich am Spiel etwas aendern soll.
+/// Geprueft wird gegen eine Welt auf dem Heap, die danach wieder weg ist.
+///
+RAD_SerializeResult_t RAD_CheckWorldDefinitionJson(const char *json, size_t length);
+
 #endif

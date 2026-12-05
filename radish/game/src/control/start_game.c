@@ -4,6 +4,7 @@
 #include <radish/game/model/player/player.h>
 #include <radish/game/model/reserve/reserve.h>
 #include <radish/game/model/world/world.h>
+#include <radish/game/serialization/world_definition.h>
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -37,6 +38,8 @@ static RAD_GameStartResult_t RAD_ReadWeapon(const RAD_GameStartTokens_t *t, int3
 static RAD_GameStartResult_t RAD_ReadEquipment(const RAD_GameStartTokens_t *t, int32_t index);
 static RAD_GameStartResult_t RAD_ReadTerrains(const RAD_GameStartTokens_t *t, int32_t index, RAD_Terrain_t terrain[RAD_NUMBER_OF_TILE_TYPES]);
 static RAD_GameStartResult_t RAD_ReadTerrain(const RAD_GameStartTokens_t *t, int32_t index, RAD_Terrain_t terrain[RAD_NUMBER_OF_TILE_TYPES], bool seen[RAD_NUMBER_OF_TILE_TYPES]);
+static RAD_GameStartResult_t RAD_ReadWorld(const RAD_GameStartTokens_t *t, int32_t index, RAD_GameStart_t *start);
+static void RAD_LeaveJoined(RAD_Game_t *game, const RAD_UserId_t *users, const bool *joined_here, int32_t count);
 static RAD_GameStartResult_t RAD_ReadName(const RAD_GameStartTokens_t *t, int32_t index, char out[RAD_UNIT_NAME_MAX]);
 static RAD_GameStartResult_t RAD_ReadSpriteKey(const RAD_GameStartTokens_t *t, int32_t index, char out[RAD_UNIT_SPRITE_KEY_MAX]);
 static bool RAD_IsSpriteKeyCharacter(char c);
@@ -216,6 +219,11 @@ RAD_GameStartResult_t RAD_ParseGameStart(const char *json, size_t length, RAD_Ga
             result = RAD_ReadTerrains(&t, key + 1, parsed->terrain);
             terrain_found = true;
         }
+        else if(RAD_KeyIs(&t, key, "welt"))
+        {
+            // Optional (start_game.h): ohne bleibt world_length 0.
+            result = RAD_ReadWorld(&t, key + 1, parsed);
+        }
         key = RAD_SubtreeEnd(&t, key);
     }
 
@@ -323,14 +331,24 @@ RAD_GameResult_t RAD_StartGame(RAD_Game_t *game, const RAD_GameStart_t *start)
         const RAD_GameResult_t joined = RAD_GameAddPlayer(game, users[p]);
         if(joined != RAD_GAME_OK)
         {
-            for(int32_t k=0;k < p; ++k)
-            {
-                if(joined_here[k])
-                {
-                    RAD_GameRemovePlayer(game, users[k]);
-                }
-            }
+            RAD_LeaveJoined(game, users, joined_here, p);
             return joined;
+        }
+    }
+
+    // Die Welt aus dem Start, wenn er eine mitbringt: nach dem Beitritt, damit ein
+    // Fehler hier wie einer dort alles laesst, wie es war -- die Welt wird erst
+    // geschrieben, wenn sie ganz gelesen ist --, und vor den Einheiten, denn mit
+    // Einheiten im Pool laesst sich keine laden. Gelesen und geprueft hat sie
+    // RAD_ParseGameStart schon; scheitern kann es nur noch am Speicher.
+    if(start->world_length > 0)
+    {
+        const RAD_SerializeResult_t loaded =
+            RAD_DeserializeWorldDefinitionFromJson(game, start->world, (size_t)start->world_length);
+        if(loaded != RAD_SERIALIZE_OK)
+        {
+            RAD_LeaveJoined(game, users, joined_here, RAD_GAME_START_NUMBER_OF_PLAYERS);
+            return RAD_GAME_ERROR_WORLD_NOT_LOADED;
         }
     }
 
@@ -363,6 +381,7 @@ RAD_GameResult_t RAD_StartGame(RAD_Game_t *game, const RAD_GameStart_t *start)
     }
 
     // Kann nicht scheitern, wie die Einheiten davor: jeder Typ steht in der Tabelle.
+    // Erst nach der Welt aus dem Start, damit auch deren Felder die Werte bekommen.
     RAD_WorldSetTerrain(&game->world, start->terrain);
 
     return RAD_GAME_OK;
@@ -966,6 +985,59 @@ static RAD_GameStartResult_t RAD_ReadTerrain(const RAD_GameStartTokens_t *t, int
     seen[type] = true;
     terrain[type] = values;
     return RAD_GAME_START_OK;
+}
+
+///
+/// "welt": eine Weltdefinition, wie sie in einer Weltdatei steht
+/// (world_definition.h). Behalten wird der Text, geprueft wird er hier schon ganz,
+/// mit demselben Leser, der ihn beim Einrichten laedt (RAD_CheckWorldDefinitionJson):
+/// was der ablehnt, ist ein Fehler dieser Datei und nicht erst einer des Starts.
+///
+static RAD_GameStartResult_t RAD_ReadWorld(const RAD_GameStartTokens_t *t, int32_t index, RAD_GameStart_t *start)
+{
+    if(!RAD_IsType(t, index, JSMN_OBJECT))
+    {
+        return RAD_GAME_START_ERROR_SCHEMA;
+    }
+
+    // Der Text des Objekts, von der oeffnenden bis zur schliessenden Klammer --
+    // ein eigenes JSON-Dokument, das der Weltleser fuer sich tokenisiert.
+    const char *text = t->json + t->tokens[index].start;
+    const int32_t length = t->tokens[index].end - t->tokens[index].start;
+    if(length >= RAD_GAME_START_WORLD_MAX)
+    {
+        return RAD_GAME_START_ERROR_LIMIT;
+    }
+
+    const RAD_SerializeResult_t checked = RAD_CheckWorldDefinitionJson(text, (size_t)length);
+    if(checked == RAD_SERIALIZE_ERROR_OUT_OF_MEMORY)
+    {
+        return RAD_GAME_START_ERROR_OUT_OF_MEMORY;
+    }
+    if(checked != RAD_SERIALIZE_OK)
+    {
+        return RAD_GAME_START_ERROR_SCHEMA;
+    }
+
+    memcpy(start->world, text, (size_t)length);
+    start->world[length] = '\0';
+    start->world_length = length;
+    return RAD_GAME_START_OK;
+}
+
+///
+/// Nimmt zurueck, wer erst mit diesem Start beigetreten ist -- die ersten "count"
+/// Spieler, und davon nur die mit joined_here. Wer schon vorher mitspielte, bleibt.
+///
+static void RAD_LeaveJoined(RAD_Game_t *game, const RAD_UserId_t *users, const bool *joined_here, int32_t count)
+{
+    for(int32_t k=0;k < count; ++k)
+    {
+        if(joined_here[k])
+        {
+            RAD_GameRemovePlayer(game, users[k]);
+        }
+    }
 }
 
 ///

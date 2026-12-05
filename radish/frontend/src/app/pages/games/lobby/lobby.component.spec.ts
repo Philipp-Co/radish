@@ -26,6 +26,7 @@ describe('LobbyComponent', () => {
   let current: () => Observable<{ game: GameDetail | null }>;
   let api: {
     getCurrentGame: ReturnType<typeof vi.fn>;
+    getMapNames: ReturnType<typeof vi.fn>;
     startGame: ReturnType<typeof vi.fn>;
     leaveGame: ReturnType<typeof vi.fn>;
   };
@@ -53,12 +54,23 @@ describe('LobbyComponent', () => {
   const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ') ?? '';
   const button = (el: HTMLElement, label: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
+  const options = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLOptionElement>('select[name=map] option')).map((o) => o.textContent?.trim());
+
+  /** Wählt eine Karte im Dropdown, wie es der Host mit der Maus täte. */
+  async function chooseMap(el: HTMLElement, name: string): Promise<void> {
+    const select = el.querySelector<HTMLSelectElement>('select[name=map]')!;
+    select.value = name;
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     current = () => of({ game: game() });
     api = {
       getCurrentGame: vi.fn(() => current()),
+      getMapNames: vi.fn(() => of(['Anger', 'Furt'])),
       startGame: vi.fn(),
       leaveGame: vi.fn(),
     };
@@ -90,13 +102,69 @@ describe('LobbyComponent', () => {
       'Horde',
     ]);
     expect(text(el)).toContain('du kannst das Spiel starten');
+    // Erst mit einer Karte.
+    expect(button(el, 'Spiel starten')?.disabled).toBe(true);
+    await chooseMap(el, 'Furt');
     expect(button(el, 'Spiel starten')?.disabled).toBe(false);
+  });
+
+  it('zeigt dem Host die Karten zur Auswahl, noch ohne gewählte', async () => {
+    const el = await render();
+
+    expect(options(el)).toEqual(['– Karte wählen –', 'Anger', 'Furt']);
+    expect(el.querySelector<HTMLSelectElement>('select[name=map]')!.value).toBe('');
+  });
+
+  it('startet das Spiel auf der gewählten Karte', async () => {
+    current = () => of({ game: game({ second_player_identifier: 'bert' }) });
+    api.startGame.mockReturnValue(of(game({ second_player_identifier: 'bert', status: 'running' })));
+    const el = await render();
+
+    await chooseMap(el, 'Anger');
+    button(el, 'Spiel starten')!.click();
+    await fixture.whenStable();
+
+    expect(api.startGame).toHaveBeenCalledWith('Anger');
+    expect(navigate).toHaveBeenCalledWith(['/games/current']);
+  });
+
+  it('sagt dem Host, wenn es noch keine Karte gibt', async () => {
+    current = () => of({ game: game({ second_player_identifier: 'bert' }) });
+    api.getMapNames.mockReturnValue(of([]));
+    const el = await render();
+
+    expect(text(el)).toContain('Es gibt noch keine Karte – ein Admin muss zuerst eine anlegen.');
+    expect(button(el, 'Spiel starten')?.disabled).toBe(true);
+  });
+
+  it('zeigt, wenn die Karten nicht geladen werden können', async () => {
+    api.getMapNames.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const el = await render();
+
+    expect(el.querySelector('.error')?.textContent).toBe('Karten konnten nicht geladen werden.');
+  });
+
+  it('zeigt eine Meldung zur Karte mit dem Feld davor', async () => {
+    current = () => of({ game: game({ second_player_identifier: 'bert' }) });
+    api.startGame.mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 400, error: { map: ['Die Karte „Furt“ gibt es nicht.'] } }),
+      ),
+    );
+    const el = await render();
+
+    await chooseMap(el, 'Furt');
+    button(el, 'Spiel starten')!.click();
+    await fixture.whenStable();
+
+    expect(el.querySelector('.error')?.textContent).toBe('Karte: Die Karte „Furt“ gibt es nicht.');
   });
 
   it('zeigt dem zweiten Spieler keinen Start-Knopf', async () => {
     current = () => of({ game: game({ is_host: false, second_player_identifier: 'bert' }) });
     const el = await render();
     expect(button(el, 'Spiel starten')).toBeUndefined();
+    expect(el.querySelector('select[name=map]')).toBeNull();
     expect(text(el)).toContain('Warte, bis der Host das Spiel startet...');
   });
 
@@ -137,9 +205,11 @@ describe('LobbyComponent', () => {
     );
     const el = await render();
 
+    await chooseMap(el, 'Furt');
     button(el, 'Spiel starten')!.click();
     await fixture.whenStable();
 
+    expect(api.startGame).toHaveBeenCalledWith('Furt');
     expect(el.querySelector('.error')?.textContent).toBe('Kein Spielserver frei.');
     expect(button(el, 'Spiel starten')?.disabled).toBe(false);
   });

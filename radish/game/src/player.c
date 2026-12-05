@@ -70,6 +70,8 @@ const char* RAD_GameResultText(RAD_GameResult_t result)
                                             return "Ziel ist nicht in Sicht";
         case RAD_GAME_ERROR_TARGET_NOT_VISIBLE:
                                             return "keine eigene Einheit sieht das Ziel";
+        case RAD_GAME_ERROR_WORLD_NOT_LOADED:
+                                            return "Welt aus dem Spielstart nicht geladen";
         default:                           return "unbekanntes Ergebnis";
     }
 }

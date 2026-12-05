@@ -30,7 +30,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `UnitSpriteService`, `api-error.ts`.
 - `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
   mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
-  `armies` und `admin/` (`servers`, `catalog`, `terrain`, `sprites`, `effects`). Routen in
+  `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`). Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
 - `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
@@ -56,7 +56,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 
 Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `*.spec.ts`
 neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
-jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`).
+jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`,
+`admin-maps.ts`).
 
 - `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
   `Array.from(el.querySelectorAll(…))` statt Spread.

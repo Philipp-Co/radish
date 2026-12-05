@@ -45,7 +45,9 @@
 ///
 /// Eine Weltdefinition (game/schema/world.schema.json). Ohne sie ist die Welt ein
 /// Raster aus Grund in der groessten Form; mit einer, die sich nicht lesen laesst,
-/// faengt der Server gar nicht erst an.
+/// faengt der Server gar nicht erst an. Sie ist die Standardwelt: bringt ein
+/// Spielstart eine eigene mit ("welt", die Karte, die der Host gewaehlt hat),
+/// ersetzt die sie beim Einrichten (RAD_StartGame, game/control/start_game.h).
 ///
 /// Wer spielt, legt das Backend beim Start eines Spiels als Datei ab, und der
 /// Server erfaehrt davon per Signal:
@@ -256,8 +258,9 @@ static void load_game_start(RAD_Control_t control, const char *path)
     }
 
     // Was daraus wurde, aus dem Spiel gelesen und nicht aus der Datei: so steht im
-    // Log, was wirklich eingerichtet ist.
-    printf("Spielstart eingerichtet:\n");
+    // Log, was wirklich eingerichtet ist -- auch, ob die Karte des Starts gilt.
+    printf("Spielstart eingerichtet, Welt %" PRId32 " x %" PRId32 " Felder:\n",
+           RAD_ControlWorldWidth(control), RAD_ControlWorldHeight(control));
     for(int32_t i=0;i < RAD_ControlNumberOfPlayers(control); ++i)
     {
         const RAD_UserId_t user = RAD_ControlPlayerAt(control, i);

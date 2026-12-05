@@ -37,7 +37,7 @@ class GameLobbyTests(GameTestCase):
         self.game.save()
 
     def start(self) -> TestResponse:
-        return self.client.post("/api/client/game/start/")
+        return self.post_start()
 
     def as_guest(self) -> None:
         authenticate(self.client, self.guest.user, PLAYER_TOKEN)

@@ -20,7 +20,7 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
 
 | Variable | Bedeutung |
 |---|---|
-| `RADISH_WORLD_PATH` | Weltdefinition für jedes Spiel; ohne sie Grund in größter Form, unlesbar → Abbruch |
+| `RADISH_WORLD_PATH` | Standardwelt; ohne sie Grund in größter Form, unlesbar → Abbruch. Bringt der Spielstart eine `welt` mit (die Karte des Hosts), ersetzt sie die beim Einrichten |
 | `RADISH_GAME_START_PATH` | Spielstart-Datei, geschrieben vom Django der Instanz |
 | `RADISH_GAME_PID_PATH` | eigene PID, erst geschrieben, wenn der `SIGUSR1`-Handler steht |
 | `RADISH_GAME_FINISHED_COMMAND` | Programm, das das Spielende meldet (`register_instance.py`) |

@@ -48,6 +48,14 @@
 /// Die Werte pflegt das Backend im Katalog; das Spiel kennt keine eigenen. Jeder
 /// Typ muss genau einmal vorkommen, sonst ist es RAD_GAME_START_ERROR_SCHEMA.
 ///
+/// **Und die Karte.** "welt" ist optional: eine Weltdefinition wie in einer
+/// Weltdatei (world.schema.json, ohne Namen) -- die Karte, die der Host gewaehlt
+/// hat. Behalten wird sie als Text, geprueft aber schon beim Lesen, mit demselben
+/// Leser, der sie beim Einrichten laedt: was er ablehnt, ist
+/// RAD_GAME_START_ERROR_SCHEMA, auch eine Welt, die groesser ist als das Spiel. Ohne
+/// "welt" bleibt die Welt, die das Spiel schon hat -- im Server die aus
+/// RADISH_WORLD_PATH.
+///
 /// Unbekannte Schluessel werden uebergangen: die Datei schreibt das Backend und
 /// nicht ein Mensch, und ein Feld, das es spaeter dazubekommt, soll einen aelteren
 /// Server nicht aufhalten.
@@ -73,6 +81,14 @@
 /// Armeen weit jenseits dessen, was ein Punktelimit zulaesst.
 ///
 #define RAD_GAME_START_FILE_MAX (1024 * 1024)
+
+///
+/// Platz fuer die Welt aus "welt", als Text samt abschliessender Null. Die
+/// groesste, die das Spiel halten kann -- 16 x 16 Felder mit Hoehen, jedes ein
+/// Siegfeld -- braucht gut 6 KB; der Rest ist fuer Leerzeichen und Umbrueche.
+/// Laenger ist RAD_GAME_START_ERROR_LIMIT.
+///
+#define RAD_GAME_START_WORLD_MAX (16 * 1024)
 
 typedef struct
 {
@@ -102,6 +118,13 @@ typedef struct
 
     /// Das Gelaende aus "gelaende", Index RAD_TileType_t.
     RAD_Terrain_t terrain[RAD_NUMBER_OF_TILE_TYPES];
+
+    ///
+    /// Die Welt aus "welt", wie sie in der Datei steht (samt Null), beim Lesen schon
+    /// geprueft. world_length 0: die Datei bringt keine mit.
+    ///
+    char world[RAD_GAME_START_WORLD_MAX];
+    int32_t world_length;
 } RAD_GameStart_t;
 
 typedef enum
@@ -122,7 +145,8 @@ typedef enum
     /// ein Wert vom falschen Typ oder ausserhalb 0..32767 (MV: -32768..32767,
     /// Sichtweite: 0..255),
     /// eine unbekannte Waffenklasse, ein Gelaende, das fehlt, doppelt vorkommt
-    /// oder unbekannt ist.
+    /// oder unbekannt ist, eine "welt", die kein Objekt ist oder die der Leser der
+    /// Weltdefinition ablehnt (world_definition.h).
     ///
     RAD_GAME_START_ERROR_SYNTAX,
     RAD_GAME_START_ERROR_SCHEMA,
@@ -130,8 +154,9 @@ typedef enum
     ///
     /// Nach dem Schema in Ordnung, aber mehr, als das Spiel halten kann: mehr als
     /// RAD_GAME_START_MAX_UNITS Einheiten, mehr als RAD_UNIT_MAX_MEMBERS
-    /// Mitglieder, mehr als RAD_UNIT_MAX_WEAPONS Waffen, oder ein Name von
-    /// Einheitentyp, Profil oder Waffe, der nicht in RAD_UNIT_NAME_MAX passt.
+    /// Mitglieder, mehr als RAD_UNIT_MAX_WEAPONS Waffen, ein Name von
+    /// Einheitentyp, Profil oder Waffe, der nicht in RAD_UNIT_NAME_MAX passt, oder
+    /// eine "welt", deren Text nicht in RAD_GAME_START_WORLD_MAX passt.
     ///
     RAD_GAME_START_ERROR_LIMIT,
 
@@ -197,11 +222,15 @@ bool RAD_IdentifierFromUserId(RAD_UserId_t user, char out[RAD_GAME_START_IDENTIF
 ///      Datei -- das ist zugleich die Zugreihenfolge, der Host zieht zuerst. Wer
 ///      schon mitspielt, bleibt an seiner Stelle: im Server tritt bei, wer sein
 ///      erstes Kommando schickt, und das kann vor dem Start ankommen.
-///   2. Jede Einheit ihrer Armee entsteht im Einheitenpool des Spiels, mit den
+///   2. Bringt der Start eine Welt mit (world_length > 0), ersetzt sie die des
+///      Spiels (RAD_DeserializeWorldDefinitionFromJson), und jedes Feld, das sich
+///      dabei aendert, wird gemeldet. Vor den Einheiten: mit Einheiten im Pool
+///      laesst sich keine Welt laden.
+///   3. Jede Einheit ihrer Armee entsteht im Einheitenpool des Spiels, mit den
 ///      Werten aus der Datei, dem Spieler als Besitzer (RAD_Unit_t.owner) und
 ///      im Zustand RAD_UNIT_STATE_RESERVE.
-///   3. Sie kommt in die Einheitenliste ihres Spielers und in seine Reserve.
-///   4. Die Welt uebernimmt das Gelaende (RAD_WorldSetTerrain): jedes Feld
+///   4. Sie kommt in die Einheitenliste ihres Spielers und in seine Reserve.
+///   5. Die Welt uebernimmt das Gelaende (RAD_WorldSetTerrain): jedes Feld
 ///      bekommt die Werte seines Typs.
 ///
 /// Abgelehnt wird, bevor sich etwas aendert:
@@ -214,8 +243,10 @@ bool RAD_IdentifierFromUserId(RAD_UserId_t user, char out[RAD_GAME_START_IDENTIF
 ///     passen.
 ///
 /// Danach kann nur noch der Beitritt scheitern (kein Speicher fuer den Spieler,
-/// RAD_GAME_ERROR_FULL). Wer erst mit diesem Start beigetreten ist, tritt wieder
-/// aus -- auch dann bleibt das Spiel, wie es war. Einheiten entstehen erst, wenn beide
+/// RAD_GAME_ERROR_FULL) und das Laden der Welt (RAD_GAME_ERROR_WORLD_NOT_LOADED,
+/// gelesen und geprueft ist sie schon -- es fehlte Speicher). Wer erst mit diesem
+/// Start beigetreten ist, tritt wieder aus -- auch dann bleibt das Spiel, wie es
+/// war: die Welt wird erst geschrieben, wenn sie ganz gelesen ist. Einheiten entstehen erst, wenn beide
 /// Spieler stehen, und koennen nach den Pruefungen oben nicht mehr scheitern.
 ///
 /// Der Pool ist derselbe, den die Welt fuehrt (world.h): eine gestartete Einheit

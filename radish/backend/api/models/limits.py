@@ -70,6 +70,21 @@ EFFECT_FIRST_FRAME_MAX = 4095
 # Slots eines Profils duerfen zusammen nicht mehr ergeben.
 MAX_WEAPONS_PER_ENTITY = 4
 
+# Grenzen einer Karte (GameMap), wie das Spiel eine Welt laedt
+# (radish/game/schema/world.schema.json, game/src/serialization/
+# world_definition.c): hoechstens RAD_WORLD_WIDTH Felder breit und
+# RAD_WORLD_HEIGHT hoch (game/src/include/radish/game/game_definitions.h), die
+# Hoehe z eines Feldes eine Ziffer von 0 bis 9.
+MAP_WIDTH_MAX = 16
+MAP_HEIGHT_MAX = 16
+MAP_Z_MAX = 9
+
+# Laenge des Namens einer Karte, in Zeichen. Der Name dient nur der Auswahl im
+# Katalog und geht nicht ins Spiel: die Weltdatei erlaubt hoechstens 31 Zeichen
+# (world.schema.json, "name"), und der Loader verwirft ihn ohnehin -- eine
+# Weltdatei aus einer Karte laesst ihn deshalb weg.
+MAP_NAME_MAX_LENGTH = 128
+
 
 @deconstructible
 class MaxUtf8BytesValidator:

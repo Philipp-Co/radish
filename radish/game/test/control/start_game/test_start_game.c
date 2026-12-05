@@ -54,6 +54,18 @@ static void lege_an(void)
     einheit(&start->players[1], "Spaeher");
 }
 
+/// Eine Welt, drei Felder breit und zwei hoch: oben Wiese, Wald auf Hoehe 2 und
+/// seichtes Wasser, unten eine Strasse als Siegfeld auf Hoehe 1, Wiese und Leere.
+#define WELT "{\"version\":1,\"rows\":[\":^~\",\"+:_\"],\"heights\":[\"020\",\"100\"]," \
+    "\"victory_tiles\":[{\"x\":0,\"y\":1}]}"
+
+/// Gibt dem Start eine Welt mit, wie RAD_ParseGameStart sie nach dem Pruefen ablegt.
+static void mit_welt(const char *welt)
+{
+    strcpy(start->world, welt);
+    start->world_length = (int32_t)strlen(welt);
+}
+
 static void baue_ab(void)
 {
     RAD_DestroyGameStart(&start);
@@ -268,6 +280,65 @@ void test_start_bringt_das_gelaende_auf_die_felder(void)
     TEST_ASSERT_EQUAL_INT(1, feld.terrain.cover);
     TEST_ASSERT_FALSE(feld.terrain.impassable);
     TEST_ASSERT_TRUE(game->world.terrain[RAD_TILE_TYPE_WATER_DEEP].impassable);
+
+    baue_ab();
+}
+
+void test_start_baut_die_welt_aus_dem_spielstart(void)
+{
+    lege_an();
+    mit_welt(WELT);
+    start->terrain[RAD_TILE_TYPE_FOREST] = (RAD_Terrain_t){ .movement_modifier = -1, .cover = 2, .blocks_sight = true };
+    TEST_ASSERT_EQUAL_INT32(16, RAD_GameWorldWidth(game));
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_StartGame(game, start));
+
+    TEST_ASSERT_EQUAL_INT32(3, RAD_GameWorldWidth(game));
+    TEST_ASSERT_EQUAL_INT32(2, RAD_GameWorldHeight(game));
+
+    RAD_Tile_t wald;
+    TEST_ASSERT_TRUE(RAD_GameTileAt(game, 1, 0, &wald));
+    TEST_ASSERT_EQUAL_INT(RAD_TILE_TYPE_FOREST, wald.type);
+    TEST_ASSERT_EQUAL_INT32(2, wald.z);
+    // Das Gelaende aus demselben Start gilt auch auf den Feldern der neuen Welt.
+    TEST_ASSERT_EQUAL_INT16(2, wald.terrain.cover);
+    TEST_ASSERT_TRUE(wald.terrain.blocks_sight);
+
+    RAD_Tile_t strasse;
+    TEST_ASSERT_TRUE(RAD_GameTileAt(game, 0, 1, &strasse));
+    TEST_ASSERT_EQUAL_INT(RAD_TILE_TYPE_ROAD, strasse.type);
+    TEST_ASSERT_EQUAL_INT32(1, strasse.z);
+    TEST_ASSERT_TRUE(strasse.victory);
+
+    // Die Armeen stehen trotzdem in Pool und Reserven.
+    TEST_ASSERT_EQUAL_INT32(3, RAD_UnitPoolNumberOfUnits(game->unit_pool));
+    TEST_ASSERT_TRUE(RAD_WorldIsConsistent(&game->world));
+
+    baue_ab();
+}
+
+void test_start_ohne_welt_behaelt_die_des_spiels(void)
+{
+    lege_an();
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_StartGame(game, start));
+
+    TEST_ASSERT_EQUAL_INT32(16, RAD_GameWorldWidth(game));
+    TEST_ASSERT_EQUAL_INT32(16, RAD_GameWorldHeight(game));
+
+    baue_ab();
+}
+
+void test_start_mit_welt_aendert_bei_ablehnung_nichts(void)
+{
+    lege_an();
+    mit_welt(WELT);
+    strcpy(start->players[1].identifier, "kurz");
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_USER, RAD_StartGame(game, start));
+
+    pruefe_unberuehrt();
+    TEST_ASSERT_EQUAL_INT32(16, RAD_GameWorldWidth(game));
 
     baue_ab();
 }

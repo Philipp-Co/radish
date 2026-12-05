@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, interval, of, startWith, switchMap } from 'rxjs';
 
@@ -16,13 +17,14 @@ const POLL_INTERVAL_MS = 2000;
 
 /**
  * Wartebereich nach dem Erstellen bzw. Beitreten (siehe radish/backend/api/
- * models/game_status.py, GameStatus): zeigt beide Spieler, laesst den Host das Spiel
- * starten, sobald ein Gegner da ist, und fuehrt auf "Aktuelles Spiel"
- * (CurrentGameComponent), sobald die Spielinstanz bereit ist.
+ * models/game_status.py, GameStatus): zeigt beide Spieler, laesst den Host die
+ * Karte waehlen (aus api/client/maps/) und das Spiel starten, sobald ein Gegner
+ * da ist, und fuehrt auf "Aktuelles Spiel" (CurrentGameComponent), sobald die
+ * Spielinstanz bereit ist.
  */
 @Component({
   selector: 'app-lobby',
-  imports: [RouterLink],
+  imports: [FormsModule, RouterLink],
   template: `
     <section class="card">
       <h2>Lobby</h2>
@@ -71,11 +73,33 @@ const POLL_INTERVAL_MS = 2000;
             }
           </p>
 
+          @if (current.is_host && current.status === 'lobby') {
+            <label class="map">
+              Karte
+              <select
+                name="map"
+                [disabled]="busy()"
+                [ngModel]="selectedMap()"
+                (ngModelChange)="selectedMap.set($event)"
+              >
+                <option value="" disabled>– Karte wählen –</option>
+                @for (name of maps() ?? []; track name) {
+                  <option [value]="name">{{ name }}</option>
+                }
+              </select>
+            </label>
+            @if (mapsError(); as message) {
+              <p class="error">{{ message }}</p>
+            } @else if (maps()?.length === 0) {
+              <p class="muted">Es gibt noch keine Karte – ein Admin muss zuerst eine anlegen.</p>
+            }
+          }
+
           <div class="actions">
             @if (current.is_host && current.status === 'lobby') {
               <button
                 type="button"
-                [disabled]="!current.second_player_identifier || busy()"
+                [disabled]="!current.second_player_identifier || !selectedMap() || busy()"
                 (click)="startGame()"
               >
                 Spiel starten
@@ -109,6 +133,15 @@ const POLL_INTERVAL_MS = 2000;
         justify-content: space-between;
         gap: 0.75rem;
       }
+      .map {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.9rem;
+      }
+      .map select {
+        max-width: 100%;
+      }
       .actions {
         display: flex;
         gap: 0.75rem;
@@ -129,6 +162,11 @@ export class LobbyComponent implements OnInit, OnDestroy {
   readonly errorMessage = signal<string | null>(null);
   /** Der letzte Abruf des Pollings ist fehlgeschlagen; der naechste versucht es erneut. */
   readonly pollFailed = signal(false);
+  /** Die Karten zur Auswahl (nur der Host waehlt); null, solange sie laden. */
+  readonly maps = signal<string[] | null>(null);
+  readonly mapsError = signal<string | null>(null);
+  /** Die gewaehlte Karte; leer, solange keine gewaehlt ist -- dann bleibt der Start gesperrt. */
+  readonly selectedMap = signal('');
 
   /** Ob diese Ansicht schon ein Spiel gesehen hat -- fuer "Das Spiel wurde beendet". */
   hadGame = false;
@@ -136,6 +174,12 @@ export class LobbyComponent implements OnInit, OnDestroy {
   private pollSubscription: Subscription | null = null;
 
   ngOnInit(): void {
+    this.api.getMapNames().subscribe({
+      next: (names) => this.maps.set(names),
+      error: (err: HttpErrorResponse) =>
+        this.mapsError.set(apiErrorMessage(err, 'Karten konnten nicht geladen werden.')),
+    });
+
     this.pollSubscription = interval(POLL_INTERVAL_MS)
       .pipe(
         startWith(0),
@@ -160,7 +204,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
     this.busy.set(true);
     this.starting.set(true);
     this.errorMessage.set(null);
-    this.api.startGame().subscribe({
+    this.api.startGame(this.selectedMap()).subscribe({
       next: (game) => {
         this.busy.set(false);
         this.starting.set(false);
@@ -169,7 +213,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
         this.starting.set(false);
-        this.errorMessage.set(apiErrorMessage(err, 'Spiel konnte nicht gestartet werden.'));
+        this.errorMessage.set(apiErrorMessage(err, 'Spiel konnte nicht gestartet werden.', { map: 'Karte' }));
       },
     });
   }

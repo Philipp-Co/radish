@@ -8,7 +8,14 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient, APISimpleTestCase
 
-from instances.tests.helpers import CODES, SPIELDATEN, START, TestResponse
+from instances.tests.helpers import (
+    CODES,
+    SPIELDATEN,
+    SPIELDATEN_MIT_WELT,
+    START,
+    START_MIT_WELT,
+    TestResponse,
+)
 
 
 @mock.patch("instances.interfaces.game_start_view.prepare_game")
@@ -56,6 +63,19 @@ class GameStartViewTests(APISimpleTestCase):
                 request["gelaende"] = gelaende
             response: TestResponse = self.client.post(self.url, request, format="json")
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, gelaende)
+        prepare_game.assert_not_called()
+
+    def test_karte_kommt_mit_in_die_datei(self, prepare_game: mock.MagicMock) -> None:
+        response: TestResponse = self.client.post(self.url, START_MIT_WELT, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        prepare_game.assert_called_once_with("game-instance-1", SPIELDATEN_MIT_WELT, CODES)
+
+    def test_karte_muss_ein_objekt_sein(self, prepare_game: mock.MagicMock) -> None:
+        welt: object
+        for welt in ([":^~"], "Furt", 1):
+            response: TestResponse = self.client.post(self.url, {**START, "welt": welt}, format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, welt)
+            self.assertEqual(response.json(), {"detail": "welt ist kein Objekt."})
         prepare_game.assert_not_called()
 
     def test_get_not_allowed(self, prepare_game: mock.MagicMock) -> None:

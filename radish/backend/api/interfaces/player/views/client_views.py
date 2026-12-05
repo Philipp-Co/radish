@@ -16,6 +16,7 @@ client/command/ bzw. StreamView unter client/stream/), sondern ueber den
 WebSocket (siehe api/interfaces/player/views/consumers.py, EchoConsumer).
 """
 
+import logging
 from typing import cast
 
 # Nur fuer Type Hints: das Projekt nutzt Djangos Standard-User-Model (kein
@@ -40,7 +41,10 @@ from api.interfaces.player.serializers.game_create_serializer import GameCreateS
 from api.interfaces.player.serializers.game_detail_serializer import GameDetailSerializer
 from api.interfaces.player.serializers.game_join_serializer import GameJoinSerializer
 from api.interfaces.player.serializers.game_list_serializer import GameListSerializer
-from api.models import Army, Game, GameServer, GameStatus, Player
+from api.interfaces.player.serializers.game_start_serializer import GameStartSerializer
+from api.models import Army, Game, GameMap, GameServer, GameStatus, Player
+
+logger = logging.getLogger(__name__)
 
 
 def _sync_player_name(player: Player, request: Request) -> None:
@@ -301,6 +305,9 @@ class GameStartView(APIView):
     Voraussetzungen:
     - Der anfragende Spieler ist Host seines Spiels.
     - Das Spiel ist in der Lobby und hat einen zweiten Spieler.
+    - Er nennt die Karte, auf der gespielt wird ({"map": "<name>"}, siehe
+      GameStartSerializer); eine unbekannte gibt 400. Sie geht mit dem
+      Startdokument an die Instanz (instance_client.start_game).
 
     Synchron: die Instanz setzt das Spiel noch in diesem Aufruf auf (siehe
     instance_client.start_game). Klappt das, laeuft das Spiel (RUNNING);
@@ -315,6 +322,9 @@ class GameStartView(APIView):
     permission_classes = [IsAuthenticated, HasPlayerRole]
 
     def post(self, request: Request) -> Response:
+        serializer: GameStartSerializer = GameStartSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        game_map: GameMap = serializer.validated_data["map"]
         user: User | AnonymousUser = request.user
         with transaction.atomic():
             # Das Spiel direkt ueber den User statt erst den Player zu suchen;
@@ -352,7 +362,7 @@ class GameStartView(APIView):
             game.second_player_zucchini_code = access.new_zucchini_code()
 
             try:
-                instance_client.start_game(game)
+                instance_client.start_game(game, game_map)
             except instance_client.InstanceError as exc:
                 return Response(
                     {"detail": f"Spielinstanz konnte nicht gestartet werden: {exc}"},
@@ -361,6 +371,7 @@ class GameStartView(APIView):
 
             game.status = GameStatus.RUNNING
             game.save(update_fields=["status", "host_zucchini_code", "second_player_zucchini_code"])
+            logger.info("Spiel %r auf Karte %r gestartet.", game.name, game_map.name)
 
         return Response(
             GameDetailSerializer(game, context={"player": player}).data,

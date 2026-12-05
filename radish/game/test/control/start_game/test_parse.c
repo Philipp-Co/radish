@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <radish/game/control/start_game.h>
@@ -58,6 +59,18 @@
 #define MIT_GELAENDE(gelaende) \
     "{\"spieldaten\":[" SPIELER("a", "aaaaaaaa", EINHEIT_1) "," SPIELER("b", "bbbbbbbb", EINHEIT_1) "]," \
     "\"gelaende\":" gelaende "}"
+
+/// Eine Welt, drei Felder breit und zwei hoch -- dieselbe wie in
+/// test/schema/spielstart/valid/mit_welt.json.
+#define WELT "{\"version\":1,\"rows\":[\":^~\",\"+:_\"],\"heights\":[\"020\",\"100\"]," \
+    "\"victory_tiles\":[{\"x\":0,\"y\":1}]}"
+
+/// Zwei Spieler wie immer, dazu "welt" so, wie der Test es will. VORNE_WELT ist
+/// alles bis zum Wert von "welt", fuer Tests, die ihn selbst zusammensetzen.
+#define VORNE_WELT \
+    "{\"spieldaten\":[" SPIELER("a", "aaaaaaaa", EINHEIT_1) "," SPIELER("b", "bbbbbbbb", EINHEIT_1) "]," \
+    "\"gelaende\":" GELAENDE ",\"welt\":"
+#define MIT_WELT(welt) VORNE_WELT welt "}"
 
 /// Ein Spielstart ist zu gross fuer den Stapel (start_game.h) -- einer fuer alle
 /// Tests, frisch vor jedem.
@@ -423,6 +436,80 @@ void test_spielstart_lehnt_ab_was_das_spiel_nicht_halten_kann(void)
 ///
 /// Ein misslungener Ladevorgang laesst den Stand des Aufrufers stehen.
 ///
+void test_spielstart_liest_die_welt(void)
+{
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_START_OK, lade(MIT_WELT(WELT)));
+    // Behalten wird der Text, wie er in der Datei steht; geladen wird er erst beim
+    // Einrichten (test_start_game.c).
+    TEST_ASSERT_EQUAL_INT32((int32_t)strlen(WELT), start->world_length);
+    TEST_ASSERT_EQUAL_STRING(WELT, start->world);
+
+    // So schickt das Backend eine Karte ohne Siegfelder: die Liste leer, die
+    // Hoehen flach -- beides da, nicht weggelassen.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_START_OK,
+        lade(MIT_WELT("{\"version\": 1, \"rows\": [\"..\"], \"heights\": [\"00\"], \"victory_tiles\": []}")));
+    TEST_ASSERT_GREATER_THAN_INT32(0, start->world_length);
+
+    // Ohne "welt" keine -- das Spiel behaelt dann seine.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_START_OK, lade(ZWEI_SPIELER(SPIELER("a", "aaaaaaaa", EINHEIT_1))));
+    TEST_ASSERT_EQUAL_INT32(0, start->world_length);
+}
+
+void test_spielstart_lehnt_fehlerhafte_welt_ab(void)
+{
+    // Alles, was der Leser einer Weltdatei ablehnt, lehnt auch der Spielstart ab --
+    // schon beim Lesen, nicht erst beim Einrichten.
+    const char *falsch[] = {
+        MIT_WELT("[]"),
+        MIT_WELT("\"Furt\""),
+        MIT_WELT("{\"version\":2,\"rows\":[\"...\"]}"),
+        MIT_WELT("{\"version\":1}"),
+        MIT_WELT("{\"version\":1,\"rows\":[\"..x\"]}"),
+        MIT_WELT("{\"version\":1,\"rows\":[\"...\",\"..\"]}"),
+        MIT_WELT("{\"version\":1,\"rows\":[\"._\"],\"heights\":[\"01\"]}"),
+        MIT_WELT("{\"version\":1,\"rows\":[\".~\"],\"victory_tiles\":[{\"x\":1,\"y\":0}]}"),
+        MIT_WELT("{\"version\":1,\"rows\":[\".~\"],\"victory_tiles\":[{\"x\":2,\"y\":0}]}"),
+        MIT_WELT("{\"version\":1,\"rows\":[\"...\"],\"farbe\":1}"),
+        // Groesser, als das Spiel halten kann: 17 Felder breit.
+        MIT_WELT("{\"version\":1,\"rows\":[\".................\"]}"),
+    };
+    for(size_t i=0;i < sizeof(falsch) / sizeof(falsch[0]); ++i)
+    {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(RAD_GAME_START_ERROR_SCHEMA, lade(falsch[i]), falsch[i]);
+    }
+}
+
+void test_spielstart_lehnt_zu_lange_welt_ab(void)
+{
+    // Eine gueltige Welt mit so vielen Leerzeichen, dass ihr Text nicht in
+    // RAD_GameStart_t.world passt.
+    const char *vorne = VORNE_WELT "{\"version\":1,";
+    const char *hinten = "\"rows\":[\"...\"]}}";
+    const size_t leer = RAD_GAME_START_WORLD_MAX;
+    const size_t laenge = strlen(vorne) + leer + strlen(hinten);
+    char *json = malloc(laenge + 1);
+    TEST_ASSERT_NOT_NULL(json);
+    memcpy(json, vorne, strlen(vorne));
+    memset(json + strlen(vorne), ' ', leer);
+    memcpy(json + strlen(vorne) + leer, hinten, strlen(hinten) + 1);
+
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_START_ERROR_LIMIT, lade(json));
+    free(json);
+}
+
+void test_spielstart_mit_welt_aus_datei(void)
+{
+    RAD_GameStart_t *gelesen = RAD_CreateGameStart();
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_START_OK,
+        RAD_LoadGameStart(RAD_SCHEMA_EXAMPLES_DIR "/spielstart/valid/mit_welt.json", gelesen));
+
+    TEST_ASSERT_GREATER_THAN_INT32(0, gelesen->world_length);
+    TEST_ASSERT_NOT_NULL(strstr(gelesen->world, "\":^~\""));
+    TEST_ASSERT_EQUAL_INT(2, gelesen->players[0].number_of_units);
+
+    RAD_DestroyGameStart(&gelesen);
+}
+
 void test_spielstart_fehler_laesst_stand_unberuehrt(void)
 {
     RAD_GameStart_t *vorher = RAD_CreateGameStart();
