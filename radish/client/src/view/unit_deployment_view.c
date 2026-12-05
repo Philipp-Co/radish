@@ -15,12 +15,9 @@
 #define RAD_UNIT_DEPLOYMENT_VIEW_THUMB_MIN_HEIGHT 16
 
 ///
-/// Ab wie vielen Pixeln Bewegung aus einem Klick ein Ziehen wird, und wie
-/// lange zwei Klicks auseinander sein duerfen, um ein Doppelklick zu sein, in
-/// Millisekunden.
+/// Ab wie vielen Pixeln Bewegung aus einem Klick ein Ziehen wird.
 ///
 #define RAD_UNIT_DEPLOYMENT_VIEW_DRAG_THRESHOLD 4
-#define RAD_UNIT_DEPLOYMENT_VIEW_DOUBLE_CLICK_MS 400
 
 ///
 /// Mit wie vielen Plaetzen fuer Zeilen die Liste anfaengt; reicht das nicht,
@@ -88,14 +85,6 @@ struct RAD_UnitDeploymentView
     bool dragging;
     int32_t press_y;
     int32_t press_scroll;
-
-    ///
-    /// Der erste Klick eines moeglichen Doppelklicks: welche Zeile, und wann
-    /// (SDL-Zeitstempel in Millisekunden). RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY,
-    /// wenn keiner aussteht.
-    ///
-    int32_t last_click_entry;
-    uint32_t last_click_time;
 };
 
 
@@ -135,9 +124,7 @@ RAD_UnitDeploymentView_t* RAD_CreateUnitDeploymentView(int32_t x, int32_t y, int
         .pressed = false,
         .dragging = false,
         .press_y = 0,
-        .press_scroll = 0,
-        .last_click_entry = RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY,
-        .last_click_time = 0
+        .press_scroll = 0
     };
     RAD_UnitDeploymentViewLayout(unit_deployment_view, x, y, width, height);
 
@@ -219,7 +206,6 @@ bool RAD_UnitDeploymentViewHandleMouseMotion(RAD_UnitDeploymentView_t *unit_depl
     if(!unit_deployment_view->dragging && abs(dy) >= RAD_UNIT_DEPLOYMENT_VIEW_DRAG_THRESHOLD)
     {
         unit_deployment_view->dragging = true;
-        unit_deployment_view->last_click_entry = RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY;
     }
 
     // Die Liste folgt dem Zeiger: nach unten gezogen, rueckt sie nach unten.
@@ -435,13 +421,12 @@ static void RAD_UnitDeploymentViewClearEntries(RAD_UnitDeploymentView_t *unit_de
 }
 
 ///
-/// Bricht ein Ziehen ab und vergisst einen halben Doppelklick.
+/// Bricht ein Ziehen ab.
 ///
 static void RAD_UnitDeploymentViewResetInput(RAD_UnitDeploymentView_t *unit_deployment_view)
 {
     unit_deployment_view->pressed = false;
     unit_deployment_view->dragging = false;
-    unit_deployment_view->last_click_entry = RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY;
 }
 
 static bool RAD_UnitDeploymentViewContains(const SDL_Rect *area, int32_t x, int32_t y)
@@ -496,29 +481,16 @@ static void RAD_UnitDeploymentViewSetScroll(RAD_UnitDeploymentView_t *unit_deplo
 }
 
 ///
-/// Ein Klick, also Druecken und Loslassen ohne Ziehen. Der zweite auf dieselbe
-/// Zeile innerhalb von RAD_UNIT_DEPLOYMENT_VIEW_DOUBLE_CLICK_MS waehlt ihre
-/// Einheit aus; sonst ist er der erste eines moeglichen Doppelklicks.
+/// Ein Klick, also Druecken und Loslassen ohne Ziehen: waehlt die Einheit der
+/// Zeile darunter aus. Neben den Zeilen bleibt die Auswahl, wie sie war.
 ///
 static void RAD_UnitDeploymentViewClick(RAD_UnitDeploymentView_t *unit_deployment_view, const SDL_MouseButtonEvent *button)
 {
     const int32_t entry = RAD_UnitDeploymentViewEntryAt(unit_deployment_view, button->x, button->y);
-    if(entry == RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY)
-    {
-        unit_deployment_view->last_click_entry = RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY;
-        return;
-    }
-
-    if(entry == unit_deployment_view->last_click_entry
-       && button->timestamp - unit_deployment_view->last_click_time <= RAD_UNIT_DEPLOYMENT_VIEW_DOUBLE_CLICK_MS)
+    if(entry != RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY)
     {
         unit_deployment_view->selected_id = unit_deployment_view->entry_ids[entry];
-        unit_deployment_view->last_click_entry = RAD_UNIT_DEPLOYMENT_VIEW_NO_ENTRY;
-        return;
     }
-
-    unit_deployment_view->last_click_entry = entry;
-    unit_deployment_view->last_click_time = button->timestamp;
 }
 
 ///

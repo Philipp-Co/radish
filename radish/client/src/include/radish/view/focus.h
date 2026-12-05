@@ -1,10 +1,13 @@
-#ifndef __RAD_MODEL_FOCUS_H__
-#define __RAD_MODEL_FOCUS_H__
+#ifndef __RAD_VIEW_FOCUS_H__
+#define __RAD_VIEW_FOCUS_H__
 
 #include <radish/model/tile.h>
 
 ///
 /// Was gerade im Fokus steht: das Feld unter dem Mauszeiger.
+///
+/// **Ein Zustand der Darstellung**, kein Abbild dessen, was der Server
+/// geschickt hat -- deshalb in der View und nicht im Model.
 ///
 /// **Nur Daten**: nicht beobachtbar, ohne eigene Funktionen. Angelegt wird es
 /// von main, geschrieben von der IsoMapView (view/iso_map_view.h), gelesen von

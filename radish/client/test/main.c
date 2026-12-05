@@ -33,6 +33,16 @@ void test_animation_faehrt_nur_waehrend_einer_fahrt(void);
 void test_animation_auf_der_stelle_faehrt_nicht(void);
 void test_animation_feuert_waehrend_des_haltens(void);
 
+void test_reach_zaehlt_schritte_und_kosten_zusammen(void);
+void test_reach_meidet_besetzte_unbegehbare_unbekannte_und_eigene_felder(void);
+void test_reach_schritt_an_den_weg_nennt_den_grund(void);
+
+void test_attack_waffe_mit_vorbereitung_zaehlt_erst_vorbereitet(void);
+void test_attack_ziel_nennt_den_grund(void);
+
+void test_deploy_ziel_nennt_den_grund(void);
+void test_deploy_nur_am_eigenen_zug_mit_reserve(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -65,5 +75,15 @@ int main(void)
     RUN_TEST(test_animation_faehrt_nur_waehrend_einer_fahrt);
     RUN_TEST(test_animation_auf_der_stelle_faehrt_nicht);
     RUN_TEST(test_animation_feuert_waehrend_des_haltens);
+
+    RUN_TEST(test_reach_zaehlt_schritte_und_kosten_zusammen);
+    RUN_TEST(test_reach_meidet_besetzte_unbegehbare_unbekannte_und_eigene_felder);
+    RUN_TEST(test_reach_schritt_an_den_weg_nennt_den_grund);
+
+    RUN_TEST(test_attack_waffe_mit_vorbereitung_zaehlt_erst_vorbereitet);
+    RUN_TEST(test_attack_ziel_nennt_den_grund);
+
+    RUN_TEST(test_deploy_ziel_nennt_den_grund);
+    RUN_TEST(test_deploy_nur_am_eigenen_zug_mit_reserve);
     return UNITY_END();
 }

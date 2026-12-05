@@ -24,6 +24,8 @@
 #define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR ((SDL_Color){ 0x00, 0x00, 0x00, 255 })
 #define RAD_CONTEXT_MENU_ITEM_ICON_COLOR ((SDL_Color){ 0xcc, 0xa3, 0x00, 255 })        // --heading
 #define RAD_CONTEXT_MENU_ITEM_BORDER_COLOR ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })      // --button-hover
+#define RAD_CONTEXT_MENU_ITEM_DIMMED_ICON_COLOR ((SDL_Color){ 0x66, 0x52, 0x00, 255 })  // --heading, halb
+#define RAD_CONTEXT_MENU_ITEM_DIMMED_BORDER_COLOR ((SDL_Color){ 0x33, 0x2e, 0x15, 255 })  // --button-hover, halb
 #define RAD_CONTEXT_MENU_ITEM_BORDER 2.0f
 
 
@@ -54,6 +56,11 @@ struct RAD_ContextMenuItem
     bool highlighted;
 
     ///
+    /// Ob er gedaempft ist (RAD_ContextMenuItemSetDimmed).
+    ///
+    bool dimmed;
+
+    ///
     /// Ob die Maus ueber ihm ist (RAD_ContextMenuItemHandleMouseMotion).
     ///
     bool hovered;
@@ -66,6 +73,7 @@ static void RAD_ContextMenuItemFillRing(SDL_Renderer *renderer, float center_x, 
 static void RAD_ContextMenuItemFillLine(SDL_Renderer *renderer, const RAD_ContextMenuItem_t *item, float x1, float y1, float x2, float y2, float width, SDL_Color color);
 static void RAD_ContextMenuItemFillTriangle(SDL_Renderer *renderer, const RAD_ContextMenuItem_t *item, const float points[6], SDL_Color color);
 static void RAD_ContextMenuItemDrawIcon(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color);
+static void RAD_ContextMenuItemColors(const RAD_ContextMenuItem_t *item, SDL_Color *background, SDL_Color *icon, SDL_Color *border);
 
 
 RAD_ContextMenuItem_t* RAD_CreateContextMenuItem(float angle, int32_t radius)
@@ -84,6 +92,7 @@ RAD_ContextMenuItem_t* RAD_CreateContextMenuItem(float angle, int32_t radius)
         .scale = 1.0f,
         .action = RAD_CONTEXT_MENU_ITEM_ACTION_NONE,
         .highlighted = false,
+        .dimmed = false,
         .hovered = false
     };
 
@@ -135,6 +144,11 @@ void RAD_ContextMenuItemSetHighlighted(RAD_ContextMenuItem_t *item, bool highlig
     item->highlighted = highlighted;
 }
 
+void RAD_ContextMenuItemSetDimmed(RAD_ContextMenuItem_t *item, bool dimmed)
+{
+    item->dimmed = dimmed;
+}
+
 bool RAD_ContextMenuItemIsHovered(const RAD_ContextMenuItem_t *item)
 {
     return item->hovered;
@@ -173,17 +187,8 @@ bool RAD_ContextMenuItemHandleMouseButton(RAD_ContextMenuItem_t *item, const SDL
 ///
 void RAD_UpdateContextMenuItem(RAD_ContextMenuItem_t *item, SDL_Renderer *renderer)
 {
-    SDL_Color background = RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR;
-    SDL_Color icon = RAD_CONTEXT_MENU_ITEM_ICON_COLOR;
-    if(item->highlighted)
-    {
-        background = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR;
-        icon = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR;
-    }
-    else if(item->hovered)
-    {
-        background = RAD_CONTEXT_MENU_ITEM_HOVER_COLOR;
-    }
+    SDL_Color background, icon, border;
+    RAD_ContextMenuItemColors(item, &background, &icon, &border);
 
     const float radius = RAD_ContextMenuItemRadius(item);
     RAD_ContextMenuItemFillDisc(renderer, item->center_x, item->center_y, radius, background);
@@ -191,8 +196,32 @@ void RAD_UpdateContextMenuItem(RAD_ContextMenuItem_t *item, SDL_Renderer *render
     // Der Rahmen liegt innen am Rand, damit der Kreis nicht waechst; beim
     // Aufklappen ist er womoeglich kleiner als der Rahmen dick.
     const float inner = (radius > RAD_CONTEXT_MENU_ITEM_BORDER) ? radius - RAD_CONTEXT_MENU_ITEM_BORDER : 0.0f;
-    RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y, inner, radius, RAD_CONTEXT_MENU_ITEM_BORDER_COLOR);
+    RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y, inner, radius, border);
     RAD_ContextMenuItemDrawIcon(item, renderer, icon);
+}
+
+///
+/// Hervorgehoben geht vor gedaempft, gedaempft vor der Maus darueber.
+///
+static void RAD_ContextMenuItemColors(const RAD_ContextMenuItem_t *item, SDL_Color *background, SDL_Color *icon, SDL_Color *border)
+{
+    *background = RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR;
+    *icon = RAD_CONTEXT_MENU_ITEM_ICON_COLOR;
+    *border = RAD_CONTEXT_MENU_ITEM_BORDER_COLOR;
+    if(item->highlighted)
+    {
+        *background = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR;
+        *icon = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR;
+    }
+    else if(item->dimmed)
+    {
+        *icon = RAD_CONTEXT_MENU_ITEM_DIMMED_ICON_COLOR;
+        *border = RAD_CONTEXT_MENU_ITEM_DIMMED_BORDER_COLOR;
+    }
+    else if(item->hovered)
+    {
+        *background = RAD_CONTEXT_MENU_ITEM_HOVER_COLOR;
+    }
 }
 
 

@@ -16,6 +16,7 @@ endif()
 add_executable(client
     src/main.c
     src/view/rendering/iso_object.c
+    src/view/rendering/shapes.c
     src/view/rendering/iso_map.c
     src/view/rendering/entity.c
     src/view/rendering/iso_tile_images.c
@@ -87,8 +88,11 @@ add_executable(client
     src/control/line_of_sight.c
     src/control/visibility.c
     src/control/deploy_unit.c
+    src/control/deploy_target.c
     src/control/move_unit.c
+    src/control/movement_reach.c
     src/control/attack_unit.c
+    src/control/attack_target.c
     src/control/end_turn.c
 
     src/model/world.c
@@ -108,6 +112,7 @@ add_executable(client
     src/view/context_menu/context_menu_item.c
     src/view/context_menu/context_menu_state_machine.c
     src/view/unit_deployment_view.c
+    src/view/deployment_view.c
     src/view/debug/debug_view.c
     src/view/end_turn_view.c
 )

@@ -25,14 +25,13 @@
 /// nach oben oder unten bewegen -- die Liste folgt ihr. Was ueber die Flaeche
 /// hinausgeht, wird abgeschnitten.
 ///
-/// **Ausgewaehlt wird mit einem Doppelklick**: zweimal dieselbe Zeile
-/// anklicken, innerhalb von 400 ms. Ein Klick ist Druecken und Loslassen der
-/// linken Maustaste, ohne die Liste dabei zu ziehen. Die ausgewaehlte Einheit
+/// **Ausgewaehlt wird mit einem Klick** auf eine Zeile: Druecken und Loslassen
+/// der linken Maustaste, ohne die Liste dabei zu ziehen. Die ausgewaehlte Einheit
 /// ist hervorgehoben; abfragen laesst sie sich mit
 /// RAD_UnitDeploymentViewSelectedUnit. Was eine Auswahl bewirkt, entscheidet
 /// der Aufrufer.
 ///
-/// **Maus-Ereignisse bekommt sie vom Aufrufer** (view/context_menu/context_menu_view.h), in
+/// **Maus-Ereignisse bekommt sie vom Aufrufer** (view/deployment_view.h), in
 /// Fensterkoordinaten, wie SDL sie liefert. Waehrend die Liste gezogen wird,
 /// gehoeren ihr alle Mausbewegungen, auch ausserhalb ihrer Flaeche.
 ///
@@ -80,8 +79,7 @@ void RAD_UnitDeploymentViewSetPosition(RAD_UnitDeploymentView_t *unit_deployment
 ///
 /// Setzt (true) oder ruecksetzt (false), ob sie sichtbar ist, bzw. fragt es ab.
 /// Einblenden liest die Reserve neu: die Liste steht danach ganz oben, nichts
-/// ist ausgewaehlt. Beides bricht ein Ziehen ab und vergisst einen halben
-/// Doppelklick.
+/// ist ausgewaehlt. Beides bricht ein Ziehen ab.
 ///
 void RAD_UnitDeploymentViewSetVisible(RAD_UnitDeploymentView_t *unit_deployment_view, bool visible);
 bool RAD_UnitDeploymentViewIsVisible(const RAD_UnitDeploymentView_t *unit_deployment_view);
@@ -105,8 +103,8 @@ bool RAD_UnitDeploymentViewHandleMouseMotion(RAD_UnitDeploymentView_t *unit_depl
 
 ///
 /// Wertet das Druecken oder Loslassen einer Maustaste aus: links druecken in
-/// der Flaeche beginnt Ziehen oder Klick, loslassen beendet es; zwei Klicks
-/// auf dieselbe Zeile waehlen deren Einheit aus. true, wenn es ihr gehoert --
+/// der Flaeche beginnt Ziehen oder Klick, loslassen beendet es; ein Klick auf
+/// eine Zeile waehlt deren Einheit aus. true, wenn es ihr gehoert --
 /// in ihrer Flaeche oder das Ende eines Ziehens oder Klicks, der in ihr
 /// begann --, dann sollte der Aufrufer es nicht an das weitergeben, was unter
 /// ihr liegt. Unsichtbar: false.

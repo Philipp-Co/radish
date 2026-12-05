@@ -2,16 +2,13 @@
 #define __RAD_VIEW_CONTEXT_MENU_CONTEXT_MENU_VIEW_H__
 
 #include <SDL2/SDL.h>
-#include <radish/view/rendering/font.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <radish/io/net_session.h>
-#include <radish/model/reserve.h>
 #include <radish/model/world.h>
 #include <radish/view/rendering/iso_map.h>
 #include <radish/view/context_menu/context_menu_item.h>
 #include <radish/view/context_menu/context_menu_state_machine.h>
-#include <radish/view/unit_deployment_view.h>
 
 ///
 /// Ein Kreismenue: ein Ring um einen Mittelpunkt, auf dem kleine runde
@@ -36,23 +33,22 @@
 /// Schliessen (RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE), rechts davon, oben auf dem
 /// Scheitel beginnend:
 ///
-///   - EMPTY_TILE_SELECTED, SELECT_ENTITY_FROM_RESERVE, DEPLOY_FROM_RESERVE:
-///     Deploy (RAD_CONTEXT_MENU_ITEM_ACTION_DEPLOY).
-///   - WAITING_FOR_USER_ACKNOWLEDGEMENT: Deploy, gold hervorgehoben
-///     (RAD_ContextMenuItemSetHighlighted).
 ///   - TILE_WITH_OWN_ENTITY_SELECTED: Move (RAD_CONTEXT_MENU_ITEM_ACTION_MOVE)
 ///     und Attack (RAD_CONTEXT_MENU_ITEM_ACTION_ATTACK) -- jeder nur, solange
 ///     die Einheit ihn in diesem Zug noch darf: nicht in diesem Zug aufgestellt
 ///     und nicht schon gezogen bzw. angegriffen (RAD_ClientUnit_t.deployed,
 ///     moved, attacked, gelesen beim Oeffnen). Darf sie keins von beiden, steht
 ///     nur Schliessen da.
-///   - WAITING_FOR_MOVE_ACKNOWLEDGEMENT: Move, gold hervorgehoben.
+///   - WAITING_FOR_MOVE_ACKNOWLEDGEMENT: Move, gold hervorgehoben
+///     (RAD_ContextMenuItemSetHighlighted).
 ///   - WAITING_FOR_ATTACK_ACKNOWLEDGEMENT: Attack, gold hervorgehoben.
 ///   - TILE_WITH_FOREIGN_ENTITY_SELECTED -- die Einheit gehoert nicht dem
 ///     Spieler dieses Clients (own_player_id, io/net_session.h) --,
 ///     WAITING_FOR_SERVER_RESPONSE: nur Schliessen.
 ///
-/// Die Eintraege gehoeren ihr; Zeiger auf sie gibt sie nicht heraus.
+/// Ein freies Feld oeffnet sie nicht: deployt wird ueber die DeploymentView
+/// (view/deployment_view.h). Die Eintraege gehoeren ihr; Zeiger auf sie gibt
+/// sie nicht heraus.
 ///
 /// **Maus-Ereignisse bekommt sie vom Aufrufer** (view/view.h), in
 /// Fensterkoordinaten, wie SDL sie liefert, **und gibt sie an ihre Eintraege
@@ -61,34 +57,12 @@
 /// Wird einer angeklickt -- die linke Maustaste ueber ihm losgelassen --,
 /// meldet sie seine Aktion (RAD_ContextMenuItemAction_t) ihrer
 /// Zustandsmaschine: RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE als OnCancel,
-/// RAD_CONTEXT_MENU_ITEM_ACTION_DEPLOY als OnDeploymentRequested,
 /// RAD_CONTEXT_MENU_ITEM_ACTION_MOVE als OnMoveRequested,
 /// RAD_CONTEXT_MENU_ITEM_ACTION_ATTACK als OnAttackRequested; diese beiden
 /// gehen dazu mit dem ausgewaehlten Feld ins Log.
 ///
-/// **Sie hat eine UnitDeploymentView** (view/unit_deployment_view.h), die ihr
-/// gehoert. Die oeffnet sich mit ihrer oberen linken Ecke dort, wo Deploy
-/// angeklickt wurde, und zeigt die Einheiten der Reserve aus
-/// RAD_ContextMenuViewSetReserve -- eine Referenz, beobachtet wird die
-/// Reserve nicht. Sie liegt ueber dem Ring und bekommt Maus-Ereignisse vor den
-/// Eintraegen. Wird darin eine Einheit ausgewaehlt, geht sie ins Log, und die
-/// Zustandsmaschine erfaehrt es als OnEntityFromReserveSelected. Sie bleibt
-/// stehen, wo sie geoeffnet wurde, auch wenn der Ring sich verschiebt.
-///
 /// **Ist das Spiel vorbei** (RAD_ClientWorldIsFinished), oeffnet sie sich
 /// nicht mehr, und ein Klick in ein noch offenes Menue schliesst es nur.
-///
-/// **Bestaetigt der Spieler die gewaehlte Einheit** -- ein Klick auf Deploy in
-/// WAITING_FOR_USER_ACKNOWLEDGEMENT --, schickt sie das Kommando, diese
-/// Einheit auf das ausgewaehlte Feld zu stellen (RAD_ControlDeployUnit,
-/// control/deploy_unit.h), ueber die Session aus RAD_CreateContextMenuView --
-/// **nur, wenn der Server das Feld annehmen wuerde**: es liegt in der eigenen
-/// Aufstellzone, wie der Server sie geschickt hat (RAD_ClientWorldDeployZone),
-/// hat Gelaende, ist begehbar (RAD_ControlTerrainImpassable) und frei -- dieselben
-/// Gruende wie im Spiel (RAD_GameCheckDeployUnit). Sonst geht der Grund ins Log,
-/// kein Kommando hinaus, und Deploy ist vorher auch nicht hervorgehoben.
-/// Angeboten wird Deploy trotzdem auf jedem freien Feld: so sieht der Spieler
-/// die Zone auch, wenn er daneben geklickt hat.
 ///
 /// **Ein Klick auf Move laesst den Spieler den Weg der Einheit
 /// zusammenklicken** (ENTITY_MOVE): sie verschwindet, und jedes Feld, das der
@@ -149,14 +123,6 @@
 /// durchscheinend rote Raute, das gewaehlte Ziel kraeftiger; das Feld der
 /// Einheit nicht.
 ///
-/// **Beim Deployen markiert sie die eigene Aufstellzone**, ab dem Klick auf
-/// Deploy bis zur Bestaetigung (SELECT_ENTITY_FROM_RESERVE,
-/// DEPLOY_FROM_RESERVE, WAITING_FOR_USER_ACKNOWLEDGEMENT): jedes Feld der Zone,
-/// auf das sich aufstellen laesst, durchscheinend gruen -- unbegehbare, besetzte
-/// und solche ohne Gelaende bleiben frei --, das ausgewaehlte Feld kraeftiger:
-/// gruen, wenn Deploy es annimmt, rot, wenn nicht. Die Zone kommt aus der Welt, fuer den
-/// Spieler dieses Clients (own_player_id der Session).
-///
 /// Gezeichnet werden alle Markierungen als Overlay fuer sich
 /// (RAD_UpdateContextMenuViewOverlay), damit der Aufrufer es unter seine
 /// anderen Views legen kann.
@@ -167,7 +133,6 @@
 ///
 ///   - IDLE, ENTITY_MOVE, ENTITY_ATTACK: nichts; sie nimmt dann auch keine
 ///     Maus-Ereignisse an.
-///   - SELECT_ENTITY_FROM_RESERVE: Ring, Eintraege und UnitDeploymentView.
 ///   - jeder andere Zustand: Ring und die Eintraege des Zustands (siehe oben).
 ///
 /// Ihr Mittelpunkt und alles andere bleiben dabei, wie sie sind. Eine
@@ -181,8 +146,7 @@
 /// schrumpft ueber ihrem letzten Feld wieder zum Punkt, mit den Eintraegen,
 /// die sie hatte, und nimmt dabei keine Maus-Ereignisse mehr an. Waehrend
 /// sie waechst, nimmt sie sie schon, so gross, wie die Eintraege gerade sind.
-/// Von einem sichtbaren Zustand in den naechsten wechselt sie ohne. Die
-/// UnitDeploymentView baut sich nicht mit auf und ab.
+/// Von einem sichtbaren Zustand in den naechsten wechselt sie ohne.
 ///
 /// **Den Renderer haelt sie nicht selbst**, sie bekommt ihn bei jedem Update
 /// (view/view.h).
@@ -209,18 +173,15 @@ typedef struct
 ///
 /// Legt eine ContextMenuView mit dem Mittelpunkt (center_x, center_y) und dem
 /// Radius "radius" in Pixeln an, in IDLE -- also unsichtbar --, ohne
-/// Eintraege, mit einem grauen, 8 Pixel breiten Ring, ohne Reserve. Ihre UnitDeploymentView ist
-/// deployment_width x deployment_height Pixel gross und schreibt in "font";
-/// die Schrift gehoert dem Aufrufer (view/view.h, RAD_ViewFont) und muss die
-/// ContextMenuView ueberleben, ebenso "session", ueber die Deploy-,
-/// Move- und Attack-Kommandos hinausgehen, "map", auf der sie Weg und
+/// Eintraege, mit einem grauen, 8 Pixel breiten Ring. "session", ueber die
+/// Move- und Attack-Kommandos hinausgehen, gehoert dem Aufrufer und muss die
+/// ContextMenuView ueberleben, ebenso "map", auf der sie Weg und
 /// Reichweite markiert, und "world", aus der sie liest, wohin eine Einheit
 /// ziehen kann -- beide nur gelesen. NULL, wenn kein Speicher da ist.
-/// RAD_DestroyContextMenuView baut auch alle Eintraege, die UnitDeploymentView
-/// und die Zustandsmaschine ab und nullt den Zeiger des Aufrufers.
+/// RAD_DestroyContextMenuView baut auch alle Eintraege und die Zustandsmaschine
+/// ab und nullt den Zeiger des Aufrufers.
 ///
 RAD_ContextMenuView_t* RAD_CreateContextMenuView(int32_t center_x, int32_t center_y, int32_t radius,
-                                                 const RAD_Font_t *font, int32_t deployment_width, int32_t deployment_height,
                                                  RAD_IoNetSession_t *session, const RAD_IsoMap_t *map,
                                                  const RAD_ClientWorld_t *world);
 void RAD_DestroyContextMenuView(RAD_ContextMenuView_t **context_menu_view);
@@ -273,14 +234,10 @@ bool RAD_ContextMenuViewSelectedTile(const RAD_ContextMenuView_t *context_menu_v
 bool RAD_ContextMenuViewAnchorTile(const RAD_ContextMenuView_t *context_menu_view, int32_t *x, int32_t *y);
 
 ///
-/// Die Reserve, deren Einheiten die UnitDeploymentView zeigt, und das
-/// Repository, in dem sie stehen; NULL fuer keine. Nur Referenzen
-/// (RAD_UnitDeploymentViewSetReserve): sie gehoeren der Welt und werden beim
-/// naechsten Oeffnen der UnitDeploymentView gelesen.
+/// Schliesst sie, wie ein Klick auf Schliessen: zurueck nach IDLE, ein Weg oder
+/// Ziel ist verworfen.
 ///
-void RAD_ContextMenuViewSetReserve(RAD_ContextMenuView_t *context_menu_view,
-                                   const RAD_ClientReserve_t *reserve,
-                                   const RAD_ClientUnitRepository_t *units);
+void RAD_ContextMenuViewClose(RAD_ContextMenuView_t *context_menu_view);
 
 ///
 /// Wie breit der Ring ist, in Pixeln; negativ zaehlt als 0. Ist er breiter als
@@ -307,19 +264,16 @@ int32_t RAD_ContextMenuViewItemCount(const RAD_ContextMenuView_t *context_menu_v
 
 
 ///
-/// Gibt eine Mausbewegung an die UnitDeploymentView weiter und, wenn die sie
-/// nicht nimmt, an alle Eintraege (RAD_ContextMenuItemHandleMouseMotion).
-/// true, wenn die UnitDeploymentView sie genommen hat -- dann sollte der
-/// Aufrufer sie nicht an das weitergeben, was unter ihr liegt. Unsichtbar:
-/// false.
+/// Gibt eine Mausbewegung an alle Eintraege weiter
+/// (RAD_ContextMenuItemHandleMouseMotion). Immer false: der Aufrufer gibt sie
+/// auch an das weiter, was unter ihr liegt.
 ///
 bool RAD_ContextMenuViewHandleMouseMotion(RAD_ContextMenuView_t *context_menu_view, const SDL_MouseMotionEvent *motion);
 
 ///
-/// Gibt das Druecken oder Loslassen einer Maustaste an die UnitDeploymentView
-/// weiter und, wenn die es nicht nimmt, an die Eintraege, den obersten
-/// zuerst, bis einer es annimmt (RAD_ContextMenuItemHandleMouseButton). true,
-/// wenn eine von ihnen es angenommen hat
+/// Gibt das Druecken oder Loslassen einer Maustaste an die Eintraege weiter,
+/// den obersten zuerst, bis einer es annimmt
+/// (RAD_ContextMenuItemHandleMouseButton). true, wenn einer es angenommen hat
 /// -- dann sollte der Aufrufer es nicht an das weitergeben, was unter ihr
 /// liegt. false, wenn keiner, auch wenn es den Ring trifft: der ist kein
 /// Eintrag. Unsichtbar: immer false, die Eintraege sehen es nicht. Ist es ein
@@ -328,8 +282,8 @@ bool RAD_ContextMenuViewHandleMouseMotion(RAD_ContextMenuView_t *context_menu_vi
 bool RAD_ContextMenuViewHandleMouseButton(RAD_ContextMenuView_t *context_menu_view, const SDL_MouseButtonEvent *button);
 
 ///
-/// Zeichnet den Ring, darueber die Eintraege und darueber die
-/// UnitDeploymentView mit "renderer", so gross, wie sie sich gerade auf- oder
+/// Zeichnet den Ring und darueber die Eintraege mit "renderer", so gross, wie
+/// sie sich gerade auf- oder
 /// abbaut (siehe oben) -- unsichtbar und nicht mehr schrumpfend: nichts.
 /// Einmal je Frame zu rufen.
 ///
@@ -339,8 +293,7 @@ void RAD_UpdateContextMenuView(RAD_ContextMenuView_t *context_menu_view, SDL_Ren
 /// Zeichnet die Markierungen (siehe oben) mit "renderer": in ENTITY_MOVE und
 /// WAITING_FOR_MOVE_ACKNOWLEDGEMENT den Weg -- nichts, solange er nur aus dem
 /// Feld der Einheit besteht --, in ENTITY_ATTACK und
-/// WAITING_FOR_ATTACK_ACKNOWLEDGEMENT die Felder in Reichweite, ab dem Klick
-/// auf Deploy bis zur Bestaetigung die eigene Aufstellzone, sonst nichts.
+/// WAITING_FOR_ATTACK_ACKNOWLEDGEMENT die Felder in Reichweite, sonst nichts.
 /// Unabhaengig davon, ob sie selbst zu sehen ist (RAD_ContextMenuViewIsVisible).
 /// Einmal je Frame zu rufen, nach der Karte und vor allem, was darueber liegen
 /// soll.

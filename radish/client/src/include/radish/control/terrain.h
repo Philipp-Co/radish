@@ -19,7 +19,7 @@
 /// (RAD_ControlTerrainMovementCost) -- nach derselben Regel wie im Spiel
 /// (RAD_TileMovementCost), damit der Client den Weg einer ziehenden Einheit so
 /// gegen ihre Reichweite prueft, wie der Server es tut
-/// (view/context_menu/context_menu_view.h).
+/// (control/movement_reach.h).
 ///
 
 ///

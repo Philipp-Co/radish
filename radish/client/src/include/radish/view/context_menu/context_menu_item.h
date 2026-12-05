@@ -6,7 +6,8 @@
 #include <stdint.h>
 
 ///
-/// Ein Eintrag der ContextMenuView (view/context_menu/context_menu_view.h): ein
+/// Ein Eintrag der ContextMenuView (view/context_menu/context_menu_view.h) --
+/// und der Knopf der DeploymentView (view/deployment_view.h): ein
 /// schwarzer Kreis mit Mittelpunkt und Radius, darin das Symbol seiner Aktion
 /// in Weiss -- ein Kreuz fuer CLOSE, ein Pfeil auf eine Linie fuer
 /// DEPLOY, ein Doppel-Chevron fuer MOVE, ein Fadenkreuz fuer ATTACK, ohne
@@ -16,7 +17,7 @@
 /// (RAD_ContextMenuItemAngle) und setzt daraus seinen Mittelpunkt
 /// (RAD_ContextMenuItemSetCenter). Er selbst kennt den Ring nicht.
 ///
-/// **Maus-Ereignisse bekommt er von der ContextMenuView**, in
+/// **Maus-Ereignisse bekommt er von dem, der ihn haelt**, in
 /// Fensterkoordinaten, wie SDL sie liefert. Er merkt sich, ob die Maus ueber
 /// ihm ist -- dann ist sein Kreis oliv wie ein Button im Frontend unter der
 /// Maus --, und schreibt Wechsel und Klicks ins Log. Sein Symbol hat die Farbe
@@ -47,8 +48,7 @@ typedef enum
     RAD_CONTEXT_MENU_ITEM_ACTION_NONE = 0,
     /// Ihre Zustandsmaschine bricht ab (RAD_ContextMenuStateMachineOnCancel).
     RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE,
-    /// Ihre Zustandsmaschine soll deployen
-    /// (RAD_ContextMenuStateMachineOnDeploymentRequested).
+    /// Eine Einheit aus der Reserve aufstellen (view/deployment_view.h).
     RAD_CONTEXT_MENU_ITEM_ACTION_DEPLOY,
     /// Die Einheit auf dem ausgewaehlten Feld soll ziehen. Vorerst nur ein
     /// Eintrag im Log.
@@ -105,6 +105,14 @@ bool RAD_ContextMenuItemContains(const RAD_ContextMenuItem_t *item, int32_t x, i
 /// Anfangs ist er es nicht.
 ///
 void RAD_ContextMenuItemSetHighlighted(RAD_ContextMenuItem_t *item, bool highlighted);
+
+///
+/// Setzt (true) oder ruecksetzt (false), ob er gedaempft ist: dann haben Symbol
+/// und Rahmen die halbe Helligkeit, wie ein gesperrter Button im Frontend, und
+/// die Maus darueber faerbt ihn nicht. Hervorgehoben geht vor. Anfangs ist er
+/// es nicht.
+///
+void RAD_ContextMenuItemSetDimmed(RAD_ContextMenuItem_t *item, bool dimmed);
 
 ///
 /// Ob die Maus gerade ueber ihm ist (RAD_ContextMenuItemHandleMouseMotion).

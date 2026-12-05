@@ -46,7 +46,7 @@ struct RAD_IsoMapView
     RAD_IsoObject_t *focus_object;
 
     ///
-    /// Das Feld der Welt zu "focus_object" (model/focus.h). Gehoert dem Aufrufer.
+    /// Das Feld der Welt zu "focus_object" (view/focus.h). Gehoert dem Aufrufer.
     ///
     RAD_ClientFocus_t *focus;
 

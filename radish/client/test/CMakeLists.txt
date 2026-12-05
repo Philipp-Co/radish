@@ -2,7 +2,9 @@
 # Emscripten (client/CMakeLists.txt); getestet wird hier, was ohne SDL
 # auskommt -- die Leser der sprite.json (rendering/iso_unit_sprite.c), der
 # tile.json (rendering/iso_tile_sprite.c) und der effect.json
-# (rendering/iso_effect_sprite.c) und die Animationen der Figuren (rendering/animations/unit_animation.c). Die Quellen werden
+# (rendering/iso_effect_sprite.c), die Animationen der Figuren (rendering/animations/unit_animation.c)
+# und die Regeln fuer Bewegung, Angriff und Aufstellen (control/movement_reach.c,
+# control/attack_target.c, control/deploy_target.c). Die Quellen werden
 # direkt uebersetzt, es gibt keine Bibliothek des Clients.
 
 set(RAD_CLIENT_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
@@ -13,6 +15,21 @@ add_executable(test_client
     test_iso_tile_sprite.c
     test_iso_effect_sprite.c
     test_unit_animation.c
+    test_movement_reach.c
+    test_attack_target.c
+    test_deploy_target.c
+    ${RAD_CLIENT_SOURCE}/control/movement_reach.c
+    ${RAD_CLIENT_SOURCE}/control/attack_target.c
+    ${RAD_CLIENT_SOURCE}/control/deploy_target.c
+    ${RAD_CLIENT_SOURCE}/control/line_of_sight.c
+    ${RAD_CLIENT_SOURCE}/control/visibility.c
+    ${RAD_CLIENT_SOURCE}/control/terrain.c
+    ${RAD_CLIENT_SOURCE}/model/world.c
+    ${RAD_CLIENT_SOURCE}/model/tile.c
+    ${RAD_CLIENT_SOURCE}/model/unit.c
+    ${RAD_CLIENT_SOURCE}/model/unit_repository.c
+    ${RAD_CLIENT_SOURCE}/model/reserve.c
+    ${RAD_CLIENT_SOURCE}/model/events/observable.c
     ${RAD_CLIENT_SOURCE}/view/rendering/iso_unit_sprite.c
     ${RAD_CLIENT_SOURCE}/view/rendering/iso_tile_sprite.c
     ${RAD_CLIENT_SOURCE}/view/rendering/iso_effect_sprite.c

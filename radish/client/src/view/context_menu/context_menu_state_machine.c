@@ -53,22 +53,19 @@ void RAD_ContextMenuStateMachineOnTileSelected(RAD_ContextMenuStateMachine_t *st
     {
         case RAD_CONTEXT_MENU_STATE_IDLE:
         {
-            // Kein Feld: es bleibt beim Leerlauf.
-            if(tile == NULL)
+            // Kein Feld oder ein freies: es bleibt beim Leerlauf.
+            if(tile == NULL || !RAD_ClientTileHasUnit(tile))
             {
                 break;
             }
 
-            RAD_ContextMenuState_t state = RAD_CONTEXT_MENU_STATE_EMPTY_TILE_SELECTED;
-            if(RAD_ClientTileHasUnit(tile))
-            {
-                // Ein unbekannter Spieler besitzt nichts, sonst gehoerten ihm
-                // die herrenlosen Einheiten (beide RAD_CLIENT_PLAYER_NONE).
-                const bool own = player != RAD_CLIENT_PLAYER_NONE && tile->unit->owner == player;
-                state = own ? RAD_CONTEXT_MENU_STATE_TILE_WITH_OWN_ENTITY_SELECTED
-                            : RAD_CONTEXT_MENU_STATE_TILE_WITH_FOREIGN_ENTITY_SELECTED;
-            }
-            RAD_ContextMenuStateMachineSetState(state_machine, state, "OnTileSelected");
+            // Ein unbekannter Spieler besitzt nichts, sonst gehoerten ihm die
+            // herrenlosen Einheiten (beide RAD_CLIENT_PLAYER_NONE).
+            const bool own = player != RAD_CLIENT_PLAYER_NONE && tile->unit->owner == player;
+            RAD_ContextMenuStateMachineSetState(state_machine,
+                                                own ? RAD_CONTEXT_MENU_STATE_TILE_WITH_OWN_ENTITY_SELECTED
+                                                    : RAD_CONTEXT_MENU_STATE_TILE_WITH_FOREIGN_ENTITY_SELECTED,
+                                                "OnTileSelected");
             break;
         }
         default:
@@ -79,24 +76,6 @@ void RAD_ContextMenuStateMachineOnTileSelected(RAD_ContextMenuStateMachine_t *st
 void RAD_ContextMenuStateMachineOnCancel(RAD_ContextMenuStateMachine_t *state_machine)
 {
     RAD_ContextMenuStateMachineSetState(state_machine, RAD_CONTEXT_MENU_STATE_IDLE, "OnCancel");
-}
-
-void RAD_ContextMenuStateMachineOnDeploymentRequested(RAD_ContextMenuStateMachine_t *state_machine)
-{
-    switch(state_machine->state)
-    {
-        case RAD_CONTEXT_MENU_STATE_EMPTY_TILE_SELECTED:
-            // Deployen geht nur auf ein freies Feld: erst die Einheit waehlen.
-            RAD_ContextMenuStateMachineSetState(state_machine, RAD_CONTEXT_MENU_STATE_SELECT_ENTITY_FROM_RESERVE, "OnDeploymentRequested");
-            break;
-        case RAD_CONTEXT_MENU_STATE_WAITING_FOR_USER_ACKNOWLEDGEMENT:
-            // Die gewaehlte Einheit ist bestaetigt, das Menue ist fertig.
-            RAD_ContextMenuStateMachineSetState(state_machine, RAD_CONTEXT_MENU_STATE_IDLE, "OnDeploymentRequested");
-            break;
-        default:
-            RAD_ContextMenuStateMachineSetState(state_machine, RAD_CONTEXT_MENU_STATE_IDLE, "OnDeploymentRequested");
-            break;
-    }
 }
 
 void RAD_ContextMenuStateMachineOnMoveRequested(RAD_ContextMenuStateMachine_t *state_machine)
@@ -189,18 +168,6 @@ void RAD_ContextMenuStateMachineOnAttackAborted(RAD_ContextMenuStateMachine_t *s
     );
 }
 
-void RAD_ContextMenuStateMachineOnEntityFromReserveSelected(RAD_ContextMenuStateMachine_t *state_machine)
-{
-    // Eine Einheit aus der Reserve gibt es nur, solange danach gefragt wird.
-    RAD_ContextMenuStateMachineSetState(
-        state_machine,
-        (state_machine->state == RAD_CONTEXT_MENU_STATE_SELECT_ENTITY_FROM_RESERVE)
-            ? RAD_CONTEXT_MENU_STATE_WAITING_FOR_USER_ACKNOWLEDGEMENT
-            : RAD_CONTEXT_MENU_STATE_IDLE,
-        "OnEntityFromReserveSelected"
-    );
-}
-
 void RAD_ContextMenuStateMachineOnAcknowledgementReceived(RAD_ContextMenuStateMachine_t *state_machine)
 {
     RAD_ContextMenuStateMachineSetState(state_machine, RAD_CONTEXT_MENU_STATE_IDLE, "OnAcknowledgementReceived");
@@ -233,18 +200,10 @@ static const char* RAD_ContextMenuStateName(RAD_ContextMenuState_t state)
     {
         case RAD_CONTEXT_MENU_STATE_IDLE:
             return "IDLE";
-        case RAD_CONTEXT_MENU_STATE_EMPTY_TILE_SELECTED:
-            return "EMPTY_TILE_SELECTED";
         case RAD_CONTEXT_MENU_STATE_TILE_WITH_OWN_ENTITY_SELECTED:
             return "TILE_WITH_OWN_ENTITY_SELECTED";
         case RAD_CONTEXT_MENU_STATE_TILE_WITH_FOREIGN_ENTITY_SELECTED:
             return "TILE_WITH_FOREIGN_ENTITY_SELECTED";
-        case RAD_CONTEXT_MENU_STATE_SELECT_ENTITY_FROM_RESERVE:
-            return "SELECT_ENTITY_FROM_RESERVE";
-        case RAD_CONTEXT_MENU_STATE_WAITING_FOR_USER_ACKNOWLEDGEMENT:
-            return "WAITING_FOR_USER_ACKNOWLEDGEMENT";
-        case RAD_CONTEXT_MENU_STATE_DEPLOY_FROM_RESERVE:
-            return "DEPLOY_FROM_RESERVE";
         case RAD_CONTEXT_MENU_STATE_ENTITY_MOVE:
             return "ENTITY_MOVE";
         case RAD_CONTEXT_MENU_STATE_WAITING_FOR_MOVE_ACKNOWLEDGEMENT:
