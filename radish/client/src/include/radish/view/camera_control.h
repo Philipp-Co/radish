@@ -11,8 +11,10 @@
 /// Die Tastatur wertet der Client nicht aus (view/view.c).
 ///
 /// **Rechts und nicht links**, weil die linke Taste der RootView gehoert
-/// (view/view.h): ihr Loslassen waehlt ein Feld fuer die ContextMenuView aus.
-/// Mit der rechten Taste kommen sich Ziehen und Klicken nicht in die Quere.
+/// (view/view.h): ihr Loslassen waehlt ein Feld aus. Ein Rechtsklick ohne
+/// Ziehen -- die Maus bewegt sich zwischen Druecken und Loslassen um weniger als
+/// RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixel -- gehoert ebenfalls der RootView: er
+/// beginnt einen Angriff (view/attack_view.h).
 ///
 /// **Die Kamera bleibt an der Karte.** Nach jeder Bewegung wird sie begrenzt:
 /// ist die Karte kleiner als der Bildschirm, laesst sie sich nur so weit
@@ -40,9 +42,11 @@ typedef struct
 
     ///
     /// Ob sich die Kamera seit Beginn des Ziehens bewegt hat -- ein Rechtsklick
-    /// ohne Bewegung ist keine neue Ansicht.
+    /// ohne Bewegung ist keine neue Ansicht --, und um wie viele Pixel
+    /// waagerecht plus senkrecht.
     ///
     bool moved_while_dragging;
+    int32_t drag_distance;
 
     struct
     {
@@ -64,8 +68,14 @@ void RAD_CameraControlSubscribeToViewChanged(
 );
 
 ///
+/// Ab wie vielen Pixeln Bewegung aus einem Rechtsklick ein Ziehen wird.
+///
+#define RAD_CAMERA_CONTROL_CLICK_DISTANCE 4
+
+///
 /// Wertet ein SDL-Ereignis aus. true, wenn es damit erledigt ist und sonst
-/// niemand es auswerten soll -- das gilt fuer die rechte Maustaste.
+/// niemand es auswerten soll -- das gilt fuer die rechte Maustaste, ausser fuer
+/// ihr Loslassen nach einem Rechtsklick ohne Ziehen (siehe oben).
 /// Mausbewegungen liefern immer false: auch waehrend des Ziehens
 /// soll der Fokus dem Mauszeiger folgen.
 ///

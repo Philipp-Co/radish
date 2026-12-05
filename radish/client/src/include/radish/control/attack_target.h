@@ -41,6 +41,13 @@ typedef struct
 } RAD_ControlAttackRanges_t;
 
 ///
+/// Ob "unit" jetzt angreifen darf: sie gehoert "own", der ist am Zug, das Spiel
+/// laeuft noch (control/turn.h), und sie ist in diesem Zug weder aufgestellt
+/// worden noch hat sie schon angegriffen. false fuer NULL.
+///
+bool RAD_ControlMayAttack(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own, const RAD_ClientUnit_t *unit);
+
+///
 /// Liest nach "ranges", wie weit die Waffen aller Mitglieder von "unit" reichen;
 /// NULL: keine Waffen. Eine Waffe, die Vorbereitung braucht, zaehlt nur, wenn
 /// die Einheit vorbereitet ist -- wie im Spiel, sonst boete die Ansicht Ziele
@@ -71,5 +78,13 @@ int32_t RAD_ControlAttackMaxRange(const RAD_ControlAttackRanges_t *ranges);
 const char* RAD_ControlAttackRejection(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own,
                                        const RAD_ControlAttackRanges_t *ranges,
                                        RAD_ClientPosition_t from, RAD_ClientPosition_t target);
+
+///
+/// Wie RAD_ControlAttackRejection, nur fuer einen Angriff auf eine Einheit: ein
+/// bekanntes Feld ohne Einheit ist kein Ziel ("keine Einheit").
+///
+const char* RAD_ControlUnitAttackRejection(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own,
+                                           const RAD_ControlAttackRanges_t *ranges,
+                                           RAD_ClientPosition_t from, RAD_ClientPosition_t target);
 
 #endif

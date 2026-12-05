@@ -68,6 +68,12 @@ void RAD_DestroyDeploymentView(RAD_DeploymentView_t **deployment_view);
 bool RAD_DeploymentViewIsOpen(const RAD_DeploymentView_t *deployment_view);
 
 ///
+/// Schliesst die Liste, wie ein zweiter Klick auf den Knopf; geschlossen tut es
+/// nichts.
+///
+void RAD_DeploymentViewClose(RAD_DeploymentView_t *deployment_view);
+
+///
 /// Wertet das Druecken oder Loslassen einer Maustaste aus: zuerst die Liste,
 /// dann der Knopf, der auf das Loslassen der linken Taste reagiert. true, wenn
 /// es eine von beiden trifft -- dann sollte der Aufrufer es nicht an das

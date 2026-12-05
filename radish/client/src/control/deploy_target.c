@@ -1,5 +1,6 @@
 #include <radish/control/deploy_target.h>
 #include <radish/control/terrain.h>
+#include <radish/control/turn.h>
 #include <stddef.h>
 
 
@@ -33,8 +34,7 @@ static bool RAD_ControlHasReserveUnits(const RAD_ClientWorld_t *world, RAD_Clien
 
 bool RAD_ControlMayDeploy(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own)
 {
-    return own != RAD_CLIENT_PLAYER_NONE && RAD_ClientWorldCurrentPlayer(world) == own
-           && !RAD_ClientWorldIsFinished(world) && RAD_ControlHasReserveUnits(world, own);
+    return RAD_ControlIsOwnTurn(world, own) && RAD_ControlHasReserveUnits(world, own);
 }
 
 const char* RAD_ControlDeployRejection(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own, int32_t x, int32_t y)

@@ -77,23 +77,69 @@ void test_reach_meidet_besetzte_unbegehbare_unbekannte_und_eigene_felder(void)
     TEST_ASSERT_TRUE_MESSAGE(RAD_ControlMovementReachContains(&reach, 5, 8), "Umweg um die Einheit");
 }
 
-void test_reach_schritt_an_den_weg_nennt_den_grund(void)
+void test_reach_weg_zum_feld_ist_der_guenstigste(void)
 {
     RAD_TestReachOpenWorld();
-    RAD_TestReachSetTile(6, 5, (RAD_ClientTerrain_t){ .impassable = true });
+    RAD_TestReachSetTile(6, 5, RAD_TestReachCosting(4));
+    RAD_TestReachSetTile(5, 4, (RAD_ClientTerrain_t){ .impassable = true });
 
+    // Gerade ueber (6, 5) kostet es 5, unten herum nur 4.
+    RAD_NetPath_t path = RAD_TestReachPathAlongRow(5, 5, 5);
+    int32_t cost = 0;
+    TEST_ASSERT_TRUE(RAD_ControlMovementExtendTo(&world, &path, 6, 7, 5, &cost));
+    TEST_ASSERT_EQUAL_INT32(4, cost);
+    TEST_ASSERT_EQUAL_INT8(5, path.number_of_steps);
+    const int16_t detour[4][2] = { { 5, 6 }, { 6, 6 }, { 7, 6 }, { 7, 5 } };
+    for(int32_t step = 0; step < 4; step++)
+    {
+        TEST_ASSERT_EQUAL_INT16(detour[step][0], path.steps_to[step + 1].x);
+        TEST_ASSERT_EQUAL_INT16(detour[step][1], path.steps_to[step + 1].y);
+    }
+
+    // Ein weiterer Wegpunkt geht vom Ende aus weiter, mit dem Rest des Budgets.
+    TEST_ASSERT_TRUE(RAD_ControlMovementExtendTo(&world, &path, 2, 7, 3, &cost));
+    TEST_ASSERT_EQUAL_INT32(2, cost);
+    TEST_ASSERT_EQUAL_INT8(7, path.number_of_steps);
+
+    cost = -1;
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMovementExtendTo(&world, &path, 0, 7, 2, &cost), "Budget leer");
+    TEST_ASSERT_EQUAL_INT8(7, path.number_of_steps);
+    TEST_ASSERT_EQUAL_INT32(-1, cost);
+}
+
+void test_reach_weg_zum_feld_passt_in_die_schritte(void)
+{
+    RAD_TestReachOpenWorld();
+    RAD_TestReachSetTile(13, 1, RAD_TestReachCosting(4));
+
+    // 14 Felder im Weg: zwei Schritte bleiben, der billige Umweg braeuchte vier.
+    RAD_NetPath_t path = RAD_TestReachPathAlongRow(0, 0, 13);
+    int32_t cost = 0;
+    TEST_ASSERT_TRUE(RAD_ControlMovementExtendTo(&world, &path, 5, 13, 2, &cost));
+    TEST_ASSERT_EQUAL_INT32(5, cost);
+    TEST_ASSERT_EQUAL_INT8(16, path.number_of_steps);
+    TEST_ASSERT_EQUAL_INT16(1, path.steps_to[14].y);
+    TEST_ASSERT_EQUAL_INT16(2, path.steps_to[15].y);
+}
+
+void test_reach_ziehen_darf_nur_eigene_einheit_am_eigenen_zug(void)
+{
+    RAD_ClientWorldInit(&world);
+    RAD_ClientWorldSetCurrentPlayer(&world, 1);
     RAD_ClientUnit_t unit;
-    RAD_ClientUnitInit(&unit, 0, 1, "Fremde");
-    TEST_ASSERT_TRUE(RAD_ClientWorldShowUnit(&world, &unit, (RAD_ClientPosition_t){ .x = 5, .y = 4 }));
+    RAD_ClientUnitInit(&unit, 0, 1, "Panzer");
 
-    const RAD_NetPath_t path = RAD_TestReachPathAlongRow(5, 3, 5);
-    TEST_ASSERT_NULL(RAD_ControlMovementStepRejection(&path, 1, RAD_ClientWorldTileAt(&world, 5, 6)));
-    TEST_ASSERT_EQUAL_STRING("Reichweite reicht nicht", RAD_ControlMovementStepRejection(&path, 0, RAD_ClientWorldTileAt(&world, 5, 6)));
-    TEST_ASSERT_EQUAL_STRING("schon im Weg", RAD_ControlMovementStepRejection(&path, 1, RAD_ClientWorldTileAt(&world, 4, 5)));
-    TEST_ASSERT_EQUAL_STRING("kein Nachbar des letzten Feldes", RAD_ControlMovementStepRejection(&path, 9, RAD_ClientWorldTileAt(&world, 5, 7)));
-    TEST_ASSERT_EQUAL_STRING("besetzt", RAD_ControlMovementStepRejection(&path, 1, RAD_ClientWorldTileAt(&world, 5, 4)));
-    TEST_ASSERT_EQUAL_STRING("unbegehbar", RAD_ControlMovementStepRejection(&path, 1, RAD_ClientWorldTileAt(&world, 6, 5)));
+    TEST_ASSERT_TRUE(RAD_ControlMayMove(&world, 1, &unit));
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayMove(&world, 2, &unit), "fremde Einheit");
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayMove(&world, 1, NULL), "keine Einheit");
 
-    const RAD_NetPath_t full_path = RAD_TestReachPathAlongRow(0, 0, RAD_NET_PATH_MAX_STEPS - 1);
-    TEST_ASSERT_EQUAL_STRING("Weg ist voll", RAD_ControlMovementStepRejection(&full_path, 9, RAD_ClientWorldTileAt(&world, 15, 1)));
+    unit.moved = true;
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayMove(&world, 1, &unit), "schon gezogen");
+    unit.moved = false;
+    unit.deployed = true;
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayMove(&world, 1, &unit), "eben aufgestellt");
+    unit.deployed = false;
+
+    RAD_ClientWorldSetCurrentPlayer(&world, 2);
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayMove(&world, 1, &unit), "Gegner am Zug");
 }

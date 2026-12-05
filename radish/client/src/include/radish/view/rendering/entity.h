@@ -223,7 +223,7 @@ bool RAD_IsoEntityHoldsPosition(const RAD_IsoEntity_t *entity);
 /// Ob auf die Figur zu warten ist, bevor die naechste Nachricht vom Server
 /// drankommt (RAD_IsoMapViewIsBusy): ein Zug, ein Schuss, eine Zerstoerung,
 /// ein Aufbau oder Abbau. Ein
-/// Zielen ohne Schuss ist die Vorschau aus dem Kontextmenue und zaehlt nicht.
+/// Zielen ohne Schuss (RAD_IsoMapViewAim) zaehlt nicht.
 ///
 bool RAD_IsoEntityIsBusy(const RAD_IsoEntity_t *entity);
 

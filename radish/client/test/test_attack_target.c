@@ -94,3 +94,43 @@ void test_attack_ziel_nennt_den_grund(void)
     TEST_ASSERT_NULL_MESSAGE(RAD_TestAttackFromTwoTwo(1, 2), "fremde Einheit in Sicht");
     TEST_ASSERT_NULL_MESSAGE(RAD_TestAttackFromTwoTwo(2, 8), "indirekt auf ein leeres Feld, das eine andere Einheit sieht");
 }
+
+void test_attack_angreifen_darf_nur_eigene_einheit_am_eigenen_zug(void)
+{
+    RAD_ClientWorldInit(&world);
+    RAD_ClientWorldSetCurrentPlayer(&world, RAD_TEST_OWN);
+    RAD_ClientUnit_t unit;
+    RAD_ClientUnitInit(&unit, 0, RAD_TEST_OWN, "Panzer");
+
+    TEST_ASSERT_TRUE(RAD_ControlMayAttack(&world, RAD_TEST_OWN, &unit));
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayAttack(&world, RAD_TEST_ENEMY, &unit), "fremde Einheit");
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayAttack(&world, RAD_TEST_OWN, NULL), "keine Einheit");
+
+    unit.moved = true;
+    TEST_ASSERT_TRUE_MESSAGE(RAD_ControlMayAttack(&world, RAD_TEST_OWN, &unit), "nach dem Ziehen noch");
+    unit.attacked = true;
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayAttack(&world, RAD_TEST_OWN, &unit), "schon angegriffen");
+    unit.attacked = false;
+    unit.deployed = true;
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayAttack(&world, RAD_TEST_OWN, &unit), "eben aufgestellt");
+    unit.deployed = false;
+
+    RAD_ClientWorldSetCurrentPlayer(&world, RAD_TEST_ENEMY);
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayAttack(&world, RAD_TEST_OWN, &unit), "Gegner am Zug");
+}
+
+void test_attack_einheit_als_ziel_braucht_eine_einheit(void)
+{
+    RAD_TestAttackOpenWorld();
+    RAD_TestAttackPlaceUnit(0, RAD_TEST_OWN, 3, 2, 2);
+    RAD_TestAttackPlaceUnit(1, RAD_TEST_ENEMY, 0, 3, 2);
+    RAD_TestAttackPlaceUnit(2, RAD_TEST_ENEMY, 0, 12, 2);
+
+    const RAD_ClientPosition_t from = { .x = 2, .y = 2 };
+    TEST_ASSERT_NULL(RAD_ControlUnitAttackRejection(&world, RAD_TEST_OWN, &RAD_TEST_RANGES, from,
+                                                    (RAD_ClientPosition_t){ .x = 3, .y = 2 }));
+    TEST_ASSERT_EQUAL_STRING("keine Einheit", RAD_ControlUnitAttackRejection(&world, RAD_TEST_OWN, &RAD_TEST_RANGES, from,
+                                                                             (RAD_ClientPosition_t){ .x = 2, .y = 3 }));
+    TEST_ASSERT_EQUAL_STRING("keine Waffe reicht so weit", RAD_ControlUnitAttackRejection(&world, RAD_TEST_OWN, &RAD_TEST_RANGES, from,
+                                                                                          (RAD_ClientPosition_t){ .x = 12, .y = 2 }));
+}

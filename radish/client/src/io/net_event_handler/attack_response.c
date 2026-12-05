@@ -28,7 +28,7 @@ void RAD_IoNetOnAttackResponse(void *user_argument, const RAD_NetAttackResponse_
 
     // In die Welt traegt die Antwort nichts ein. Einen angenommenen Angriff
     // bringt das Ereignis (unit_attacked.c). Einen abgelehnten eigenen meldet sie
-    // den Beobachtern: der Turm steht schon auf dem Ziel (ContextMenuView) und
+    // den Beobachtern: der Turm steht schon auf dem Ziel (RAD_IsoMapViewAim) und
     // soll zurueckdrehen. Fremde Clients zielen nicht vorab.
     if(!response->success && (response->user == context->session->own_player_id))
     {

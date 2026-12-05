@@ -232,6 +232,13 @@ void RAD_ToFlatCoordinates(RAD_IsoMap_t *map, const int32_t screen_x, const int3
 bool RAD_IsoMapTileScreenCenter(const RAD_IsoMap_t *map, int32_t x, int32_t y, int32_t *screen_x, int32_t *screen_y);
 
 ///
+/// Der Mittelpunkt der Raute, auf der die Figur "entity" gerade steht, samt
+/// Kamera -- waehrend eines Zuges auch zwischen zwei Feldern, so, wie
+/// RAD_RenderIsoMap sie zeichnet.
+///
+void RAD_IsoMapEntityScreenCenter(const RAD_IsoMap_t *map, const RAD_IsoEntity_t *entity, int32_t *screen_x, int32_t *screen_y);
+
+///
 /// Das Rechteck in Pixeln, das die ganze Karte beim Zeichnen belegt -- in
 /// Kamerakoordinaten, also so, wie es bei camera == (0, 0) auf dem Bildschirm
 /// laege. "max" ist der erste Pixel dahinter.

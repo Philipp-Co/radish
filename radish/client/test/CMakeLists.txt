@@ -24,6 +24,7 @@ add_executable(test_client
     ${RAD_CLIENT_SOURCE}/control/line_of_sight.c
     ${RAD_CLIENT_SOURCE}/control/visibility.c
     ${RAD_CLIENT_SOURCE}/control/terrain.c
+    ${RAD_CLIENT_SOURCE}/control/turn.c
     ${RAD_CLIENT_SOURCE}/model/world.c
     ${RAD_CLIENT_SOURCE}/model/tile.c
     ${RAD_CLIENT_SOURCE}/model/unit.c

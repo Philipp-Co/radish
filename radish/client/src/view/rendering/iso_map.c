@@ -190,6 +190,13 @@ static float RAD_IsoMapLooseScreenY(float x, float y)
     return (y - x) * (float)(RAD_ISO_TILE_HEIGHT / 2);
 }
 
+void RAD_IsoMapEntityScreenCenter(const RAD_IsoMap_t *map, const RAD_IsoEntity_t *entity, int32_t *screen_x, int32_t *screen_y)
+{
+    // Wie RAD_RenderIsoMap: die Raute beginnt dort, wo die Figur steht.
+    *screen_x = (int32_t)lroundf(RAD_IsoMapLooseScreenX(entity->x, entity->y)) - map->camera.x + RAD_ISO_TILE_WIDTH / 2;
+    *screen_y = (int32_t)lroundf(RAD_IsoMapLooseScreenY(entity->x, entity->y)) - map->camera.y + RAD_ISO_TILE_HEIGHT / 2;
+}
+
 ///
 /// Fuehrt eine Figur oder einen Effekt in die Zeichenliste ein; false, wenn
 /// er schon darin steht.

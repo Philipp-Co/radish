@@ -91,6 +91,7 @@ add_executable(client
     src/control/deploy_target.c
     src/control/move_unit.c
     src/control/movement_reach.c
+    src/control/turn.c
     src/control/attack_unit.c
     src/control/attack_target.c
     src/control/end_turn.c
@@ -108,11 +109,13 @@ add_executable(client
     src/view/iso_map_view.c
     src/view/text_view.c
     src/view/typewriter_view.c
-    src/view/context_menu/context_menu_view.c
     src/view/context_menu/context_menu_item.c
-    src/view/context_menu/context_menu_state_machine.c
     src/view/unit_deployment_view.c
     src/view/deployment_view.c
+    src/view/move_view.c
+    src/view/attack_view.c
+    src/view/unit_cancel_button.c
+    src/view/unit_status_view.c
     src/view/debug/debug_view.c
     src/view/end_turn_view.c
 )

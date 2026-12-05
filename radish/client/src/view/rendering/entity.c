@@ -557,7 +557,7 @@ bool RAD_IsoEntityIsBusy(const RAD_IsoEntity_t *entity)
         case RAD_ISO_ENTITY_UNPREPARING:
             return true;
 
-        // Ein Zielen ohne Schuss ist die Vorschau aus dem Kontextmenue.
+        // Ein Zielen ohne Schuss ist nur eine Vorschau (RAD_IsoMapViewAim).
         case RAD_ISO_ENTITY_AIMING:
             return RAD_UnitAnimationFireMs(entity->animation, &fire_ms);
 

@@ -158,6 +158,14 @@ bool RAD_DeploymentViewIsOpen(const RAD_DeploymentView_t *deployment_view)
     return deployment_view->open;
 }
 
+void RAD_DeploymentViewClose(RAD_DeploymentView_t *deployment_view)
+{
+    if(deployment_view->open)
+    {
+        RAD_DeploymentViewSetOpen(deployment_view, false);
+    }
+}
+
 bool RAD_DeploymentViewHandleMouseButton(RAD_DeploymentView_t *deployment_view, const SDL_MouseButtonEvent *button)
 {
     if(RAD_UnitDeploymentViewHandleMouseButton(deployment_view->list, button))

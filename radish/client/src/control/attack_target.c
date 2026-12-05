@@ -1,5 +1,6 @@
 #include <radish/control/attack_target.h>
 #include <radish/control/line_of_sight.h>
+#include <radish/control/turn.h>
 #include <radish/control/visibility.h>
 #include <stdlib.h>
 
@@ -103,6 +104,16 @@ static const char* RAD_ControlAttackFireRejection(const RAD_ClientWorld_t *world
     return NULL;
 }
 
+static bool RAD_ControlUnitMayStillAttack(const RAD_ClientUnit_t *unit)
+{
+    return !unit->deployed && !unit->attacked;
+}
+
+bool RAD_ControlMayAttack(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own, const RAD_ClientUnit_t *unit)
+{
+    return unit != NULL && unit->owner == own && RAD_ControlIsOwnTurn(world, own) && RAD_ControlUnitMayStillAttack(unit);
+}
+
 void RAD_ControlReadAttackRanges(const RAD_ClientUnit_t *unit, RAD_ControlAttackRanges_t *ranges)
 {
     ranges->count = 0;
@@ -140,4 +151,16 @@ const char* RAD_ControlAttackRejection(const RAD_ClientWorld_t *world, RAD_Clien
         return field;
     }
     return RAD_ControlAttackFireRejection(world, own, ranges, from, target);
+}
+
+const char* RAD_ControlUnitAttackRejection(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own,
+                                           const RAD_ControlAttackRanges_t *ranges,
+                                           RAD_ClientPosition_t from, RAD_ClientPosition_t target)
+{
+    const RAD_ClientTile_t *tile = RAD_ClientWorldTileAt(world, target.x, target.y);
+    if(tile != NULL && !RAD_ClientTileHasUnit(tile))
+    {
+        return "keine Einheit";
+    }
+    return RAD_ControlAttackRejection(world, own, ranges, from, target);
 }

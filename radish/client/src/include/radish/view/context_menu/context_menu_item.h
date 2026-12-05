@@ -6,16 +6,14 @@
 #include <stdint.h>
 
 ///
-/// Ein Eintrag der ContextMenuView (view/context_menu/context_menu_view.h) --
-/// und der Knopf der DeploymentView (view/deployment_view.h): ein
-/// schwarzer Kreis mit Mittelpunkt und Radius, darin das Symbol seiner Aktion
-/// in Weiss -- ein Kreuz fuer CLOSE, ein Pfeil auf eine Linie fuer
-/// DEPLOY, ein Doppel-Chevron fuer MOVE, ein Fadenkreuz fuer ATTACK, ohne
-/// Aktion keines.
+/// Ein runder Knopf -- der der DeploymentView (view/deployment_view.h), der zum
+/// Abbrechen eines Kommandos (view/unit_cancel_button.h) und die Symbole der
+/// UnitStatusView (view/unit_status_view.h): ein schwarzer Kreis mit
+/// Mittelpunkt und Radius, darin das Symbol seiner Aktion -- ein Kreuz fuer
+/// CLOSE, ein Pfeil auf eine Linie fuer DEPLOY, ein Doppel-Chevron fuer MOVE,
+/// ein Fadenkreuz fuer ATTACK, ein Anker fuer PREPARED, ohne Aktion keines.
 ///
-/// **Wo er steht, bestimmt die ContextMenuView**: sie liest seinen Winkel
-/// (RAD_ContextMenuItemAngle) und setzt daraus seinen Mittelpunkt
-/// (RAD_ContextMenuItemSetCenter). Er selbst kennt den Ring nicht.
+/// **Wo er steht, bestimmt, wer ihn haelt** (RAD_ContextMenuItemSetCenter).
 ///
 /// **Maus-Ereignisse bekommt er von dem, der ihn haelt**, in
 /// Fensterkoordinaten, wie SDL sie liefert. Er merkt sich, ob die Maus ueber
@@ -25,7 +23,7 @@
 /// dort (--button-hover).
 ///
 /// **Was ein Klick bewirkt, sagt seine Aktion** (RAD_ContextMenuItemAction_t,
-/// RAD_ContextMenuItemSetAction); ausfuehren tut sie die ContextMenuView.
+/// RAD_ContextMenuItemSetAction); ausfuehren tut sie, wer ihn haelt.
 /// Anfangs hat er keine.
 ///
 /// **Den Renderer haelt er nicht selbst**, er bekommt ihn bei jedem Update
@@ -39,14 +37,14 @@
 typedef struct RAD_ContextMenuItem RAD_ContextMenuItem_t;
 
 ///
-/// Was die ContextMenuView tut, wenn der Eintrag angeklickt wird -- die linke
-/// Maustaste ueber ihm losgelassen (view/context_menu/context_menu_view.h).
+/// Was geschieht, wenn der Eintrag angeklickt wird -- die linke Maustaste
+/// ueber ihm losgelassen.
 ///
 typedef enum
 {
     /// Nichts.
     RAD_CONTEXT_MENU_ITEM_ACTION_NONE = 0,
-    /// Ihre Zustandsmaschine bricht ab (RAD_ContextMenuStateMachineOnCancel).
+    /// Abbrechen (view/unit_cancel_button.h).
     RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE,
     /// Eine Einheit aus der Reserve aufstellen (view/deployment_view.h).
     RAD_CONTEXT_MENU_ITEM_ACTION_DEPLOY,
@@ -55,11 +53,14 @@ typedef enum
     RAD_CONTEXT_MENU_ITEM_ACTION_MOVE,
     /// Die Einheit auf dem ausgewaehlten Feld soll angreifen. Vorerst nur ein
     /// Eintrag im Log.
-    RAD_CONTEXT_MENU_ITEM_ACTION_ATTACK
+    RAD_CONTEXT_MENU_ITEM_ACTION_ATTACK,
+    /// Kein Klick, nur das Symbol: die Einheit ist vorbereitet
+    /// (view/unit_status_view.h).
+    RAD_CONTEXT_MENU_ITEM_ACTION_PREPARED
 } RAD_ContextMenuItemAction_t;
 
 ///
-/// Legt einen Eintrag am Winkel "angle" in Grad (view/context_menu/context_menu_view.h)
+/// Legt einen Eintrag am Winkel "angle" in Grad (0 oben, im Uhrzeigersinn)
 /// mit dem Radius "radius" in Pixeln an, mit dem Mittelpunkt bei (0, 0), die
 /// Maus nicht ueber ihm, ohne Aktion -- also noch ohne Symbol; NULL, wenn kein
 /// Speicher da ist. RAD_DestroyContextMenuItem nullt den Zeiger des Aufrufers.
@@ -81,7 +82,7 @@ void RAD_ContextMenuItemSetCenter(RAD_ContextMenuItem_t *item, float center_x, f
 /// Wie gross er ist, als Bruchteil seines Radius aus RAD_CreateContextMenuItem:
 /// 1 ganz, 0 ein Punkt; negativ zaehlt als 0. Sein Kreis, sein Symbol und
 /// was er trifft (RAD_ContextMenuItemContains) wachsen und schrumpfen damit.
-/// So baut die ContextMenuView sich auf und ab. Anfangs 1.
+/// Anfangs 1.
 ///
 void RAD_ContextMenuItemSetScale(RAD_ContextMenuItem_t *item, float scale);
 
@@ -132,8 +133,7 @@ void RAD_ContextMenuItemHandleMouseMotion(RAD_ContextMenuItem_t *item, const SDL
 bool RAD_ContextMenuItemHandleMouseButton(RAD_ContextMenuItem_t *item, const SDL_MouseButtonEvent *button);
 
 ///
-/// Zeichnet den Eintrag mit "renderer". Einmal je Frame zu rufen, von der
-/// ContextMenuView.
+/// Zeichnet den Eintrag mit "renderer". Einmal je Frame zu rufen.
 ///
 void RAD_UpdateContextMenuItem(RAD_ContextMenuItem_t *item, SDL_Renderer *renderer);
 

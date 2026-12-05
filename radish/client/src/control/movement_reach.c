@@ -1,18 +1,29 @@
 #include <radish/control/movement_reach.h>
 #include <radish/control/terrain.h>
-#include <stdlib.h>
+#include <radish/control/turn.h>
+#include <string.h>
 
 #define RAD_CONTROL_REACH_UNREACHED INT32_MAX
 
 ///
-/// Was eine Suche unveraendert von Schicht zu Schicht mitnimmt.
+/// Eintraege in "via" ausser den Nachbarn 0 bis 3: in diesem Schritt nicht
+/// guenstiger geworden, bzw. noch gar nicht erreicht.
+///
+#define RAD_CONTROL_REACH_VIA_KEPT 4
+#define RAD_CONTROL_REACH_VIA_NONE 5
+
+///
+/// Was eine Suche von Schicht zu Schicht mitnimmt: die Regeln, das Ergebnis und
+/// welcher Schritt gerade dran ist.
 ///
 typedef struct
 {
     const RAD_ClientWorld_t *world;
     const RAD_NetPath_t *path;
     int32_t budget;
-} RAD_ControlReachRules_t;
+    RAD_ControlMovementReach_t *reach;
+    int32_t layer;
+} RAD_ControlReachSearch_t;
 
 static const int32_t RAD_CONTROL_REACH_NEIGHBOURS[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
@@ -21,6 +32,7 @@ static void RAD_ControlReachReset(RAD_ControlMovementReach_t *reach, int32_t ori
 {
     reach->origin_x = origin_x;
     reach->origin_y = origin_y;
+    reach->layers = 0;
     for(int32_t j = 0; j < RAD_CONTROL_MOVEMENT_REACH_SIDE; j++)
     {
         for(int32_t i = 0; i < RAD_CONTROL_MOVEMENT_REACH_SIDE; i++)
@@ -49,82 +61,67 @@ static bool RAD_ControlReachPathContains(const RAD_NetPath_t *path, int32_t x, i
     return false;
 }
 
-static const char* RAD_ControlReachBlocked(const RAD_NetPath_t *path, const RAD_ClientTile_t *tile)
+static bool RAD_ControlReachMayEnter(const RAD_NetPath_t *path, const RAD_ClientTile_t *tile)
 {
-    if(RAD_ControlReachPathContains(path, tile->x, tile->y))
-    {
-        return "schon im Weg";
-    }
-    if(RAD_ClientTileHasUnit(tile))
-    {
-        return "besetzt";
-    }
-    if(RAD_ControlTerrainImpassable(tile))
-    {
-        return "unbegehbar";
-    }
-    return NULL;
+    return tile != NULL && !RAD_ControlReachPathContains(path, tile->x, tile->y) && !RAD_ClientTileHasUnit(tile)
+           && !RAD_ControlTerrainImpassable(tile);
 }
 
-static bool RAD_ControlReachIsNextToEnd(const RAD_NetPath_t *path, const RAD_ClientTile_t *tile)
+static bool RAD_ControlReachLower(int32_t *cost, int32_t candidate, int32_t budget)
 {
-    const RAD_NetPosition_t end = path->steps_to[path->number_of_steps - 1];
-    return abs(tile->x - end.x) + abs(tile->y - end.y) == 1;
-}
-
-static const char* RAD_ControlReachOverLimit(const RAD_NetPath_t *path, int32_t budget, const RAD_ClientTile_t *tile)
-{
-    if(path->number_of_steps >= RAD_NET_PATH_MAX_STEPS)
-    {
-        return "Weg ist voll";
-    }
-    if(RAD_ControlTerrainMovementCost(tile) > budget)
-    {
-        return "Reichweite reicht nicht";
-    }
-    return NULL;
-}
-
-static bool RAD_ControlReachMayEnter(const RAD_ControlReachRules_t *rules, const RAD_ClientTile_t *tile)
-{
-    return tile != NULL && RAD_ControlReachBlocked(rules->path, tile) == NULL;
-}
-
-static void RAD_ControlReachLower(int32_t *cost, int32_t candidate, int32_t budget)
-{
-    if(candidate <= budget && candidate < *cost)
+    const bool lower = candidate <= budget && candidate < *cost;
+    if(lower)
     {
         *cost = candidate;
     }
+    return lower;
 }
 
-static void RAD_ControlReachOffer(const RAD_ControlReachRules_t *rules, RAD_ControlMovementReach_t *reach,
-                                  int32_t x, int32_t y, int32_t cost_so_far)
+static void RAD_ControlReachOffer(const RAD_ControlReachSearch_t *search, int32_t x, int32_t y, int32_t cost_so_far,
+                                  uint8_t from)
 {
     int32_t i = 0, j = 0;
-    const RAD_ClientTile_t *tile = RAD_ClientWorldTileAt(rules->world, x, y);
-    if(!RAD_ControlReachIndex(reach, x, y, &i, &j) || !RAD_ControlReachMayEnter(rules, tile))
+    const RAD_ClientTile_t *tile = RAD_ClientWorldTileAt(search->world, x, y);
+    if(!RAD_ControlReachIndex(search->reach, x, y, &i, &j) || !RAD_ControlReachMayEnter(search->path, tile))
     {
         return;
     }
 
-    RAD_ControlReachLower(&reach->cost[j][i], cost_so_far + RAD_ControlTerrainMovementCost(tile), rules->budget);
+    if(RAD_ControlReachLower(&search->reach->cost[j][i], cost_so_far + RAD_ControlTerrainMovementCost(tile), search->budget))
+    {
+        search->reach->via[search->layer][j][i] = from;
+    }
 }
 
-static void RAD_ControlReachRelax(const RAD_ControlReachRules_t *rules, const RAD_ControlMovementReach_t *before,
-                                  RAD_ControlMovementReach_t *reach, int32_t i, int32_t j)
+static void RAD_ControlReachRelax(const RAD_ControlReachSearch_t *search,
+                                  const int32_t before[RAD_CONTROL_MOVEMENT_REACH_SIDE][RAD_CONTROL_MOVEMENT_REACH_SIDE],
+                                  int32_t i, int32_t j)
 {
-    if(before->cost[j][i] == RAD_CONTROL_REACH_UNREACHED)
+    if(before[j][i] == RAD_CONTROL_REACH_UNREACHED)
     {
         return;
     }
 
-    const int32_t x = before->origin_x + i - RAD_CONTROL_MOVEMENT_REACH_RADIUS;
-    const int32_t y = before->origin_y + j - RAD_CONTROL_MOVEMENT_REACH_RADIUS;
-    for(int32_t n = 0; n < 4; n++)
+    const int32_t x = search->reach->origin_x + i - RAD_CONTROL_MOVEMENT_REACH_RADIUS;
+    const int32_t y = search->reach->origin_y + j - RAD_CONTROL_MOVEMENT_REACH_RADIUS;
+    for(uint8_t n = 0; n < 4; n++)
     {
-        RAD_ControlReachOffer(rules, reach, x + RAD_CONTROL_REACH_NEIGHBOURS[n][0], y + RAD_CONTROL_REACH_NEIGHBOURS[n][1],
-                              before->cost[j][i]);
+        RAD_ControlReachOffer(search, x + RAD_CONTROL_REACH_NEIGHBOURS[n][0], y + RAD_CONTROL_REACH_NEIGHBOURS[n][1],
+                              before[j][i], n);
+    }
+}
+
+static void RAD_ControlReachKeepLayer(const RAD_ControlReachSearch_t *search,
+                                      const int32_t before[RAD_CONTROL_MOVEMENT_REACH_SIDE][RAD_CONTROL_MOVEMENT_REACH_SIDE])
+{
+    for(int32_t j = 0; j < RAD_CONTROL_MOVEMENT_REACH_SIDE; j++)
+    {
+        for(int32_t i = 0; i < RAD_CONTROL_MOVEMENT_REACH_SIDE; i++)
+        {
+            search->reach->via[search->layer][j][i] = (before[j][i] == RAD_CONTROL_REACH_UNREACHED)
+                ? RAD_CONTROL_REACH_VIA_NONE
+                : RAD_CONTROL_REACH_VIA_KEPT;
+        }
     }
 }
 
@@ -133,30 +130,53 @@ static void RAD_ControlReachRelax(const RAD_ControlReachRules_t *rules, const RA
 /// nur einen Schritt weiter kommt: nach k Schichten steht in "cost", was ein Feld
 /// mit hoechstens k Schritten mindestens kostet.
 ///
-static void RAD_ControlReachLayer(const RAD_ControlReachRules_t *rules, RAD_ControlMovementReach_t *reach)
+static void RAD_ControlReachLayer(const RAD_ControlReachSearch_t *search)
 {
-    const RAD_ControlMovementReach_t before = *reach;
+    int32_t before[RAD_CONTROL_MOVEMENT_REACH_SIDE][RAD_CONTROL_MOVEMENT_REACH_SIDE];
+    memcpy(before, search->reach->cost, sizeof(before));
+    RAD_ControlReachKeepLayer(search, before);
     for(int32_t j = 0; j < RAD_CONTROL_MOVEMENT_REACH_SIDE; j++)
     {
         for(int32_t i = 0; i < RAD_CONTROL_MOVEMENT_REACH_SIDE; i++)
         {
-            RAD_ControlReachRelax(rules, &before, reach, i, j);
+            RAD_ControlReachRelax(search, before, i, j);
         }
     }
 }
 
-const char* RAD_ControlMovementStepRejection(const RAD_NetPath_t *path, int32_t budget, const RAD_ClientTile_t *tile)
+///
+/// Geht von (i, j) die Schichten rueckwaerts bis zum Ende des Weges und schreibt
+/// die Felder dabei nach "route" -- vom Ziel her, ohne das Ende des Weges. Die
+/// Anzahl kommt zurueck.
+///
+static int32_t RAD_ControlReachTrace(const RAD_ControlMovementReach_t *reach, int32_t i, int32_t j, RAD_NetPosition_t *route)
 {
-    const char *blocked = RAD_ControlReachBlocked(path, tile);
-    if(blocked != NULL)
+    int32_t count = 0;
+    for(int32_t layer = reach->layers - 1; layer >= 0; layer--)
     {
-        return blocked;
+        const uint8_t from = reach->via[layer][j][i];
+        if(from == RAD_CONTROL_REACH_VIA_KEPT)
+        {
+            continue;
+        }
+        route[count++] = (RAD_NetPosition_t){
+            .x = (int16_t)(reach->origin_x + i - RAD_CONTROL_MOVEMENT_REACH_RADIUS),
+            .y = (int16_t)(reach->origin_y + j - RAD_CONTROL_MOVEMENT_REACH_RADIUS)
+        };
+        i -= RAD_CONTROL_REACH_NEIGHBOURS[from][0];
+        j -= RAD_CONTROL_REACH_NEIGHBOURS[from][1];
     }
-    if(!RAD_ControlReachIsNextToEnd(path, tile))
-    {
-        return "kein Nachbar des letzten Feldes";
-    }
-    return RAD_ControlReachOverLimit(path, budget, tile);
+    return count;
+}
+
+static bool RAD_ControlUnitMayStillMove(const RAD_ClientUnit_t *unit)
+{
+    return !unit->deployed && !unit->moved;
+}
+
+bool RAD_ControlMayMove(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own, const RAD_ClientUnit_t *unit)
+{
+    return unit != NULL && unit->owner == own && RAD_ControlIsOwnTurn(world, own) && RAD_ControlUnitMayStillMove(unit);
 }
 
 void RAD_ControlMovementReach(const RAD_ClientWorld_t *world, const RAD_NetPath_t *path, int32_t budget,
@@ -172,10 +192,11 @@ void RAD_ControlMovementReach(const RAD_ClientWorld_t *world, const RAD_NetPath_
     RAD_ControlReachReset(reach, end.x, end.y);
     reach->cost[RAD_CONTROL_MOVEMENT_REACH_RADIUS][RAD_CONTROL_MOVEMENT_REACH_RADIUS] = 0;
 
-    const RAD_ControlReachRules_t rules = { .world = world, .path = path, .budget = budget };
-    for(int32_t steps = path->number_of_steps; steps < RAD_NET_PATH_MAX_STEPS; steps++)
+    reach->layers = RAD_NET_PATH_MAX_STEPS - path->number_of_steps;
+    RAD_ControlReachSearch_t search = { .world = world, .path = path, .budget = budget, .reach = reach, .layer = 0 };
+    for(; search.layer < reach->layers; search.layer++)
     {
-        RAD_ControlReachLayer(&rules, reach);
+        RAD_ControlReachLayer(&search);
     }
 }
 
@@ -189,4 +210,26 @@ bool RAD_ControlMovementReachContains(const RAD_ControlMovementReach_t *reach, i
 
     // Nur das Ende des Weges kostet 0.
     return reach->cost[j][i] != RAD_CONTROL_REACH_UNREACHED && reach->cost[j][i] > 0;
+}
+
+bool RAD_ControlMovementExtendTo(const RAD_ClientWorld_t *world, RAD_NetPath_t *path, int32_t budget,
+                                 int32_t x, int32_t y, int32_t *cost)
+{
+    RAD_ControlMovementReach_t reach;
+    RAD_ControlMovementReach(world, path, budget, &reach);
+    if(!RAD_ControlMovementReachContains(&reach, x, y))
+    {
+        return false;
+    }
+
+    int32_t i = 0, j = 0;
+    RAD_ControlReachIndex(&reach, x, y, &i, &j);
+    RAD_NetPosition_t route[RAD_CONTROL_MOVEMENT_REACH_LAYERS];
+    const int32_t steps = RAD_ControlReachTrace(&reach, i, j, route);
+    for(int32_t step = steps - 1; step >= 0; step--)
+    {
+        path->steps_to[path->number_of_steps++] = route[step];
+    }
+    *cost = reach.cost[j][i];
+    return true;
 }

@@ -316,7 +316,7 @@ Zwei Regeln rechnet der Client nach, damit die Anzeige zum Server passt: die Sic
 (`control/visibility.c`, der Nebel) spiegelt `game/src/control/visibility.c`, die
 Sichtlinie beim Angriff (`control/line_of_sight.c`) spiegelt `attack_unit.c` —
 **wer die eine Seite ändert, ändert die andere mit.** Die Zielwahl
-(`view/context_menu/context_menu_view.c`) setzt beide zusammen wie
+(`control/attack_target.c`) setzt beide zusammen wie
 `RAD_GameCheckAttack`: angegriffen wird nur ein Feld, das man sieht (nicht im
 Nebel), und ohne Sichtlinie der Einheit feuert nur eine indirekte Waffe -- eine
 andere eigene Einheit sieht dann das Ziel (Beobachter).
