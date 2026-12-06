@@ -19,6 +19,14 @@
 bool RAD_ControlMayDeploy(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own);
 
 ///
+/// Die Mitte der Aufstellzone von "own" als Gitterpunkt (view/rendering/iso_map.h,
+/// RAD_IsoMapGridScreen): halbe Felder, wenn die Zone eine gerade Zahl von
+/// Feldern breit oder hoch ist. false, solange die Zone unbekannt ist; dann
+/// bleiben "grid_x" und "grid_y" unberuehrt.
+///
+bool RAD_ControlDeployZoneCenter(const RAD_ClientWorld_t *world, RAD_ClientPlayerId_t own, float *grid_x, float *grid_y);
+
+///
 /// Warum der Server ein Deployment des Spielers "own" auf (x, y) in "world"
 /// ablehnen wuerde; NULL, wenn er es annimmt. Dieselben Gruende in derselben
 /// Reihenfolge wie im Spiel (RAD_GameCheckDeployUnit), soweit sie am Feld

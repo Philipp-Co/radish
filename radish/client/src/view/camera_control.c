@@ -92,6 +92,11 @@ void RAD_CameraControlMoveBy(RAD_CameraControl_t *control, int32_t dx, int32_t d
     RAD_CameraControlClamp(control);
 }
 
+void RAD_CameraControlCenterOn(RAD_CameraControl_t *control, int32_t screen_x, int32_t screen_y)
+{
+    RAD_CameraControlMoveBy(control, screen_x - control->viewport_width / 2, screen_y - control->viewport_height / 2);
+}
+
 ///
 /// true, wenn es ein Ziehen war und kein Klick (RAD_CAMERA_CONTROL_CLICK_DISTANCE).
 ///

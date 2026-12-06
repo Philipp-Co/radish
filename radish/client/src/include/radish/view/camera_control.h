@@ -86,4 +86,11 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
 ///
 void RAD_CameraControlMoveBy(RAD_CameraControl_t *control, int32_t dx, int32_t dy);
 
+///
+/// Verschiebt die Kamera so, dass der Punkt, der jetzt bei (screen_x, screen_y)
+/// auf dem Bildschirm liegt, in seine Mitte kommt -- soweit die Grenzen es
+/// zulassen (siehe oben).
+///
+void RAD_CameraControlCenterOn(RAD_CameraControl_t *control, int32_t screen_x, int32_t screen_y);
+
 #endif

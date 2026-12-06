@@ -59,3 +59,17 @@ void test_deploy_nur_am_eigenen_zug_mit_reserve(void)
     RAD_ClientWorldSetResult(&world, &(RAD_ClientGameResult_t){ .finished = true });
     TEST_ASSERT_FALSE_MESSAGE(RAD_ControlMayDeploy(&world, RAD_TEST_OWN), "Spiel vorbei");
 }
+
+void test_deploy_mitte_der_aufstellzone(void)
+{
+    RAD_ClientWorldInit(&world);
+    float grid_x = -1.0f, grid_y = -1.0f;
+    TEST_ASSERT_FALSE_MESSAGE(RAD_ControlDeployZoneCenter(&world, RAD_TEST_OWN, &grid_x, &grid_y), "ohne Zone");
+    TEST_ASSERT_EQUAL_FLOAT(-1.0f, grid_x);
+
+    TEST_ASSERT_TRUE(RAD_ClientWorldSetDeployZone(&world, &(RAD_ClientDeployZone_t){
+        .owner = RAD_TEST_OWN, .min_x = 9, .min_y = 0, .max_x = 11, .max_y = 9 }));
+    TEST_ASSERT_TRUE(RAD_ControlDeployZoneCenter(&world, RAD_TEST_OWN, &grid_x, &grid_y));
+    TEST_ASSERT_EQUAL_FLOAT(10.5f, grid_x);
+    TEST_ASSERT_EQUAL_FLOAT(5.0f, grid_y);
+}
