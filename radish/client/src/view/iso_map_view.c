@@ -1,4 +1,5 @@
 #include <radish/view/iso_map_view.h>
+#include <radish/view/home_edges.h>
 #include <radish/view/rendering/iso_effect.h>
 #include <radish/view/rendering/iso_unit_images.h>
 #include <radish/view/rendering/animations/unit_animation.h>
@@ -157,6 +158,8 @@ void RAD_UpdateIsoMapView(RAD_IsoMapView_t *iso_map_view, SDL_Renderer *renderer
     SDL_RenderGetClipRect(renderer, &previous_clip);
     SDL_RenderSetClipRect(renderer, &iso_map_view->area);
 
+    // Die Heimatkanten zuerst: alles, was auf der Karte steht, liegt darueber.
+    RAD_RenderHomeEdges(renderer, iso_map_view->map, iso_map_view->world);
     RAD_RenderIsoMap(renderer, iso_map_view->map);
 
     SDL_RenderSetClipRect(renderer, was_clipping ? &previous_clip : NULL);

@@ -99,6 +99,17 @@ static const SDL_Color RAD_ISO_RING_COLORS[] = {
     { 255, 210, 0, RAD_ISO_RING_ALPHA }
 };
 
+bool RAD_IsoPlayerColor(int32_t player, SDL_Color *color)
+{
+    const int32_t colors = (int32_t)(sizeof(RAD_ISO_RING_COLORS) / sizeof(RAD_ISO_RING_COLORS[0]));
+    if(player < 0 || player >= colors)
+    {
+        return false;
+    }
+    *color = RAD_ISO_RING_COLORS[player];
+    return true;
+}
+
 ///
 /// Ein Punkt auf der Ellipse des Rings um (cx, cy), beim Winkel "angle" und
 /// beim Anteil "scale" des Radius.

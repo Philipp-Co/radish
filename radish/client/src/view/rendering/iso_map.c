@@ -190,6 +190,14 @@ static float RAD_IsoMapLooseScreenY(float x, float y)
     return (y - x) * (float)(RAD_ISO_TILE_HEIGHT / 2);
 }
 
+void RAD_IsoMapGridScreen(const RAD_IsoMap_t *map, float grid_x, float grid_y, float *screen_x, float *screen_y)
+{
+    // Die Raute von Feld (x, y) beginnt bei der losen Position (x, y); ihre linke
+    // Ecke liegt eine halbe Feldhoehe darunter.
+    *screen_x = RAD_IsoMapLooseScreenX(grid_x, grid_y) - (float)map->camera.x;
+    *screen_y = RAD_IsoMapLooseScreenY(grid_x, grid_y) + (float)(RAD_ISO_TILE_HEIGHT / 2) - (float)map->camera.y;
+}
+
 void RAD_IsoMapEntityScreenCenter(const RAD_IsoMap_t *map, const RAD_IsoEntity_t *entity, int32_t *screen_x, int32_t *screen_y)
 {
     // Wie RAD_RenderIsoMap: die Raute beginnt dort, wo die Figur steht.

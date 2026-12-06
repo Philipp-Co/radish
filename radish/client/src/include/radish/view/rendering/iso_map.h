@@ -239,6 +239,14 @@ bool RAD_IsoMapTileScreenCenter(const RAD_IsoMap_t *map, int32_t x, int32_t y, i
 void RAD_IsoMapEntityScreenCenter(const RAD_IsoMap_t *map, const RAD_IsoEntity_t *entity, int32_t *screen_x, int32_t *screen_y);
 
 ///
+/// Wo der Gitterpunkt (grid_x, grid_y) auf dem Bildschirm liegt, samt Kamera.
+/// Feld (x, y) reicht von (x, y) bis (x + 1, y + 1): (x, y) ist die linke Ecke
+/// seiner Raute, (x + 1, y) die obere, (x, y + 1) die untere und (x + 1, y + 1)
+/// die rechte.
+///
+void RAD_IsoMapGridScreen(const RAD_IsoMap_t *map, float grid_x, float grid_y, float *screen_x, float *screen_y);
+
+///
 /// Das Rechteck in Pixeln, das die ganze Karte beim Zeichnen belegt -- in
 /// Kamerakoordinaten, also so, wie es bei camera == (0, 0) auf dem Bildschirm
 /// laege. "max" ist der erste Pixel dahinter.

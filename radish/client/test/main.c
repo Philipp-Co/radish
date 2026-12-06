@@ -47,6 +47,8 @@ void test_attack_einheit_als_ziel_braucht_eine_einheit(void);
 void test_deploy_ziel_nennt_den_grund(void);
 void test_deploy_nur_am_eigenen_zug_mit_reserve(void);
 
+void test_home_edge_folgt_der_aufstellzone(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -93,5 +95,7 @@ int main(void)
 
     RUN_TEST(test_deploy_ziel_nennt_den_grund);
     RUN_TEST(test_deploy_nur_am_eigenen_zug_mit_reserve);
+
+    RUN_TEST(test_home_edge_folgt_der_aufstellzone);
     return UNITY_END();
 }
