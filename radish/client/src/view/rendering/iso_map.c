@@ -365,13 +365,14 @@ static void RAD_MapPositionOf(const RAD_IsoRenderable_t *renderable, float *x, f
 
 ///
 /// Der Wert, nach dem sortiert wird: die Reihe (y - x, vorn ist groesser),
-/// je Ebene um RAD_ISO_LAYER_STEP nach vorn gerueckt (iso_map.h).
+/// je Ebene um RAD_ISO_LAYER_STEP nach vorn gerueckt (iso_layer.h).
 ///
 static float RAD_MapSortValue(const RAD_IsoRenderable_t *renderable)
 {
     float x = 0.0f, y = 0.0f;
     RAD_MapPositionOf(renderable, &x, &y);
-    return (y - x) + (float)renderable->layer * RAD_ISO_LAYER_STEP;
+    const uint32_t layer = (uint32_t)renderable->layer;
+    return (y - x) + (float)layer * RAD_ISO_LAYER_STEP;
 }
 
 ///
@@ -699,7 +700,7 @@ static void RAD_IsoMapApplyDecor(RAD_IsoMap_t *map, int32_t x, int32_t y)
             // Platz ist immer: die Zeichenliste haelt RAD_ISO_DECOR_PER_TILE
             // Plaetze je Feld bereit (RAD_IsoMap_t.iso_objects).
             RAD_IsoMapAddRenderable(map, (RAD_IsoRenderable_t){
-                .type = RAD_ISO_RENDERABLE_DECOR, .layer = RAD_ISO_LAYER_DECOR, .decor = decor
+                .type = RAD_ISO_RENDERABLE_DECOR, .layer = decor->layer, .decor = decor
             });
         }
         else

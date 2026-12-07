@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <radish/view/rendering/iso_layer.h>
 
 ///
 /// Die Beschreibung eines Tile-Bildes, wie sie in assets/tiles/<typ>/tile.json
@@ -39,7 +40,8 @@
 ///
 /// Wie weit eine Dekoration gegen ihr Feld verschoben sein darf, in jede
 /// Richtung: eine Feldhoehe (RAD_ISO_TILE_HEIGHT). Nach oben ist das zugleich
-/// RAD_ISO_DECOR_MAX_RISE, nach dem die Kamera ihre Grenze rechnet.
+/// RAD_ISO_DECOR_MAX_RISE, nach dem die Kamera ihre Grenze rechnet. Passt in
+/// ein int16_t (RAD_IsoTileDecorInfo_t.offset_x, .offset_y), in ein int8_t nicht.
 ///
 #define RAD_ISO_TILE_DECOR_OFFSET_MAX 128
 
@@ -56,9 +58,12 @@
 typedef struct
 {
     char image[RAD_ISO_TILE_FILE_NAME_MAX];
-    int32_t offset_x;
-    int32_t offset_y;
-    bool in_front;
+    int16_t offset_x;
+    int16_t offset_y;
+
+    /// Aus "in_front": RAD_ISO_LAYER_DECOR_FRONT, sonst RAD_ISO_LAYER_DECOR
+    /// (iso_layer.h).
+    uint8_t layer;
 } RAD_IsoTileDecorInfo_t;
 
 ///

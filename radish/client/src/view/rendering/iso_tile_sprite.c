@@ -185,9 +185,29 @@ static bool RAD_IsoTileReadFileName(const RAD_IsoTileSpriteTokens_t *t, int32_t 
 // Die Ebenen der Datei
 // ---------------------------------------------------------------------------
 
-static bool RAD_IsoTileReadOffset(const RAD_IsoTileSpriteTokens_t *t, int32_t index, int32_t *out)
+static bool RAD_IsoTileReadOffset(const RAD_IsoTileSpriteTokens_t *t, int32_t index, int16_t *out)
 {
-    return RAD_IsoTileReadInt(t, index, -RAD_ISO_TILE_DECOR_OFFSET_MAX, RAD_ISO_TILE_DECOR_OFFSET_MAX, out);
+    int32_t offset = 0;
+    if(!RAD_IsoTileReadInt(t, index, -RAD_ISO_TILE_DECOR_OFFSET_MAX, RAD_ISO_TILE_DECOR_OFFSET_MAX, &offset))
+    {
+        return false;
+    }
+    *out = (int16_t)offset;
+    return true;
+}
+
+///
+/// "in_front" als Ebene: vor den Figuren ihres Feldes oder dahinter (iso_layer.h).
+///
+static bool RAD_IsoTileReadLayer(const RAD_IsoTileSpriteTokens_t *t, int32_t index, uint8_t *layer)
+{
+    bool in_front = false;
+    if(!RAD_IsoTileReadBool(t, index, &in_front))
+    {
+        return false;
+    }
+    *layer = in_front ? RAD_ISO_LAYER_DECOR_FRONT : RAD_ISO_LAYER_DECOR;
+    return true;
 }
 
 ///
@@ -200,6 +220,8 @@ static bool RAD_IsoTileReadDecor(const RAD_IsoTileSpriteTokens_t *t, int32_t ind
         return false;
     }
 
+    // Ohne "in_front" steht sie hinter den Figuren.
+    decor->layer = RAD_ISO_LAYER_DECOR;
     bool has_image = false;
     bool ok = true;
     int32_t key = index + 1;
@@ -221,7 +243,7 @@ static bool RAD_IsoTileReadDecor(const RAD_IsoTileSpriteTokens_t *t, int32_t ind
         }
         else if(RAD_IsoTileKeyIs(t, key, "in_front"))
         {
-            ok = RAD_IsoTileReadBool(t, value, &decor->in_front);
+            ok = RAD_IsoTileReadLayer(t, value, &decor->layer);
         }
         else
         {

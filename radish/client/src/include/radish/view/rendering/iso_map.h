@@ -5,6 +5,7 @@
 #include <radish/view/rendering/entity.h>
 #include <radish/view/rendering/iso_decor.h>
 #include <radish/view/rendering/iso_effect.h>
+#include <radish/view/rendering/iso_layer.h>
 #include <radish/view/rendering/iso_object.h>
 #include <radish/view/rendering/iso_definitions.h>
 #include <radish/view/rendering/camera.h>
@@ -30,29 +31,6 @@ typedef struct
 #define RAD_ISO_MAP_EFFECTS_MAX 8
 
 ///
-/// Die Ebene eines Eintrags der Zeichenliste (RAD_IsoRenderable_t.layer),
-/// von unten nach oben. Sortiert wird nach (y - x) + layer * RAD_ISO_LAYER_STEP
-/// (view/rendering/iso_map.c): eine Ebene hoeher zaehlt wie ein Stueck weiter vorn.
-///
-#define RAD_ISO_LAYER_TILE   0
-#define RAD_ISO_LAYER_EDGE   1
-#define RAD_ISO_LAYER_DECOR  6
-#define RAD_ISO_LAYER_ENTITY 12
-#define RAD_ISO_LAYER_EFFECT 18
-
-///
-/// Wie weit eine Ebene einen Eintrag nach vorn rueckt, in Reihen (y - x).
-/// Ein Achtel. Feld, Dekoration, Figur und Effekt liegen je sechs Ebenen, also
-/// drei Viertel Reihen auseinander: von Feld zu Figur sind das mehr als eine
-/// Reihe, so liegt der Boden, ueber den eine Figur faehrt, immer unter ihr. Die
-/// Kante liegt ein Achtel ueber ihrem Feld -- wie das Feld unter einer Figur,
-/// die von der Reihe dahinter herueberfaehrt. Und bei ganzzahliger Lage hat
-/// jede der fuenf Ebenen einen eigenen Nachkommaanteil (.0, .125, .75, .5, .25)
-/// -- Eintraege verschiedener Ebenen sind nie gleich.
-///
-#define RAD_ISO_LAYER_STEP 0.125f
-
-///
 /// Was ein Eintrag der Zeichenliste ist. Fuer die Reihenfolge zaehlt er nicht,
 /// nur Lage und Ebene (RAD_IsoRenderable_t.layer).
 ///
@@ -75,7 +53,7 @@ typedef struct
     RAD_IsoRenderableType_t type;
 
     /// Die Ebene (RAD_ISO_LAYER_*), gesetzt beim Eintragen.
-    int32_t layer;
+    uint8_t layer;
 
     /// Nur fuer eine Kante: die Farbe ihres Bandes.
     SDL_Color color;

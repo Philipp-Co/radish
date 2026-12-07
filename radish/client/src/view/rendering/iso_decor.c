@@ -10,11 +10,6 @@ void RAD_IsoDecorPlace(RAD_IsoDecor_t *decor, const RAD_IsoObject_t *tile)
     }
 
     decor->tile = tile;
-    decor->screen_x = tile->screen_x + decor->offset_x;
-    decor->screen_y = tile->screen_y + decor->offset_y;
-
-    // Die Tiefe ihres Feldes, nicht die ihres Rahmens (view/rendering/iso_decor.h).
-    decor->depth = (float)tile->screen_y;
 }
 
 void RAD_RenderIsoDecor(SDL_Renderer *renderer, const RAD_IsoDecor_t *decor, const RAD_Camera_t *camera)
@@ -24,6 +19,8 @@ void RAD_RenderIsoDecor(SDL_Renderer *renderer, const RAD_IsoDecor_t *decor, con
         return;
     }
 
+    const int32_t screen_x = decor->tile->screen_x + (int32_t)decor->offset_x - camera->x;
+    const int32_t screen_y = decor->tile->screen_y + (int32_t)decor->offset_y - camera->y;
     RAD_RenderIsoImage(renderer, decor->image, decor->tile->focus, decor->tile->victory, decor->tile->light,
-                       decor->screen_x - camera->x, decor->screen_y - camera->y);
+                       screen_x, screen_y);
 }

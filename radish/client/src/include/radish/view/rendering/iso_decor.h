@@ -20,13 +20,13 @@
 /// eigenen Rahmens: ihr Bild sitzt meist hoeher als das Feld (offset_y ist
 /// negativ, die Krone eines Baumes ragt darueber hinaus), und nach dem Rahmen
 /// sortiert landete sie hinter ihrem eigenen Feld. Gegen die Figuren ordnet
-/// sie ihre Ebene (RAD_ISO_LAYER_DECOR, view/rendering/iso_map.h).
+/// sie ihre Ebene ("layer", view/rendering/iso_layer.h).
 ///
 typedef struct
 {
     ///
-    /// Das Bild, gestreckt auf RAD_ISO_TILE_WIDTH x 2 * RAD_ISO_TILE_HEIGHT ab
-    /// (screen_x, screen_y) -- derselbe Rahmen wie beim Feld. NULL heisst: hier
+    /// Das Bild, gestreckt auf RAD_ISO_TILE_WIDTH x 2 * RAD_ISO_TILE_HEIGHT im
+    /// Rahmen ihres Feldes, verschoben um ihren Versatz. NULL heisst: hier
     /// steht nichts; dann steht die Dekoration auch nicht in der Zeichenliste.
     ///
     /// **Gehoert dem, der es setzt** (view/rendering/iso_tile_images.h), wie das Bild
@@ -35,33 +35,26 @@ typedef struct
     SDL_Texture *image;
 
     ///
-    /// Wie weit ihr Rahmen gegen den ihres Feldes verschoben ist: nach rechts
-    /// und nach unten, negativ nach links und nach oben. Die Bilder stehen nicht
-    /// alle auf der Oberseite ihres Rahmens.
-    ///
-    int32_t offset_x;
-    int32_t offset_y;
-
-    ///
-    /// Ob sie vor den Figuren steht. Gelesen aus der tile.json, beim Sortieren
-    /// derzeit nicht beachtet: dort zaehlen nur Lage und Ebene (iso_map.h).
-    ///
-    bool in_front;
-
-    ///
-    /// Ihr Feld -- davon kommen Fokus, Siegfeld und Helligkeit beim Zeichnen.
-    /// Sie fuehrt nichts davon selbst mit, sonst muesste der Nebel beides
+    /// Ihr Feld -- davon kommen Lage, Fokus, Siegfeld und Helligkeit beim
+    /// Zeichnen. Sie fuehrt nichts davon selbst mit, sonst muesste der Nebel beides
     /// setzen. NULL, solange sie nicht gesetzt ist (RAD_IsoDecorPlace).
     ///
     const RAD_IsoObject_t *tile;
 
     ///
-    /// Wo ihr Rahmen beginnt, ohne Kamera, und die Tiefe ihres Feldes. Beides
-    /// setzt RAD_IsoDecorPlace.
+    /// Wie weit ihr Rahmen gegen den ihres Feldes verschoben ist: nach rechts
+    /// und nach unten, negativ nach links und nach oben. Die Bilder stehen nicht
+    /// alle auf der Oberseite ihres Rahmens.
     ///
-    int32_t screen_x;
-    int32_t screen_y;
-    float depth;
+    int16_t offset_x;
+    int16_t offset_y;
+
+    ///
+    /// Ihre Ebene in der Zeichenliste: RAD_ISO_LAYER_DECOR hinter den Figuren
+    /// ihres Feldes, RAD_ISO_LAYER_DECOR_FRONT davor (iso_layer.h). Gesetzt
+    /// beim Lesen der tile.json (iso_tile_sprite.h).
+    ///
+    uint8_t layer;
 } RAD_IsoDecor_t;
 
 ///
@@ -80,8 +73,8 @@ typedef struct
 #define RAD_ISO_DECOR_MAX_RISE RAD_ISO_TILE_HEIGHT
 
 ///
-/// Setzt die Dekoration auf das Feld "tile": Rahmen samt Versatz, Tiefe und das
-/// Feld, dem sie ihre Farbe abnimmt. Ohne Bild geschieht nichts.
+/// Setzt die Dekoration auf das Feld "tile", dem sie Lage und Farbe abnimmt.
+/// Ohne Bild geschieht nichts.
 ///
 void RAD_IsoDecorPlace(RAD_IsoDecor_t *decor, const RAD_IsoObject_t *tile);
 
