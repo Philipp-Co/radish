@@ -1,6 +1,7 @@
 #include <radish/view/rendering/iso_map.h>
 #include <radish/view/rendering/iso_definitions.h>
 #include <radish/view/rendering/iso_tile.h>
+#include <radish/view/rendering/shapes.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,13 @@ static bool RAD_IsoMapRemoveRenderable(RAD_IsoMap_t *map, RAD_IsoRenderableType_
 static bool RAD_IsoMapInBounds(int32_t x, int32_t y);
 static void RAD_IsoMapApplyDecor(RAD_IsoMap_t *map, int32_t x, int32_t y);
 static void RAD_IsoMapRemoveDecor(RAD_IsoMap_t *map, int32_t x, int32_t y);
+static void RAD_RenderIsoRenderable(SDL_Renderer *renderer, RAD_IsoMap_t *map, const RAD_IsoRenderable_t *renderable);
+
+///
+/// Wie tief das Band einer Kante in die Raute reicht, als Anteil des Weges zur
+/// gegenueberliegenden Kante: rund 8 Pixel.
+///
+#define RAD_ISO_MAP_EDGE_DEPTH 0.07f
 
 RAD_IsoMap_t* RAD_CreateIsoMap(void)
 {
@@ -190,9 +198,24 @@ static float RAD_IsoMapLooseScreenY(float x, float y)
     return (y - x) * (float)(RAD_ISO_TILE_HEIGHT / 2);
 }
 
+void RAD_IsoMapGridScreen(const RAD_IsoMap_t *map, float grid_x, float grid_y, float *screen_x, float *screen_y)
+{
+    // Die Raute von Feld (x, y) beginnt bei der losen Position (x, y); ihre linke
+    // Ecke liegt eine halbe Feldhoehe darunter.
+    *screen_x = RAD_IsoMapLooseScreenX(grid_x, grid_y) - (float)map->camera.x;
+    *screen_y = RAD_IsoMapLooseScreenY(grid_x, grid_y) + (float)(RAD_ISO_TILE_HEIGHT / 2) - (float)map->camera.y;
+}
+
+void RAD_IsoMapEntityScreenCenter(const RAD_IsoMap_t *map, const RAD_IsoEntity_t *entity, int32_t *screen_x, int32_t *screen_y)
+{
+    // Wie RAD_RenderIsoMap: die Raute beginnt dort, wo die Figur steht.
+    *screen_x = (int32_t)lroundf(RAD_IsoMapLooseScreenX(entity->x, entity->y)) - map->camera.x + RAD_ISO_TILE_WIDTH / 2;
+    *screen_y = (int32_t)lroundf(RAD_IsoMapLooseScreenY(entity->x, entity->y)) - map->camera.y + RAD_ISO_TILE_HEIGHT / 2;
+}
+
 ///
-/// Fuehrt eine Figur oder einen Effekt in die Zeichenliste ein; false, wenn
-/// er schon darin steht.
+/// Fuehrt eine Figur, einen Effekt oder eine Kante in die Zeichenliste ein;
+/// false, wenn er schon darin steht.
 ///
 static bool RAD_IsoMapAddRenderable(RAD_IsoMap_t *map, RAD_IsoRenderable_t renderable)
 {
@@ -247,35 +270,70 @@ void RAD_RenderIsoMap(SDL_Renderer *renderer, RAD_IsoMap_t *map)
 
     for(int32_t i=0;i<map->number_of_iso_objects;++i)
     {
-        const RAD_IsoRenderable_t *renderable = &map->iso_objects[i];
-        if(renderable->type == RAD_ISO_RENDERABLE_OBJECT)
-        {
-            RAD_RenderIsoObject(renderer, renderable->object, &map->camera);
-        }
-        else if(renderable->type == RAD_ISO_RENDERABLE_DECOR)
-        {
-            RAD_RenderIsoDecor(renderer, renderable->decor, &map->camera);
-        }
-        else if(renderable->type == RAD_ISO_RENDERABLE_ENTITY)
-        {
-            // Ob auf einem Feld oder nicht: gezeichnet wird bei ihrer Position.
-            const RAD_IsoEntity_t *entity = renderable->entity;
-            const int32_t screen_x = (int32_t)lroundf(RAD_IsoMapLooseScreenX(entity->x, entity->y)) - map->camera.x;
-            const int32_t screen_y = (int32_t)lroundf(RAD_IsoMapLooseScreenY(entity->x, entity->y)) - map->camera.y;
-            RAD_RenderIsoEntity(renderer, entity, screen_x, screen_y);
-        }
-        else
-        {
-            const RAD_IsoEffect_t *effect = renderable->effect;
-            const int32_t screen_x = (int32_t)lroundf(RAD_IsoMapLooseScreenX(effect->x, effect->y)) - map->camera.x;
-            const int32_t screen_y = (int32_t)lroundf(RAD_IsoMapLooseScreenY(effect->x, effect->y)) - map->camera.y;
-            RAD_RenderIsoEffect(renderer, effect, screen_x, screen_y);
-        }
+        RAD_RenderIsoRenderable(renderer, map, &map->iso_objects[i]);
     }
 }
 
 ///
-/// Wo ein Eintrag im Raster steht: ein Feld und seine Dekoration auf dem Feld,
+/// Zeichnet die Kante "renderable" (RAD_IsoMapAddEdge), wenn ihr Feld gezeichnet
+/// wird. Die Enden laufen an den Nachbarkanten entlang, so bleibt das Band in
+/// der Raute und schliesst an das des Nachbarfeldes an.
+///
+static void RAD_RenderIsoEdge(SDL_Renderer *renderer, const RAD_IsoMap_t *map, const RAD_IsoRenderable_t *renderable)
+{
+    const RAD_IsoObject_t *object = renderable->object;
+    if(!object->present)
+    {
+        return;
+    }
+
+    // Unten links von der linken zur unteren Ecke, oben rechts von der oberen
+    // zur rechten; hinein geht es zur gegenueberliegenden Kante.
+    const bool lower_left = (object->x == 0);
+    const float depth = lower_left ? RAD_ISO_MAP_EDGE_DEPTH : -RAD_ISO_MAP_EDGE_DEPTH;
+    SDL_FPoint corner;
+    RAD_IsoMapGridScreen(map, (float)(object->x + (lower_left ? 0 : 1)), (float)object->y, &corner.x, &corner.y);
+    const SDL_FPoint edge = { .x = (float)(RAD_ISO_TILE_WIDTH / 2), .y = (float)(RAD_ISO_TILE_HEIGHT / 2) };
+    const SDL_FPoint side = { .x = depth * edge.x, .y = -depth * edge.y };
+    RAD_RenderFillParallelogram(renderer, corner, edge, side, renderable->color);
+}
+
+///
+/// Zeichnet einen Eintrag der Zeichenliste, je nach seinem Typ.
+///
+static void RAD_RenderIsoRenderable(SDL_Renderer *renderer, RAD_IsoMap_t *map, const RAD_IsoRenderable_t *renderable)
+{
+    if(renderable->type == RAD_ISO_RENDERABLE_OBJECT)
+    {
+        RAD_RenderIsoObject(renderer, renderable->object, &map->camera);
+    }
+    else if(renderable->type == RAD_ISO_RENDERABLE_EDGE)
+    {
+        RAD_RenderIsoEdge(renderer, map, renderable);
+    }
+    else if(renderable->type == RAD_ISO_RENDERABLE_DECOR)
+    {
+        RAD_RenderIsoDecor(renderer, renderable->decor, &map->camera);
+    }
+    else if(renderable->type == RAD_ISO_RENDERABLE_ENTITY)
+    {
+        // Ob auf einem Feld oder nicht: gezeichnet wird bei ihrer Position.
+        const RAD_IsoEntity_t *entity = renderable->entity;
+        const int32_t screen_x = (int32_t)lroundf(RAD_IsoMapLooseScreenX(entity->x, entity->y)) - map->camera.x;
+        const int32_t screen_y = (int32_t)lroundf(RAD_IsoMapLooseScreenY(entity->x, entity->y)) - map->camera.y;
+        RAD_RenderIsoEntity(renderer, entity, screen_x, screen_y);
+    }
+    else
+    {
+        const RAD_IsoEffect_t *effect = renderable->effect;
+        const int32_t screen_x = (int32_t)lroundf(RAD_IsoMapLooseScreenX(effect->x, effect->y)) - map->camera.x;
+        const int32_t screen_y = (int32_t)lroundf(RAD_IsoMapLooseScreenY(effect->x, effect->y)) - map->camera.y;
+        RAD_RenderIsoEffect(renderer, effect, screen_x, screen_y);
+    }
+}
+
+///
+/// Wo ein Eintrag im Raster steht: ein Feld, seine Kante und seine Dekoration auf dem Feld,
 /// eine Figur oder ein Effekt bei ihrer Position, auch zwischen zwei Feldern.
 ///
 static void RAD_MapPositionOf(const RAD_IsoRenderable_t *renderable, float *x, float *y)
@@ -283,6 +341,7 @@ static void RAD_MapPositionOf(const RAD_IsoRenderable_t *renderable, float *x, f
     switch(renderable->type)
     {
         case RAD_ISO_RENDERABLE_OBJECT:
+        case RAD_ISO_RENDERABLE_EDGE:
             *x = (float)renderable->object->x;
             *y = (float)renderable->object->y;
             break;
@@ -296,8 +355,8 @@ static void RAD_MapPositionOf(const RAD_IsoRenderable_t *renderable, float *x, f
             *x = renderable->entity->x;
             *y = renderable->entity->y;
             break;
-        case RAD_ISO_RENDERABLE_EFFECT:
         default:
+            // Ein Effekt.
             *x = renderable->effect->x;
             *y = renderable->effect->y;
             break;
@@ -540,6 +599,17 @@ void RAD_IsoMapRemoveTile(RAD_IsoMap_t *map, uint32_t x, uint32_t y)
     {
         RAD_IsoMapRemoveEntity(map, standing->id);
     }
+}
+
+void RAD_IsoMapAddEdge(RAD_IsoMap_t *map, int32_t x, int32_t y, SDL_Color color)
+{
+    if(!RAD_IsoMapInBounds(x, y))
+    {
+        return;
+    }
+
+    RAD_IsoMapAddRenderable(map, (RAD_IsoRenderable_t){
+        .type = RAD_ISO_RENDERABLE_EDGE, .layer = RAD_ISO_LAYER_EDGE, .color = color, .object = &map->data[y][x] });
 }
 
 ///

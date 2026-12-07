@@ -4,8 +4,8 @@
 #include <SDL2/SDL.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <radish/model/focus.h>
 #include <radish/model/world.h>
+#include <radish/view/focus.h>
 #include <radish/view/rendering/iso_map.h>
 #include <radish/io/net_session.h>
 
@@ -52,6 +52,12 @@
 /// Server als zerstoert meldet ("unit_destroyed"), behaelt sie als Wrack: mit
 /// dem Schuss, der sie getroffen hat, zeigt sie DESTROYED, das letzte Bild
 /// bleibt kurz stehen, dann verschwindet sie.
+///
+/// **Die Heimatkanten markiert sie** (view/home_edges.h): an der Kante der Welt,
+/// an der ein Spieler zu Hause ist, ein Band in seiner Farbe auf den Randfeldern
+/// -- zur Orientierung. Sie traegt es einmal in die Iso-Map ein, wenn die Welt
+/// seine Aufstellzone meldet; dort liegt es ueber den Feldern und unter allem,
+/// was auf ihnen steht.
 ///
 /// An jedem neuen Feld und jeder neuen Reserve meldet sie sich selbst an;
 /// RAD_DestroyIsoMapView meldet sie ueberall wieder ab.
@@ -108,7 +114,7 @@ bool RAD_IsoMapViewIsBusy(const RAD_IsoMapView_t *iso_map_view);
 /// Wertet eine Mausbewegung aus (view/view.h). Das Iso-Objekt unter dem Zeiger
 /// wird zum Fokus der IsoMapView: sein "focus" wird gesetzt, es wird also
 /// hervorgehoben gezeichnet (view/rendering/iso_object.h), das des vorigen
-/// zurueckgesetzt. Das Feld der Welt dazu kommt in "focus" (model/focus.h). Ein
+/// zurueckgesetzt. Das Feld der Welt dazu kommt in "focus" (view/focus.h). Ein
 /// Wechsel geht zusaetzlich ins Log. Liegt der Zeiger ausserhalb ihrer Flaeche,
 /// des Rasters oder ueber einem Feld, das noch nicht gezeichnet wird, hat sie
 /// keinen Fokus. Verwirft die Welt das Feld im Fokus, steht danach nichts mehr

@@ -1,4 +1,5 @@
 #include <radish/view/iso_map_view.h>
+#include <radish/view/home_edges.h>
 #include <radish/view/rendering/iso_effect.h>
 #include <radish/view/rendering/iso_unit_images.h>
 #include <radish/view/rendering/animations/unit_animation.h>
@@ -46,7 +47,7 @@ struct RAD_IsoMapView
     RAD_IsoObject_t *focus_object;
 
     ///
-    /// Das Feld der Welt zu "focus_object" (model/focus.h). Gehoert dem Aufrufer.
+    /// Das Feld der Welt zu "focus_object" (view/focus.h). Gehoert dem Aufrufer.
     ///
     RAD_ClientFocus_t *focus;
 
@@ -356,6 +357,19 @@ static void RAD_IsoMapViewOnWorldSizeChanged(void *user_argument, const RAD_Clie
 {
     (void)user_argument;
     printf("[IsoMapView] Weltgroesse %u x %u\n", (unsigned)world->width, (unsigned)world->height);
+}
+
+///
+/// Die Aufstellzone eines Spielers ist da: seine Heimatkante kommt in die
+/// Iso-Map (RAD_AddHomeEdge) und bleibt dort.
+///
+static void RAD_IsoMapViewOnDeployZoneChanged(void *user_argument, const RAD_ClientWorld_t *world,
+                                              const RAD_ClientDeployZone_t *zone)
+{
+    RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
+    printf("[IsoMapView] Aufstellzone fuer 0x%llx\n", (unsigned long long)zone->owner);
+
+    RAD_AddHomeEdge(iso_map_view->map, world, zone->owner);
 }
 
 ///
@@ -793,7 +807,8 @@ static bool RAD_IsoMapViewObserveWorld(RAD_IsoMapView_t *iso_map_view)
         .attack_rejected = RAD_IsoMapViewOnAttackRejected,
         .players_changed = RAD_IsoMapViewOnPlayersChanged,
         .unit_destroyed = RAD_IsoMapViewOnUnitDestroyed,
-        .unit_prepared = RAD_IsoMapViewOnUnitPrepared
+        .unit_prepared = RAD_IsoMapViewOnUnitPrepared,
+        .deploy_zone_changed = RAD_IsoMapViewOnDeployZoneChanged
     });
 }
 

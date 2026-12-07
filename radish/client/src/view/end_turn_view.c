@@ -1,6 +1,7 @@
 #include <radish/view/end_turn_view.h>
 #include <radish/control/end_turn.h>
 #include <radish/view/text_view.h>
+#include <radish/view/theme.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -9,11 +10,6 @@
 /// Abstand des Textes zum Rand, in Pixeln.
 ///
 #define RAD_END_TURN_VIEW_PADDING 4
-
-///
-/// Dicke des Rahmens, in Pixeln -- innen am Rand, kleiner als der Abstand oben.
-///
-#define RAD_END_TURN_VIEW_BORDER 2
 
 ///
 /// Die Texte und Farben je Zustand (view/end_turn_view.h).
@@ -31,18 +27,17 @@
 #define RAD_END_TURN_VIEW_TEXT_MAX 64
 
 ///
-/// Die Farben der Buttons im Frontend (frontend/src/styles.css): schwarz, Schrift
-/// in --heading, Rahmen in --button-hover; gedrueckt ist der Hintergrund
+/// Die Farben der Buttons im Frontend (view/theme.h): schwarz, Schrift in
+/// --heading, Rahmen in --button-hover; gedrueckt ist der Hintergrund
 /// --button-hover, ebenso unter der Maus (button:hover); der Rahmen behaelt seine
-/// Farbe. Gesperrt ist dort alles halb durchsichtig (opacity: 0.5) --
-/// hier auf schwarzem Grund schon eingerechnet.
+/// Farbe. Gesperrt ist alles gedaempft.
 ///
-#define RAD_END_TURN_VIEW_COLOR_BACKGROUND ((SDL_Color){ 0x00, 0x00, 0x00, 255 })       // --button-bg
-#define RAD_END_TURN_VIEW_COLOR_PRESSED ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })          // --button-hover
-#define RAD_END_TURN_VIEW_COLOR_TEXT ((SDL_Color){ 0xcc, 0xa3, 0x00, 255 })             // --heading
-#define RAD_END_TURN_VIEW_COLOR_BORDER ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })           // --button-hover
-#define RAD_END_TURN_VIEW_COLOR_DISABLED_TEXT ((SDL_Color){ 0x66, 0x52, 0x00, 255 })    // --heading, halb
-#define RAD_END_TURN_VIEW_COLOR_DISABLED_BORDER ((SDL_Color){ 0x33, 0x2e, 0x15, 255 })  // --button-hover, halb
+#define RAD_END_TURN_VIEW_COLOR_BACKGROUND RAD_THEME_BUTTON_BG
+#define RAD_END_TURN_VIEW_COLOR_PRESSED RAD_THEME_BUTTON_HOVER
+#define RAD_END_TURN_VIEW_COLOR_TEXT RAD_THEME_HEADING
+#define RAD_END_TURN_VIEW_COLOR_BORDER RAD_THEME_BUTTON_HOVER
+#define RAD_END_TURN_VIEW_COLOR_DISABLED_TEXT RAD_THEME_HEADING_DIMMED
+#define RAD_END_TURN_VIEW_COLOR_DISABLED_BORDER RAD_THEME_BUTTON_HOVER_DIMMED
 
 
 ///
@@ -220,21 +215,9 @@ void RAD_UpdateEndTurnView(RAD_EndTurnView_t *end_turn_view, SDL_Renderer *rende
     {
         border = RAD_END_TURN_VIEW_COLOR_BORDER;
     }
-    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+    RAD_ThemeSetDrawColor(renderer, color);
     SDL_RenderFillRect(renderer, &end_turn_view->area);
-    // Je Pixel Dicke ein Rechteck, eins weiter innen als das davor -- wie bei
-    // der UnitInfoView.
-    SDL_SetRenderDrawColor(renderer, border.r, border.g, border.b, border.a);
-    for(int32_t i = 0; i < RAD_END_TURN_VIEW_BORDER; ++i)
-    {
-        const SDL_Rect frame = {
-            .x = end_turn_view->area.x + i,
-            .y = end_turn_view->area.y + i,
-            .w = end_turn_view->area.w - 2 * i,
-            .h = end_turn_view->area.h - 2 * i
-        };
-        SDL_RenderDrawRect(renderer, &frame);
-    }
+    RAD_ThemeDrawFrame(renderer, &end_turn_view->area, border);
 
     // Ist die Flaeche kleiner als der Text, schneidet sie ihn ab; danach die
     // Clip-Flaeche des Aufrufers wiederherstellen.

@@ -2,11 +2,12 @@
 
 #include <assert.h>
 #include <stddef.h>
+#include <stdlib.h>
 
 static void RAD_CameraControlDefaultOnViewChanged(void *user_argument);
 static void RAD_CameraControlClamp(RAD_CameraControl_t *control);
 static int32_t RAD_CameraControlClampAxis(int32_t value, int32_t map_min, int32_t map_max, int32_t viewport);
-static void RAD_CameraControlStopDragging(RAD_CameraControl_t *control);
+static bool RAD_CameraControlStopDragging(RAD_CameraControl_t *control);
 
 RAD_CameraControl_t RAD_CreateCameraControl(RAD_IsoMap_t *map, int32_t viewport_width, int32_t viewport_height)
 {
@@ -16,6 +17,7 @@ RAD_CameraControl_t RAD_CreateCameraControl(RAD_IsoMap_t *map, int32_t viewport_
         .viewport_height = viewport_height,
         .dragging = false,
         .moved_while_dragging = false,
+        .drag_distance = 0,
         .subscriber = {
             .user_argument = NULL,
             .view_changed = RAD_CameraControlDefaultOnViewChanged
@@ -47,6 +49,7 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             }
             control->dragging = true;
             control->moved_while_dragging = false;
+            control->drag_distance = 0;
             return true;
 
         case SDL_MOUSEBUTTONUP:
@@ -54,8 +57,8 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             {
                 return false;
             }
-            RAD_CameraControlStopDragging(control);
-            return true;
+            // Ein Rechtsklick ohne Ziehen gehoert der RootView.
+            return RAD_CameraControlStopDragging(control);
 
         case SDL_MOUSEMOTION:
             if(!control->dragging)
@@ -74,6 +77,7 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             // Position ab, so bleibt der Punkt unter dem Zeiger stehen.
             RAD_CameraControlMoveBy(control, -event->motion.xrel, -event->motion.yrel);
             control->moved_while_dragging = true;
+            control->drag_distance += abs(event->motion.xrel) + abs(event->motion.yrel);
             return false;
 
         default:
@@ -88,17 +92,28 @@ void RAD_CameraControlMoveBy(RAD_CameraControl_t *control, int32_t dx, int32_t d
     RAD_CameraControlClamp(control);
 }
 
-static void RAD_CameraControlStopDragging(RAD_CameraControl_t *control)
+void RAD_CameraControlCenterOn(RAD_CameraControl_t *control, int32_t screen_x, int32_t screen_y)
+{
+    RAD_CameraControlMoveBy(control, screen_x - control->viewport_width / 2, screen_y - control->viewport_height / 2);
+}
+
+///
+/// true, wenn es ein Ziehen war und kein Klick (RAD_CAMERA_CONTROL_CLICK_DISTANCE).
+///
+static bool RAD_CameraControlStopDragging(RAD_CameraControl_t *control)
 {
     const bool moved = control->dragging && control->moved_while_dragging;
+    const bool dragged = control->drag_distance >= RAD_CAMERA_CONTROL_CLICK_DISTANCE;
 
     control->dragging = false;
     control->moved_while_dragging = false;
+    control->drag_distance = 0;
 
     if(moved)
     {
         control->subscriber.view_changed(control->subscriber.user_argument);
     }
+    return dragged;
 }
 
 static void RAD_CameraControlClamp(RAD_CameraControl_t *control)

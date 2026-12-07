@@ -147,6 +147,14 @@ typedef struct
 /// RAD_IsoEntity_t.player fuer eine Figur ohne bekannten Besitzer.
 #define RAD_ISO_ENTITY_PLAYER_NONE (-1)
 
+///
+/// Die Farbe des Spielers an der Stelle "player" unter den Mitspielern
+/// (RAD_ClientWorldPlayerIndex) -- die seines Rings unter jeder Figur, mit
+/// dessen Deckkraft: der erste blau, der zweite gelb. false fuer eine Stelle
+/// ohne Farbe, auch RAD_ISO_ENTITY_PLAYER_NONE; dann bleibt "color" unberuehrt.
+///
+bool RAD_IsoPlayerColor(int32_t player, SDL_Color *color);
+
 
 ///
 /// Laesst die Figur den Weg (xs, ys) ablaufen, ab "now_ms", und auf (to_x, to_y)
@@ -223,7 +231,7 @@ bool RAD_IsoEntityHoldsPosition(const RAD_IsoEntity_t *entity);
 /// Ob auf die Figur zu warten ist, bevor die naechste Nachricht vom Server
 /// drankommt (RAD_IsoMapViewIsBusy): ein Zug, ein Schuss, eine Zerstoerung,
 /// ein Aufbau oder Abbau. Ein
-/// Zielen ohne Schuss ist die Vorschau aus dem Kontextmenue und zaehlt nicht.
+/// Zielen ohne Schuss (RAD_IsoMapViewAim) zaehlt nicht.
 ///
 bool RAD_IsoEntityIsBusy(const RAD_IsoEntity_t *entity);
 

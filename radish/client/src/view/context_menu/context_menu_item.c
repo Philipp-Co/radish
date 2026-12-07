@@ -1,4 +1,5 @@
 #include <radish/view/context_menu/context_menu_item.h>
+#include <radish/view/theme.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +11,7 @@
 #define RAD_CONTEXT_MENU_ITEM_SEGMENTS 32
 
 ///
-/// Wie ein Button im Frontend (frontend/src/styles.css): sein Kreis ist schwarz
+/// Wie ein Button im Frontend (view/theme.h): sein Kreis ist schwarz
 /// (--button-bg), unter der Maus oliv (--button-hover, button:hover), und sein
 /// Symbol hat die Farbe der Schrift (--heading). Am Rand ein Rahmen von
 /// RAD_CONTEXT_MENU_ITEM_BORDER Pixeln in --button-hover, auch unter der Maus --
@@ -18,12 +19,14 @@
 /// (RAD_ContextMenuItemSetHighlighted) ist er gold (--tile-hover) und sein Symbol
 /// schwarz, damit es darauf zu sehen ist -- das geht vor.
 ///
-#define RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR ((SDL_Color){ 0x00, 0x00, 0x00, 255 })  // --button-bg
-#define RAD_CONTEXT_MENU_ITEM_HOVER_COLOR ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })       // --button-hover
-#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR ((SDL_Color){ 0xcc, 0xa7, 0x00, 255 })   // --tile-hover
-#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR ((SDL_Color){ 0x00, 0x00, 0x00, 255 })
-#define RAD_CONTEXT_MENU_ITEM_ICON_COLOR ((SDL_Color){ 0xcc, 0xa3, 0x00, 255 })        // --heading
-#define RAD_CONTEXT_MENU_ITEM_BORDER_COLOR ((SDL_Color){ 0x66, 0x5b, 0x29, 255 })      // --button-hover
+#define RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR RAD_THEME_BUTTON_BG
+#define RAD_CONTEXT_MENU_ITEM_HOVER_COLOR RAD_THEME_BUTTON_HOVER
+#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR RAD_THEME_TILE_HOVER
+#define RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR RAD_THEME_BG
+#define RAD_CONTEXT_MENU_ITEM_ICON_COLOR RAD_THEME_HEADING
+#define RAD_CONTEXT_MENU_ITEM_BORDER_COLOR RAD_THEME_BUTTON_HOVER
+#define RAD_CONTEXT_MENU_ITEM_DIMMED_ICON_COLOR RAD_THEME_HEADING_DIMMED
+#define RAD_CONTEXT_MENU_ITEM_DIMMED_BORDER_COLOR RAD_THEME_BUTTON_HOVER_DIMMED
 #define RAD_CONTEXT_MENU_ITEM_BORDER 2.0f
 
 
@@ -34,7 +37,7 @@ struct RAD_ContextMenuItem
 {
     ///
     /// Wo er auf dem Ring steht, in Grad: 0 oben, im Uhrzeigersinn. Gelesen
-    /// wird das nur von der ContextMenuView.
+    /// wird das nur von aussen (RAD_ContextMenuItemAngle).
     ///
     float angle;
     float center_x;
@@ -54,6 +57,11 @@ struct RAD_ContextMenuItem
     bool highlighted;
 
     ///
+    /// Ob er gedaempft ist (RAD_ContextMenuItemSetDimmed).
+    ///
+    bool dimmed;
+
+    ///
     /// Ob die Maus ueber ihm ist (RAD_ContextMenuItemHandleMouseMotion).
     ///
     bool hovered;
@@ -66,6 +74,7 @@ static void RAD_ContextMenuItemFillRing(SDL_Renderer *renderer, float center_x, 
 static void RAD_ContextMenuItemFillLine(SDL_Renderer *renderer, const RAD_ContextMenuItem_t *item, float x1, float y1, float x2, float y2, float width, SDL_Color color);
 static void RAD_ContextMenuItemFillTriangle(SDL_Renderer *renderer, const RAD_ContextMenuItem_t *item, const float points[6], SDL_Color color);
 static void RAD_ContextMenuItemDrawIcon(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color);
+static void RAD_ContextMenuItemColors(const RAD_ContextMenuItem_t *item, SDL_Color *background, SDL_Color *icon, SDL_Color *border);
 
 
 RAD_ContextMenuItem_t* RAD_CreateContextMenuItem(float angle, int32_t radius)
@@ -84,6 +93,7 @@ RAD_ContextMenuItem_t* RAD_CreateContextMenuItem(float angle, int32_t radius)
         .scale = 1.0f,
         .action = RAD_CONTEXT_MENU_ITEM_ACTION_NONE,
         .highlighted = false,
+        .dimmed = false,
         .hovered = false
     };
 
@@ -135,6 +145,11 @@ void RAD_ContextMenuItemSetHighlighted(RAD_ContextMenuItem_t *item, bool highlig
     item->highlighted = highlighted;
 }
 
+void RAD_ContextMenuItemSetDimmed(RAD_ContextMenuItem_t *item, bool dimmed)
+{
+    item->dimmed = dimmed;
+}
+
 bool RAD_ContextMenuItemIsHovered(const RAD_ContextMenuItem_t *item)
 {
     return item->hovered;
@@ -168,22 +183,13 @@ bool RAD_ContextMenuItemHandleMouseButton(RAD_ContextMenuItem_t *item, const SDL
 ///
 /// Ein schwarzer Kreis mit olivem Rahmen, unter der Maus oliv, hervorgehoben
 /// gold, und darin das
-/// Symbol seiner Aktion in der Farbe der Schrift (RAD_ContextMenuItemDrawIcon). Den Blend-Modus setzt die
-/// ContextMenuView.
+/// Symbol seiner Aktion in der Farbe der Schrift (RAD_ContextMenuItemDrawIcon). Den Blend-Modus setzt der
+/// Aufrufer.
 ///
 void RAD_UpdateContextMenuItem(RAD_ContextMenuItem_t *item, SDL_Renderer *renderer)
 {
-    SDL_Color background = RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR;
-    SDL_Color icon = RAD_CONTEXT_MENU_ITEM_ICON_COLOR;
-    if(item->highlighted)
-    {
-        background = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR;
-        icon = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR;
-    }
-    else if(item->hovered)
-    {
-        background = RAD_CONTEXT_MENU_ITEM_HOVER_COLOR;
-    }
+    SDL_Color background, icon, border;
+    RAD_ContextMenuItemColors(item, &background, &icon, &border);
 
     const float radius = RAD_ContextMenuItemRadius(item);
     RAD_ContextMenuItemFillDisc(renderer, item->center_x, item->center_y, radius, background);
@@ -191,8 +197,32 @@ void RAD_UpdateContextMenuItem(RAD_ContextMenuItem_t *item, SDL_Renderer *render
     // Der Rahmen liegt innen am Rand, damit der Kreis nicht waechst; beim
     // Aufklappen ist er womoeglich kleiner als der Rahmen dick.
     const float inner = (radius > RAD_CONTEXT_MENU_ITEM_BORDER) ? radius - RAD_CONTEXT_MENU_ITEM_BORDER : 0.0f;
-    RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y, inner, radius, RAD_CONTEXT_MENU_ITEM_BORDER_COLOR);
+    RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y, inner, radius, border);
     RAD_ContextMenuItemDrawIcon(item, renderer, icon);
+}
+
+///
+/// Hervorgehoben geht vor gedaempft, gedaempft vor der Maus darueber.
+///
+static void RAD_ContextMenuItemColors(const RAD_ContextMenuItem_t *item, SDL_Color *background, SDL_Color *icon, SDL_Color *border)
+{
+    *background = RAD_CONTEXT_MENU_ITEM_BACKGROUND_COLOR;
+    *icon = RAD_CONTEXT_MENU_ITEM_ICON_COLOR;
+    *border = RAD_CONTEXT_MENU_ITEM_BORDER_COLOR;
+    if(item->highlighted)
+    {
+        *background = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_COLOR;
+        *icon = RAD_CONTEXT_MENU_ITEM_HIGHLIGHT_ICON_COLOR;
+    }
+    else if(item->dimmed)
+    {
+        *icon = RAD_CONTEXT_MENU_ITEM_DIMMED_ICON_COLOR;
+        *border = RAD_CONTEXT_MENU_ITEM_DIMMED_BORDER_COLOR;
+    }
+    else if(item->hovered)
+    {
+        *background = RAD_CONTEXT_MENU_ITEM_HOVER_COLOR;
+    }
 }
 
 
@@ -205,55 +235,80 @@ static float RAD_ContextMenuItemRadius(const RAD_ContextMenuItem_t *item)
     return (float)item->radius * item->scale;
 }
 
+static void RAD_ContextMenuItemDrawClose(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color)
+{
+    RAD_ContextMenuItemFillLine(renderer, item, -0.375f, -0.375f, 0.375f, 0.375f, 0.17f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.375f, -0.375f, -0.375f, 0.375f, 0.17f, color);
+}
+
+static void RAD_ContextMenuItemDrawDeploy(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color)
+{
+    const float head[6] = { -0.3f, 0.0f, 0.3f, 0.0f, 0.0f, 0.3f };
+    RAD_ContextMenuItemFillLine(renderer, item, 0.0f, -0.5f, 0.0f, 0.02f, 0.17f, color);
+    RAD_ContextMenuItemFillTriangle(renderer, item, head, color);
+    RAD_ContextMenuItemFillLine(renderer, item, -0.46f, 0.46f, 0.46f, 0.46f, 0.125f, color);
+}
+
+static void RAD_ContextMenuItemDrawMove(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color)
+{
+    RAD_ContextMenuItemFillLine(renderer, item, -0.46f, -0.33f, -0.08f, 0.0f, 0.15f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, -0.08f, 0.0f, -0.46f, 0.33f, 0.15f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.04f, -0.33f, 0.42f, 0.0f, 0.15f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.42f, 0.0f, 0.04f, 0.33f, 0.15f, color);
+}
+
+static void RAD_ContextMenuItemDrawAttack(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color)
+{
+    const float r = RAD_ContextMenuItemRadius(item);
+    RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y, 0.3f * r, 0.4f * r, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.0f, -0.58f, 0.0f, -0.2f, 0.1f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.0f, 0.2f, 0.0f, 0.58f, 0.1f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, -0.58f, 0.0f, -0.2f, 0.0f, 0.1f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.2f, 0.0f, 0.58f, 0.0f, 0.1f, color);
+    RAD_ContextMenuItemFillDisc(renderer, item->center_x, item->center_y, 0.07f * r, color);
+}
+
+static void RAD_ContextMenuItemDrawPrepared(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color)
+{
+    const float r = RAD_ContextMenuItemRadius(item);
+    RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y - 0.42f * r, 0.07f * r, 0.17f * r, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.0f, -0.25f, 0.0f, 0.5f, 0.13f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, -0.25f, -0.08f, 0.25f, -0.08f, 0.13f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.0f, 0.5f, -0.42f, 0.24f, 0.13f, color);
+    RAD_ContextMenuItemFillLine(renderer, item, 0.0f, 0.5f, 0.42f, 0.24f, 0.13f, color);
+}
+
 ///
-/// Zeichnet das Symbol seiner Aktion in "color", in Bruchteilen seines Radius
-/// um seinen Mittelpunkt -- (1, 1) ist rechts unten auf dem Rand:
+/// Die Symbole je Aktion, in Bruchteilen seines Radius um seinen Mittelpunkt --
+/// (1, 1) ist rechts unten auf dem Rand:
 ///
-///   CLOSE   ein Kreuz
-///   DEPLOY  ein Pfeil nach unten auf eine Linie: die Einheit wird abgesetzt
-///   MOVE    zwei Winkel nach rechts, ein Doppel-Chevron
-///   ATTACK  ein Fadenkreuz
+///   CLOSE     ein Kreuz
+///   DEPLOY    ein Pfeil nach unten auf eine Linie: die Einheit wird abgesetzt
+///   MOVE      zwei Winkel nach rechts, ein Doppel-Chevron
+///   ATTACK    ein Fadenkreuz
+///   PREPARED  ein Anker: die Einheit hat sich eingerichtet
 ///
 /// Ohne Aktion kein Symbol.
 ///
+typedef void (*RAD_ContextMenuItemIcon_t)(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color);
+static const RAD_ContextMenuItemIcon_t RAD_CONTEXT_MENU_ITEM_ICONS[] = {
+    [RAD_CONTEXT_MENU_ITEM_ACTION_NONE] = NULL,
+    [RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE] = RAD_ContextMenuItemDrawClose,
+    [RAD_CONTEXT_MENU_ITEM_ACTION_DEPLOY] = RAD_ContextMenuItemDrawDeploy,
+    [RAD_CONTEXT_MENU_ITEM_ACTION_MOVE] = RAD_ContextMenuItemDrawMove,
+    [RAD_CONTEXT_MENU_ITEM_ACTION_ATTACK] = RAD_ContextMenuItemDrawAttack,
+    [RAD_CONTEXT_MENU_ITEM_ACTION_PREPARED] = RAD_ContextMenuItemDrawPrepared
+};
+
+///
+/// Zeichnet das Symbol seiner Aktion in "color" (RAD_CONTEXT_MENU_ITEM_ICONS).
+///
 static void RAD_ContextMenuItemDrawIcon(const RAD_ContextMenuItem_t *item, SDL_Renderer *renderer, SDL_Color color)
 {
-    const float r = RAD_ContextMenuItemRadius(item);
-
-    switch(item->action)
+    const RAD_ContextMenuItemIcon_t icon = RAD_CONTEXT_MENU_ITEM_ICONS[item->action];
+    if(icon != NULL)
     {
-        case RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE:
-            RAD_ContextMenuItemFillLine(renderer, item, -0.375f, -0.375f, 0.375f, 0.375f, 0.17f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, 0.375f, -0.375f, -0.375f, 0.375f, 0.17f, color);
-            break;
-
-        case RAD_CONTEXT_MENU_ITEM_ACTION_DEPLOY:
-        {
-            const float head[6] = { -0.3f, 0.0f, 0.3f, 0.0f, 0.0f, 0.3f };
-            RAD_ContextMenuItemFillLine(renderer, item, 0.0f, -0.5f, 0.0f, 0.02f, 0.17f, color);
-            RAD_ContextMenuItemFillTriangle(renderer, item, head, color);
-            RAD_ContextMenuItemFillLine(renderer, item, -0.46f, 0.46f, 0.46f, 0.46f, 0.125f, color);
-            break;
-        }
-
-        case RAD_CONTEXT_MENU_ITEM_ACTION_MOVE:
-            RAD_ContextMenuItemFillLine(renderer, item, -0.46f, -0.33f, -0.08f, 0.0f, 0.15f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, -0.08f, 0.0f, -0.46f, 0.33f, 0.15f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, 0.04f, -0.33f, 0.42f, 0.0f, 0.15f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, 0.42f, 0.0f, 0.04f, 0.33f, 0.15f, color);
-            break;
-
-        case RAD_CONTEXT_MENU_ITEM_ACTION_ATTACK:
-            RAD_ContextMenuItemFillRing(renderer, item->center_x, item->center_y, 0.3f * r, 0.4f * r, color);
-            RAD_ContextMenuItemFillLine(renderer, item, 0.0f, -0.58f, 0.0f, -0.2f, 0.1f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, 0.0f, 0.2f, 0.0f, 0.58f, 0.1f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, -0.58f, 0.0f, -0.2f, 0.0f, 0.1f, color);
-            RAD_ContextMenuItemFillLine(renderer, item, 0.2f, 0.0f, 0.58f, 0.0f, 0.1f, color);
-            RAD_ContextMenuItemFillDisc(renderer, item->center_x, item->center_y, 0.07f * r, color);
-            break;
-
-        case RAD_CONTEXT_MENU_ITEM_ACTION_NONE:
-            break;
+        icon(item, renderer, color);
     }
 }
 
@@ -292,7 +347,7 @@ static void RAD_ContextMenuItemFillDisc(SDL_Renderer *renderer, float center_x, 
 ///
 /// Ein gefuellter Ring zwischen "inner_radius" und "outer_radius" aus
 /// RAD_CONTEXT_MENU_ITEM_SEGMENTS Vierecken, je zwei Dreiecke, in einem Aufruf
-/// von SDL_RenderGeometry -- wie RAD_ContextMenuViewFillRing.
+/// von SDL_RenderGeometry.
 ///
 static void RAD_ContextMenuItemFillRing(SDL_Renderer *renderer, float center_x, float center_y, float inner_radius, float outer_radius, SDL_Color color)
 {

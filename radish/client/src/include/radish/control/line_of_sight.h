@@ -9,7 +9,7 @@
 /// Die Sichtlinie beim Angriff, nachgerechnet im Client: dieselbe Regel wie
 /// RAD_GameHasLineOfSight im Spiel (radish/game/src/control/attack_unit.c), damit
 /// die Zielwahl nur markiert, was der Server annimmt
-/// (view/context_menu/context_menu_view.c). Wer die eine Seite aendert, aendert
+/// (control/attack_target.h). Wer die eine Seite aendert, aendert
 /// die andere mit -- wie bei den Wegkosten (control/terrain.h).
 ///
 /// **Die Regel:** die Linie laeuft von der Mitte des einen Feldes zur Mitte des

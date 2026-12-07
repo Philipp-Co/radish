@@ -1,10 +1,14 @@
 #include <radish/view/view.h>
 #include <radish/view/iso_map_view.h>
 #include <radish/view/unit_info_view.h>
-#include <radish/view/context_menu/context_menu_view.h>
+#include <radish/view/attack_view.h>
+#include <radish/view/deployment_view.h>
+#include <radish/view/move_view.h>
+#include <radish/view/unit_status_view.h>
 #include <radish/view/debug/debug_view.h>
 #include <radish/view/end_turn_view.h>
 #include <radish/view/camera_control.h>
+#include <radish/control/deploy_target.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,11 +55,18 @@
 #define RAD_VIEW_MAX_UPDATE_DELAY_MS 5000
 
 ///
-/// Groesse der UnitDeploymentView der ContextMenuView (view/view.h): so breit,
-/// in Pixeln, hoechstens so breit wie die Zeichenflaeche, und so hoch wie ein
-/// Drittel davon.
+/// Groesse der Liste der DeploymentView (view/view.h): so breit, in Pixeln,
+/// hoechstens so breit wie die Zeichenflaeche, und so hoch wie ein Drittel
+/// davon.
 ///
 #define RAD_VIEW_UNIT_DEPLOYMENT_WIDTH 200
+
+///
+/// Der Knopf der DeploymentView: Radius und Abstand zum linken und unteren
+/// Rand, in Pixeln.
+///
+#define RAD_VIEW_DEPLOYMENT_RADIUS 48
+#define RAD_VIEW_DEPLOYMENT_MARGIN 16
 
 ///
 /// Id eines Elements, das es auf keiner Seite gibt: das Ziel fuer SDLs
@@ -65,11 +76,6 @@
 ///
 #define RAD_VIEW_NO_KEYBOARD_ELEMENT "radish-no-keyboard"
 
-///
-/// Groesse der ContextMenuView (view/view.h): Radius des Rings, in Pixeln.
-/// Ihre Eintraege legt sie selbst an (view/context_menu/context_menu_view.h).
-///
-#define RAD_VIEW_CONTEXT_MENU_RADIUS 200
 
 
 ///
@@ -124,7 +130,10 @@ struct RAD_RootView
     RAD_Font_t *info_font;
     RAD_IsoMapView_t *iso_map_view;
     RAD_UnitInfoView_t *unit_info_view;
-    RAD_ContextMenuView_t *context_menu_view;
+    RAD_MoveView_t *move_view;
+    RAD_AttackView_t *attack_view;
+    RAD_UnitStatusView_t *unit_status_view;
+    RAD_DeploymentView_t *deployment_view;
     RAD_DebugView_t *debug_view;
     RAD_EndTurnView_t *end_turn_view;
 
@@ -142,25 +151,14 @@ struct RAD_RootView
     RAD_CameraControl_t camera_control;
 
     ///
-    /// Gehoeren dem Aufrufer (view/view.h, RAD_CreateView).
+    /// Woher die eigene Aufstellzone kommt: die eigene Spieler-Id aus der Session,
+    /// die Zone aus der Welt. Gehoeren dem Aufrufer.
     ///
-    RAD_IsoMap_t *map;
-
-    ///
-    /// Die Verbindung zum Backend: die RootView liest daraus die eigene
-    /// Spieler-Id (RAD_ViewHandleLeftClick), die ContextMenuView schickt
-    /// darueber Kommandos. Gehoert dem Aufrufer.
-    ///
-    RAD_IoNetSession_t *session;
-
-    ///
-    /// Woher die Reserve des eigenen Spielers kommt (RAD_ViewHandleLeftClick).
-    /// Gehoert dem Aufrufer.
-    ///
+    const RAD_IoNetSession_t *session;
     const RAD_ClientWorld_t *world;
 
     ///
-    /// Das Feld unter dem Mauszeiger (model/focus.h); die IsoMapView schreibt
+    /// Das Feld unter dem Mauszeiger (view/focus.h); die IsoMapView schreibt
     /// es, die RootView liest daraus die Einheit fuer die UnitInfoView
     /// (RAD_ViewHoveredUnit). Gehoert dem Aufrufer.
     ///
@@ -178,10 +176,16 @@ struct RAD_RootView
 
 
 static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event);
+static void RAD_ViewObserveWorld(RAD_RootView_t *view);
 static void RAD_ViewHandleMouseMotion(RAD_RootView_t *view, const SDL_MouseMotionEvent *motion);
+static bool RAD_ViewHandleMouseButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
+static void RAD_ViewHandleClick(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
+static void RAD_ViewHandleRightClick(RAD_RootView_t *view);
+static bool RAD_ViewGameViewsComplete(const RAD_RootView_t *view);
+static bool RAD_ViewHandleDeploymentButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
+static bool RAD_ViewCreateGameViews(RAD_RootView_t *view, int32_t drawable_width, int32_t drawable_height,
+                                RAD_IoNetSession_t *session, RAD_IsoMap_t *map, const RAD_ClientWorld_t *world);
 static void RAD_ViewHandleLeftClick(RAD_RootView_t *view);
-static bool RAD_ViewPlaceContextMenu(RAD_RootView_t *view);
-static void RAD_ViewUpdateContextMenu(RAD_RootView_t *view);
 static const RAD_ClientUnit_t* RAD_ViewHoveredUnit(const RAD_RootView_t *view);
 static void RAD_ViewSyncUnitInfo(RAD_RootView_t *view);
 static void RAD_ViewShowUnit(RAD_RootView_t *view, const RAD_ClientUnit_t *unit);
@@ -189,8 +193,6 @@ static void RAD_ViewFillUnitInfo(RAD_UnitInfoView_t *unit_info_view, const RAD_C
 static bool RAD_ViewSameLoadout(const RAD_ClientMember_t *a, const RAD_ClientMember_t *b);
 static void RAD_ViewOnShownUnitChanged(void *user_argument, const RAD_ClientUnit_t *unit);
 static void RAD_ViewOnShownUnitRemoved(void *user_argument, const RAD_ClientUnit_t *unit);
-static void RAD_ViewOnAim(void *user_argument, RAD_NetEntityId_t unit, int32_t x, int32_t y);
-static void RAD_ViewOnReleaseAim(void *user_argument, RAD_NetEntityId_t unit);
 static void RAD_ViewMeasureFps(RAD_ViewFpsMetric_t *fps, RAD_DebugView_t *debug_view);
 static void RAD_ViewStartUpdateTimeMeasurement(RAD_ViewUpdateTimeMetric_t *update_time);
 static void RAD_ViewEndUpdateTimeMeasurement(RAD_ViewUpdateTimeMetric_t *update_time, RAD_DebugView_t *debug_view);
@@ -222,7 +224,10 @@ RAD_RootView_t* RAD_CreateView(
         .info_font = NULL,
         .iso_map_view = NULL,
         .unit_info_view = NULL,
-        .context_menu_view = NULL,
+        .move_view = NULL,
+        .attack_view = NULL,
+        .unit_status_view = NULL,
+        .deployment_view = NULL,
         .debug_view = NULL,
         .end_turn_view = NULL,
         .debug_metrics = {
@@ -230,7 +235,6 @@ RAD_RootView_t* RAD_CreateView(
             .update_time = { .interval_start = 0, .start = 0, .total = 0, .count = 0, .max_start = 0, .max = 0 }
         },
         .unit_info_visible = true,
-        .map = map,
         .session = session,
         .world = world,
         .focus = focus,
@@ -283,6 +287,7 @@ RAD_RootView_t* RAD_CreateView(
     SDL_GetWindowSizeInPixels(view->window, &drawable_width, &drawable_height);
 
     view->camera_control = RAD_CreateCameraControl(map, drawable_width, drawable_height);
+    RAD_ViewObserveWorld(view);
 
     view->iso_map_view = RAD_CreateIsoMapView(0, 0, drawable_width, drawable_height, map, world, focus, session);
     if(view->iso_map_view == NULL)
@@ -327,33 +332,11 @@ RAD_RootView_t* RAD_CreateView(
         return NULL;
     }
 
-    // Wo sie steht, setzt RAD_UpdateView jeden Frame neu (RAD_ViewUpdateContextMenu).
-    // Ihre UnitDeploymentView ist ein Drittel so hoch wie die Zeichenflaeche.
-    const int32_t unit_deployment_width = (drawable_width >= RAD_VIEW_UNIT_DEPLOYMENT_WIDTH) ? RAD_VIEW_UNIT_DEPLOYMENT_WIDTH : drawable_width;
-    view->context_menu_view = RAD_CreateContextMenuView(
-        0,
-        0,
-        RAD_VIEW_CONTEXT_MENU_RADIUS,
-        view->font,
-        unit_deployment_width,
-        drawable_height / 3,
-        session,
-        map,
-        world
-    );
-    if(view->context_menu_view == NULL)
+    if(!RAD_ViewCreateGameViews(view, drawable_width, drawable_height, session, map, world))
     {
-        printf("Keine ContextMenuView\n");
         RAD_DestroyView(&view);
         return NULL;
     }
-    RAD_ContextMenuViewSetColor(view->context_menu_view, (SDL_Color){ 96, 96, 96, 160 });
-    // Waehlt der Spieler ein Ziel, richtet die IsoMapView den Turm darauf.
-    RAD_ContextMenuViewSetAiming(view->context_menu_view, (RAD_ContextMenuViewAiming_t){
-        .user_argument = view->iso_map_view,
-        .aim = RAD_ViewOnAim,
-        .release = RAD_ViewOnReleaseAim
-    });
 
     // In der linken oberen Ecke, hoechstens so breit wie die Zeichenflaeche;
     // die Hoehe folgt ihrem Inhalt.
@@ -393,16 +376,17 @@ void RAD_DestroyView(RAD_RootView_t **view)
     {
         RAD_DestroyDebugView(&v->debug_view);
     }
-    if(v->context_menu_view != NULL)
-    {
-        RAD_DestroyContextMenuView(&v->context_menu_view);
-    }
+    RAD_DestroyMoveView(&v->move_view);
+    RAD_DestroyAttackView(&v->attack_view);
+    RAD_DestroyUnitStatusView(&v->unit_status_view);
+    RAD_DestroyDeploymentView(&v->deployment_view);
     if(v->end_turn_view != NULL)
     {
         RAD_DestroyEndTurnView(&v->end_turn_view);
     }
-    // Die Welt lebt laenger: ohne Abmelden riefe die Einheit spaeter eine
-    // RootView, die es nicht mehr gibt.
+    // Die Welt lebt laenger: ohne Abmelden riefen sie und die Einheit spaeter
+    // eine RootView, die es nicht mehr gibt.
+    RAD_ClientWorldUnsubscribe(v->world, v);
     RAD_ViewShowUnit(v, NULL);
     if(v->unit_info_view != NULL)
     {
@@ -450,14 +434,19 @@ void RAD_UpdateView(RAD_RootView_t *view)
     SDL_RenderClear(view->renderer);
     RAD_UpdateIsoMapView(view->iso_map_view, view->renderer);
     // Weg und Reichweite liegen auf der Karte, unter allem anderen.
-    RAD_UpdateContextMenuViewOverlay(view->context_menu_view, view->renderer);
+    RAD_UpdateMoveViewOverlay(view->move_view, view->renderer);
+    RAD_UpdateAttackViewOverlay(view->attack_view, view->renderer);
+    RAD_UpdateDeploymentViewOverlay(view->deployment_view, view->renderer);
+    RAD_UpdateUnitStatusView(view->unit_status_view, view->renderer);
+    RAD_UpdateMoveView(view->move_view, view->renderer);
+    RAD_UpdateAttackView(view->attack_view, view->renderer);
     RAD_ViewSyncUnitInfo(view);
     if(view->unit_info_visible && view->shown_unit != NULL)
     {
         RAD_UpdateUnitInfoView(view->unit_info_view, view->renderer);
     }
     RAD_UpdateEndTurnView(view->end_turn_view, view->renderer);
-    RAD_ViewUpdateContextMenu(view);
+    RAD_UpdateDeploymentView(view->deployment_view, view->renderer);
     RAD_UpdateDebugView(view->debug_view, view->renderer);
     SDL_RenderPresent(view->renderer);
 
@@ -491,31 +480,22 @@ const RAD_Font_t* RAD_ViewFont(const RAD_RootView_t *view)
 ///
 static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event)
 {
-    // Zuerst die Kamera: die rechte Maustaste gehoert ihr.
+    // Zuerst die Kamera: die rechte Maustaste gehoert ihr, ausser einem
+    // Rechtsklick ohne Ziehen.
     if(RAD_CameraControlHandleEvent(&view->camera_control, event))
     {
         return;
     }
 
-    // Dann die ContextMenuView: sie liegt ueber allem. Was einen ihrer
-    // Eintraege oder ihre UnitDeploymentView trifft, gehoert ihr.
     if((event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP)
-       && RAD_ViewPlaceContextMenu(view)
-       && RAD_ContextMenuViewHandleMouseButton(view->context_menu_view, &event->button))
+       && RAD_ViewHandleMouseButton(view, &event->button))
     {
         return;
     }
 
-    // Dann die EndTurnView: was ihre Flaeche trifft, waehlt kein Feld aus.
-    if((event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP)
-       && RAD_EndTurnViewHandleMouseButton(view->end_turn_view, &event->button))
+    if(event->type == SDL_MOUSEBUTTONUP)
     {
-        return;
-    }
-
-    if(event->type == SDL_MOUSEBUTTONUP && event->button.button == SDL_BUTTON_LEFT)
-    {
-        RAD_ViewHandleLeftClick(view);
+        RAD_ViewHandleClick(view, &event->button);
     }
     else if(event->type == SDL_MOUSEMOTION)
     {
@@ -531,20 +511,19 @@ static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event)
 }
 
 ///
-/// Eine Mausbewegung aus RAD_ViewHandleEvent: geht zuerst an die EndTurnView,
-/// fuer ihr Mouse-Over -- die nimmt sie nicht fuer sich --, dann an die
-/// ContextMenuView, wenn sie zu sehen ist, und, wenn die sie nicht nimmt, an
-/// die IsoMapView.
-/// Ueber einem Eintrag der ContextMenuView sieht die IsoMapView sie also auch,
-/// ueber ihrer UnitDeploymentView oder waehrend die gezogen wird nicht. Die
-/// Kamera-Steuerung hat sie vorher gesehen, auch waehrend sie die Kamera
+/// Eine Mausbewegung aus RAD_ViewHandleEvent: geht zuerst an die EndTurnView
+/// und die Knoepfe zum Abbrechen von MoveView und AttackView, fuer ihr
+/// Mouse-Over -- die nehmen sie nicht fuer sich --, dann an die DeploymentView
+/// und, wenn deren Liste sie nicht nimmt, an die IsoMapView.
+/// Die Kamera-Steuerung hat sie vorher gesehen, auch waehrend sie die Kamera
 /// zieht.
 ///
 static void RAD_ViewHandleMouseMotion(RAD_RootView_t *view, const SDL_MouseMotionEvent *motion)
 {
     RAD_EndTurnViewHandleMouseMotion(view->end_turn_view, motion);
-    if(RAD_ViewPlaceContextMenu(view)
-       && RAD_ContextMenuViewHandleMouseMotion(view->context_menu_view, motion))
+    RAD_MoveViewHandleMouseMotion(view->move_view, motion);
+    RAD_AttackViewHandleMouseMotion(view->attack_view, motion);
+    if(RAD_DeploymentViewHandleMouseMotion(view->deployment_view, motion))
     {
         return;
     }
@@ -552,58 +531,166 @@ static void RAD_ViewHandleMouseMotion(RAD_RootView_t *view, const SDL_MouseMotio
 }
 
 ///
-/// Das Loslassen der linken Maustaste aus RAD_ViewHandleEvent. Meldet der
-/// ContextMenuView das angeklickte Feld -- das im Fokus, die Maus steht ja
-/// darauf (RAD_ViewHandleMouseMotion), NULL neben den Feldern. Ob sie sich
-/// oeffnet oder schliesst, entscheidet ihre Zustandsmaschine
-/// (view/context_menu/context_menu_state_machine.h), ebenso, welche Eintraege
-/// sie zeigt und ueber welchem Feld sie steht. Oeffnet sie sich, gibt die
-/// RootView ihr die Reserve.
+/// Das Loslassen einer Maustaste aus RAD_ViewHandleEvent, das niemand genommen
+/// hat: ein Links- oder Rechtsklick auf das Feld im Fokus.
 ///
-static void RAD_ViewHandleLeftClick(RAD_RootView_t *view)
+static void RAD_ViewHandleClick(RAD_RootView_t *view, const SDL_MouseButtonEvent *button)
 {
-    RAD_ContextMenuView_t *menu = view->context_menu_view;
-    const RAD_ClientTile_t *tile = view->focus->tile;
-
-    const bool was_active = RAD_ContextMenuViewIsActive(menu);
-    RAD_ContextMenuViewOnTileSelected(menu, tile);
-    if(!was_active && RAD_ContextMenuViewIsActive(menu))
+    if(button->button == SDL_BUTTON_LEFT)
     {
-        // Die Reserve des eigenen Spielers; NULL, solange der Server keine
-        // Einheit von ihm geschickt hat. Neu geholt bei jedem Oeffnen.
-        RAD_ContextMenuViewSetReserve(menu,
-                                      RAD_ClientWorldReserve(view->world, view->session->own_player_id),
-                                      RAD_ClientWorldUnits(view->world));
+        RAD_ViewHandleLeftClick(view);
+    }
+    else if(button->button == SDL_BUTTON_RIGHT)
+    {
+        RAD_ViewHandleRightClick(view);
     }
 }
 
 ///
-/// Setzt die ContextMenuView mittig ueber ihr Feld
-/// (RAD_ContextMenuViewAnchorTile), samt Kamera -- sie wandert also mit, wenn die Kamera sich bewegt. false,
-/// wenn sie nicht zu sehen ist: unsichtbar (RAD_ContextMenuViewIsVisible) und
-/// nicht mehr schrumpfend,
-/// oder ihr Feld wird nicht (mehr) gezeichnet; dann bleibt sie, wo sie war,
-/// und bekommt weder Ereignisse noch wird sie gezeichnet. Sichtbar bleibt sie
-/// dabei.
+/// Ein Linksklick: das angeklickte Feld -- das im Fokus, die Maus steht ja
+/// darauf (RAD_ViewHandleMouseMotion), NULL neben den Feldern -- geht an die
+/// DeploymentView, wenn sie offen ist, sonst an die AttackView, wenn sie eine
+/// Einheit gewaehlt hat, sonst an die MoveView.
 ///
-/// Vor jedem Ereignis und jedem Zeichnen zu rufen: die Kamera kann sich
-/// dazwischen bewegt haben.
-///
-static bool RAD_ViewPlaceContextMenu(RAD_RootView_t *view)
+static void RAD_ViewHandleLeftClick(RAD_RootView_t *view)
 {
-    int32_t tile_x = 0, tile_y = 0, center_x = 0, center_y = 0;
-    if(!RAD_ContextMenuViewAnchorTile(view->context_menu_view, &tile_x, &tile_y)
-       || !RAD_IsoMapTileScreenCenter(view->map, tile_x, tile_y, &center_x, &center_y))
+    if(RAD_DeploymentViewIsOpen(view->deployment_view))
+    {
+        RAD_DeploymentViewOnTileSelected(view->deployment_view, view->focus->tile);
+        return;
+    }
+    if(RAD_AttackViewIsActive(view->attack_view))
+    {
+        RAD_AttackViewOnTileSelected(view->attack_view, view->focus->tile);
+        return;
+    }
+    RAD_MoveViewOnTileSelected(view->move_view, view->focus->tile);
+}
+
+///
+/// Ein Rechtsklick ohne Ziehen: steht auf dem Feld im Fokus eine eigene Einheit,
+/// die angreifen darf, beginnt die AttackView mit ihr -- ein Zug, der gerade
+/// zusammengeklickt wird, ist dann verworfen, eine offene DeploymentView
+/// geschlossen.
+///
+static void RAD_ViewHandleRightClick(RAD_RootView_t *view)
+{
+    if(RAD_AttackViewStart(view->attack_view, view->focus->tile))
+    {
+        RAD_MoveViewCancel(view->move_view);
+        RAD_DeploymentViewClose(view->deployment_view);
+    }
+}
+
+///
+/// Ein Maustasten-Ereignis aus RAD_ViewHandleEvent: an DeploymentView,
+/// EndTurnView und die Knoepfe zum Abbrechen von MoveView und AttackView -- in
+/// der Reihenfolge, in der sie uebereinander liegen. true, wenn eine es genommen
+/// hat; dann waehlt es kein Feld aus.
+///
+static bool RAD_ViewHandleMouseButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button)
+{
+    return RAD_ViewHandleDeploymentButton(view, button) || RAD_EndTurnViewHandleMouseButton(view->end_turn_view, button)
+           || RAD_MoveViewHandleMouseButton(view->move_view, button) || RAD_AttackViewHandleMouseButton(view->attack_view, button);
+}
+
+///
+/// Gibt "button" an die DeploymentView. Oeffnet sie sich damit, sind ein Zug oder
+/// ein Angriff, die gerade ausgewaehlt werden, verworfen: Feldauswahl und
+/// Markierung gehoeren dann ihr.
+///
+static bool RAD_ViewHandleDeploymentButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button)
+{
+    const bool was_open = RAD_DeploymentViewIsOpen(view->deployment_view);
+    if(!RAD_DeploymentViewHandleMouseButton(view->deployment_view, button))
     {
         return false;
     }
-
-    RAD_ContextMenuViewSetCenter(view->context_menu_view, center_x, center_y);
+    if(!was_open && RAD_DeploymentViewIsOpen(view->deployment_view))
+    {
+        RAD_MoveViewCancel(view->move_view);
+        RAD_AttackViewCancel(view->attack_view);
+    }
     return true;
 }
 
 ///
-/// Die Einheit auf dem Feld unter dem Mauszeiger (model/focus.h); NULL, wenn
+/// Legt MoveView, AttackView, DeploymentView und UnitStatusView an. false, wenn
+/// eine fehlt -- was schon angelegt ist, baut RAD_DestroyView ab.
+///
+static bool RAD_ViewCreateGameViews(RAD_RootView_t *view, int32_t drawable_width, int32_t drawable_height,
+                                RAD_IoNetSession_t *session, RAD_IsoMap_t *map, const RAD_ClientWorld_t *world)
+{
+    view->move_view = RAD_CreateMoveView(world, session, map);
+    view->attack_view = RAD_CreateAttackView(world, session, map);
+    view->unit_status_view = RAD_CreateUnitStatusView(map, world, session);
+
+    // Unten links, die Liste darueber ein Drittel so hoch wie die Zeichenflaeche.
+    const int32_t list_width = (drawable_width >= RAD_VIEW_UNIT_DEPLOYMENT_WIDTH) ? RAD_VIEW_UNIT_DEPLOYMENT_WIDTH : drawable_width;
+    view->deployment_view = RAD_CreateDeploymentView(
+        RAD_VIEW_DEPLOYMENT_MARGIN + RAD_VIEW_DEPLOYMENT_RADIUS,
+        drawable_height - RAD_VIEW_DEPLOYMENT_MARGIN - RAD_VIEW_DEPLOYMENT_RADIUS,
+        RAD_VIEW_DEPLOYMENT_RADIUS,
+        list_width,
+        drawable_height / 3,
+        view->font,
+        world,
+        session,
+        map
+    );
+    if(!RAD_ViewGameViewsComplete(view))
+    {
+        printf("Keine MoveView, AttackView, DeploymentView oder UnitStatusView\n");
+        return false;
+    }
+    return true;
+}
+
+static bool RAD_ViewGameViewsComplete(const RAD_RootView_t *view)
+{
+    return view->move_view != NULL && view->attack_view != NULL && view->deployment_view != NULL
+           && view->unit_status_view != NULL;
+}
+
+///
+/// Die Aufstellzone eines Spielers ist da: ist es die eigene, kommt die Kamera
+/// auf ihre Mitte (RAD_ControlDeployZoneCenter). Bis dahin steht sie, wo sie
+/// angelegt wurde; danach fuehrt der Spieler sie selbst.
+///
+static void RAD_ViewOnDeployZoneChanged(void *user_argument, const RAD_ClientWorld_t *world,
+                                        const RAD_ClientDeployZone_t *zone)
+{
+    RAD_RootView_t *view = (RAD_RootView_t*)user_argument;
+    float grid_x = 0.0f, grid_y = 0.0f;
+    if((zone->owner != (RAD_ClientPlayerId_t)view->session->own_player_id)
+       || !RAD_ControlDeployZoneCenter(world, zone->owner, &grid_x, &grid_y))
+    {
+        return;
+    }
+
+    float screen_x = 0.0f, screen_y = 0.0f;
+    RAD_IsoMapGridScreen(view->camera_control.map, grid_x, grid_y, &screen_x, &screen_y);
+    RAD_CameraControlCenterOn(&view->camera_control, (int32_t)screen_x, (int32_t)screen_y);
+    printf("Kamera auf die Mitte der Aufstellzone (%.1f, %.1f)\n", (double)grid_x, (double)grid_y);
+}
+
+///
+/// Meldet die RootView an der Welt an: an der eigenen Aufstellzone haengt die
+/// Kamera (RAD_ViewOnDeployZoneChanged).
+///
+static void RAD_ViewObserveWorld(RAD_RootView_t *view)
+{
+    if(!RAD_ClientWorldSubscribe(view->world, (RAD_ClientWorldObserver_t){
+        .user_argument = view,
+        .deploy_zone_changed = RAD_ViewOnDeployZoneChanged
+    }))
+    {
+        printf("Welt nicht beobachtbar, die Kamera bleibt am Ursprung\n");
+    }
+}
+
+///
+/// Die Einheit auf dem Feld unter dem Mauszeiger (view/focus.h); NULL, wenn
 /// nichts im Fokus steht oder dort keine Einheit steht.
 ///
 static const RAD_ClientUnit_t* RAD_ViewHoveredUnit(const RAD_RootView_t *view)
@@ -659,21 +746,6 @@ static void RAD_ViewShowUnit(RAD_RootView_t *view, const RAD_ClientUnit_t *unit)
             .removed = RAD_ViewOnShownUnitRemoved
         });
     }
-}
-
-//
-// Zielen aus der ContextMenuView (RAD_ContextMenuViewAiming_t). "user_argument"
-// ist die IsoMapView.
-//
-
-static void RAD_ViewOnAim(void *user_argument, RAD_NetEntityId_t unit, int32_t x, int32_t y)
-{
-    RAD_IsoMapViewAim((RAD_IsoMapView_t*)user_argument, unit, x, y);
-}
-
-static void RAD_ViewOnReleaseAim(void *user_argument, RAD_NetEntityId_t unit)
-{
-    RAD_IsoMapViewReleaseAim((RAD_IsoMapView_t*)user_argument, unit);
 }
 
 static void RAD_ViewOnShownUnitChanged(void *user_argument, const RAD_ClientUnit_t *unit)
@@ -808,17 +880,6 @@ static bool RAD_ViewSameLoadout(const RAD_ClientMember_t *a, const RAD_ClientMem
         }
     }
     return true;
-}
-
-///
-/// Zeichnet die ContextMenuView, wenn sie zu sehen ist (RAD_ViewPlaceContextMenu).
-///
-static void RAD_ViewUpdateContextMenu(RAD_RootView_t *view)
-{
-    if(RAD_ViewPlaceContextMenu(view))
-    {
-        RAD_UpdateContextMenuView(view->context_menu_view, view->renderer);
-    }
 }
 
 

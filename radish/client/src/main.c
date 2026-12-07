@@ -18,8 +18,8 @@
 #include <radish/io/net_request.h>
 #include <radish/io/net_session.h>
 #include <radish/io/net_event_manager.h>
-#include <radish/model/focus.h>
 #include <radish/model/world.h>
+#include <radish/view/focus.h>
 #include <radish/view/view.h>
 
 ///
@@ -68,7 +68,7 @@ static RAD_IsoMap_t *map = NULL;
 static RAD_ClientWorld_t world;
 
 ///
-/// Was gerade im Fokus steht (model/focus.h). Schreibt die IsoMapView, liest
+/// Was gerade im Fokus steht (view/focus.h). Schreibt die IsoMapView, liest
 /// die RootView fuer die UnitInfoView; anfangs nichts.
 ///
 static RAD_ClientFocus_t focus = { .tile = NULL };

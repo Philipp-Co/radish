@@ -33,6 +33,25 @@ void test_animation_faehrt_nur_waehrend_einer_fahrt(void);
 void test_animation_auf_der_stelle_faehrt_nicht(void);
 void test_animation_feuert_waehrend_des_haltens(void);
 
+void test_reach_zaehlt_schritte_und_kosten_zusammen(void);
+void test_reach_meidet_besetzte_unbegehbare_unbekannte_und_eigene_felder(void);
+void test_reach_weg_zum_feld_ist_der_guenstigste(void);
+void test_reach_weg_zum_feld_passt_in_die_schritte(void);
+void test_reach_ziehen_darf_nur_eigene_einheit_am_eigenen_zug(void);
+
+void test_attack_waffe_mit_vorbereitung_zaehlt_erst_vorbereitet(void);
+void test_attack_ziel_nennt_den_grund(void);
+void test_attack_angreifen_darf_nur_eigene_einheit_am_eigenen_zug(void);
+void test_attack_einheit_als_ziel_braucht_eine_einheit(void);
+
+void test_deploy_ziel_nennt_den_grund(void);
+void test_deploy_nur_am_eigenen_zug_mit_reserve(void);
+void test_deploy_mitte_der_aufstellzone(void);
+
+void test_home_edge_folgt_der_aufstellzone(void);
+
+void test_world_aufstellzone_meldet_nur_aenderungen(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -65,5 +84,24 @@ int main(void)
     RUN_TEST(test_animation_faehrt_nur_waehrend_einer_fahrt);
     RUN_TEST(test_animation_auf_der_stelle_faehrt_nicht);
     RUN_TEST(test_animation_feuert_waehrend_des_haltens);
+
+    RUN_TEST(test_reach_zaehlt_schritte_und_kosten_zusammen);
+    RUN_TEST(test_reach_meidet_besetzte_unbegehbare_unbekannte_und_eigene_felder);
+    RUN_TEST(test_reach_weg_zum_feld_ist_der_guenstigste);
+    RUN_TEST(test_reach_weg_zum_feld_passt_in_die_schritte);
+    RUN_TEST(test_reach_ziehen_darf_nur_eigene_einheit_am_eigenen_zug);
+
+    RUN_TEST(test_attack_waffe_mit_vorbereitung_zaehlt_erst_vorbereitet);
+    RUN_TEST(test_attack_ziel_nennt_den_grund);
+    RUN_TEST(test_attack_angreifen_darf_nur_eigene_einheit_am_eigenen_zug);
+    RUN_TEST(test_attack_einheit_als_ziel_braucht_eine_einheit);
+
+    RUN_TEST(test_deploy_ziel_nennt_den_grund);
+    RUN_TEST(test_deploy_nur_am_eigenen_zug_mit_reserve);
+    RUN_TEST(test_deploy_mitte_der_aufstellzone);
+
+    RUN_TEST(test_home_edge_folgt_der_aufstellzone);
+
+    RUN_TEST(test_world_aufstellzone_meldet_nur_aenderungen);
     return UNITY_END();
 }
