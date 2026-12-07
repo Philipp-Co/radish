@@ -53,9 +53,11 @@
 /// dem Schuss, der sie getroffen hat, zeigt sie DESTROYED, das letzte Bild
 /// bleibt kurz stehen, dann verschwindet sie.
 ///
-/// **Die Heimatkanten markiert sie** (view/home_edges.h): aussen an der Kante der
-/// Welt, an der ein Spieler zu Hause ist, ein Band in seiner Farbe -- zur
-/// Orientierung. Es kommt vor der Karte, alles auf ihr liegt darueber.
+/// **Die Heimatkanten markiert sie** (view/home_edges.h): an der Kante der Welt,
+/// an der ein Spieler zu Hause ist, ein Band in seiner Farbe auf den Randfeldern
+/// -- zur Orientierung. Sie traegt es einmal in die Iso-Map ein, wenn die Welt
+/// seine Aufstellzone meldet; dort liegt es ueber den Feldern und unter allem,
+/// was auf ihnen steht.
 ///
 /// An jedem neuen Feld und jeder neuen Reserve meldet sie sich selbst an;
 /// RAD_DestroyIsoMapView meldet sie ueberall wieder ab.

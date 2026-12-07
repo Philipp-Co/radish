@@ -35,18 +35,22 @@ typedef struct
 /// (view/rendering/iso_map.c): eine Ebene hoeher zaehlt wie ein Stueck weiter vorn.
 ///
 #define RAD_ISO_LAYER_TILE   0
-#define RAD_ISO_LAYER_DECOR  1
-#define RAD_ISO_LAYER_ENTITY 2
-#define RAD_ISO_LAYER_EFFECT 3
+#define RAD_ISO_LAYER_EDGE   1
+#define RAD_ISO_LAYER_DECOR  6
+#define RAD_ISO_LAYER_ENTITY 12
+#define RAD_ISO_LAYER_EFFECT 18
 
 ///
 /// Wie weit eine Ebene einen Eintrag nach vorn rueckt, in Reihen (y - x).
-/// Drei Viertel: zwei Ebenen (Feld -> Figur) sind mehr als eine Reihe, so
-/// liegt der Boden, ueber den eine Figur faehrt, immer unter ihr. Und bei
-/// ganzzahliger Lage hat jede der vier Ebenen einen eigenen Nachkommaanteil
-/// (.0, .75, .5, .25) -- Eintraege verschiedener Ebenen sind nie gleich.
+/// Ein Achtel. Feld, Dekoration, Figur und Effekt liegen je sechs Ebenen, also
+/// drei Viertel Reihen auseinander: von Feld zu Figur sind das mehr als eine
+/// Reihe, so liegt der Boden, ueber den eine Figur faehrt, immer unter ihr. Die
+/// Kante liegt ein Achtel ueber ihrem Feld -- wie das Feld unter einer Figur,
+/// die von der Reihe dahinter herueberfaehrt. Und bei ganzzahliger Lage hat
+/// jede der fuenf Ebenen einen eigenen Nachkommaanteil (.0, .125, .75, .5, .25)
+/// -- Eintraege verschiedener Ebenen sind nie gleich.
 ///
-#define RAD_ISO_LAYER_STEP 0.75f
+#define RAD_ISO_LAYER_STEP 0.125f
 
 ///
 /// Was ein Eintrag der Zeichenliste ist. Fuer die Reihenfolge zaehlt er nicht,
@@ -57,12 +61,14 @@ typedef enum
     RAD_ISO_RENDERABLE_OBJECT = 0,
     RAD_ISO_RENDERABLE_DECOR,
     RAD_ISO_RENDERABLE_ENTITY,
-    RAD_ISO_RENDERABLE_EFFECT
+    RAD_ISO_RENDERABLE_EFFECT,
+    RAD_ISO_RENDERABLE_EDGE
 } RAD_IsoRenderableType_t;
 
 ///
 /// Ein Eintrag der Zeichenliste (RAD_IsoMap_t.iso_objects): ein Feld, eine
-/// Dekoration, eine Figur oder ein Effekt. "type" sagt, welches.
+/// Dekoration, eine Figur, ein Effekt oder die Kante eines Feldes
+/// (RAD_IsoMapAddEdge). "type" sagt, welches.
 ///
 typedef struct
 {
@@ -71,9 +77,12 @@ typedef struct
     /// Die Ebene (RAD_ISO_LAYER_*), gesetzt beim Eintragen.
     int32_t layer;
 
+    /// Nur fuer eine Kante: die Farbe ihres Bandes.
+    SDL_Color color;
+
     union
     {
-        /// Gehoert der Map ("data").
+        /// Das Feld, auch das einer Kante. Gehoert der Map ("data").
         RAD_IsoObject_t *object;
 
         /// Gehoert der Map ("decor").
@@ -118,11 +127,12 @@ typedef struct
 
     ///
     /// Was RAD_RenderIsoMap zeichnet, in dieser Reihenfolge: nach Lage und
-    /// Ebene sortiert (hinten zuerst). Felder, Dekorationen, Figuren und die
-    /// Effekte, die gerade laufen.
+    /// Ebene sortiert (hinten zuerst). Felder, ihre Kanten (hoechstens eine je
+    /// Feld), Dekorationen, Figuren und die Effekte, die gerade laufen.
     ///
     int32_t number_of_iso_objects;
     RAD_IsoRenderable_t iso_objects[RAD_ISO_MAP_SIZE * RAD_ISO_MAP_SIZE
+                                    + RAD_ISO_MAP_SIZE * RAD_ISO_MAP_SIZE
                                     + RAD_ISO_MAP_SIZE * RAD_ISO_MAP_SIZE * RAD_ISO_DECOR_PER_TILE
                                     + RAD_ISO_MAP_ENTITIES_MAX + RAD_ISO_MAP_EFFECTS_MAX];
 
@@ -162,6 +172,16 @@ void RAD_IsoMapApplyTile(RAD_IsoMap_t *map, const RAD_ClientTile_t *tile, int32_
 /// Ausserhalb des Rasters wird verworfen.
 ///
 void RAD_IsoMapRemoveTile(RAD_IsoMap_t *map, uint32_t x, uint32_t y);
+
+///
+/// Traegt auf Feld (x, y) eine Kante in die Zeichenliste ein: ein Band in
+/// "color" innen an der oberen Flaeche des Feldes, bei x == 0 an der Kante
+/// unten links, sonst an der oben rechts. Es liegt ueber dem Feld und unter
+/// allem, was darauf steht (RAD_ISO_LAYER_EDGE). Gezeichnet wird es, solange
+/// das Feld gezeichnet wird; eingetragen bleibt es, solange die Map besteht.
+/// Ausserhalb des Rasters oder schon eingetragen: nichts.
+///
+void RAD_IsoMapAddEdge(RAD_IsoMap_t *map, int32_t x, int32_t y, SDL_Color color);
 
 ///
 /// Die Figur der Einheit "id"; NULL, wenn die Map keine hat. Sie gehoert weiter

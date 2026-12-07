@@ -195,8 +195,8 @@ typedef struct
 
     ///
     /// Die Aufstellzonen der beiden Spieler, in der Reihenfolge, in der der
-    /// Server sie zuerst schickt (RAD_ClientWorldSetDeployZone). Wie
-    /// "current_player" ohne Meldung: wer sie zeigt, liest sie beim Zeichnen.
+    /// Server sie zuerst schickt (RAD_ClientWorldSetDeployZone), gemeldet als
+    /// "deploy_zone_changed".
     ///
     RAD_ClientDeployZone_t deploy_zones[RAD_CLIENT_WORLD_PLAYERS];
 
@@ -224,7 +224,8 @@ typedef enum
     RAD_CLIENT_WORLD_EVENT_ATTACK_REJECTED,
     RAD_CLIENT_WORLD_EVENT_PLAYERS_CHANGED,
     RAD_CLIENT_WORLD_EVENT_UNIT_DESTROYED,
-    RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED
+    RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED,
+    RAD_CLIENT_WORLD_EVENT_DEPLOY_ZONE_CHANGED
 } RAD_ClientWorldEvent_t;
 
 ///
@@ -263,6 +264,10 @@ typedef enum
 /// die die Welt gerade erst kennenlernt, nicht: sie ist schon so, wie sie ist,
 /// und wer sie zeigt, liest es aus ihr. Die Welt wendet dabei keine Regel an.
 ///
+/// "deploy_zone_changed" meldet eine neue oder geaenderte Aufstellzone "zone"
+/// (RAD_ClientWorldSetDeployZone), **nachdem** die Welt sie uebernommen hat.
+/// "zone" steht in der Welt.
+///
 typedef struct
 {
     void *user_argument;
@@ -279,6 +284,8 @@ typedef struct
                            RAD_ClientPosition_t position);
     void (*unit_prepared)(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
                           bool prepared);
+    void (*deploy_zone_changed)(void *user_argument, const RAD_ClientWorld_t *world,
+                                const RAD_ClientDeployZone_t *zone);
 } RAD_ClientWorldObserver_t;
 
 ///
@@ -497,7 +504,8 @@ bool RAD_ClientWorldIsFinished(const RAD_ClientWorld_t *world);
 /// schickt (io/net_event_handler/deploy_zone.c): eine schon bekannte wird
 /// ersetzt, sonst nimmt sie einen freien Platz. false fuer
 /// RAD_CLIENT_PLAYER_NONE, ein leeres Rechteck oder wenn beide Plaetze schon
-/// anderen gehoeren. **Gemeldet wird es nicht**, wie beim Zug.
+/// anderen gehoeren. Meldet "deploy_zone_changed" -- nur, wenn sich etwas
+/// aendert.
 ///
 bool RAD_ClientWorldSetDeployZone(RAD_ClientWorld_t *world, const RAD_ClientDeployZone_t *zone);
 

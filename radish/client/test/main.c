@@ -50,6 +50,8 @@ void test_deploy_mitte_der_aufstellzone(void);
 
 void test_home_edge_folgt_der_aufstellzone(void);
 
+void test_world_aufstellzone_meldet_nur_aenderungen(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -99,5 +101,7 @@ int main(void)
     RUN_TEST(test_deploy_mitte_der_aufstellzone);
 
     RUN_TEST(test_home_edge_folgt_der_aufstellzone);
+
+    RUN_TEST(test_world_aufstellzone_meldet_nur_aenderungen);
     return UNITY_END();
 }

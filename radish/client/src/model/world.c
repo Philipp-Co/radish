@@ -16,6 +16,8 @@ typedef void (*RAD_ClientWorldUnitDestroyed_t)(void *user_argument, const RAD_Cl
                                                RAD_ClientPosition_t position);
 typedef void (*RAD_ClientWorldUnitPrepared_t)(void *user_argument, const RAD_ClientWorld_t *world, RAD_ClientUnitId_t unit,
                                               bool prepared);
+typedef void (*RAD_ClientWorldDeployZoneChanged_t)(void *user_argument, const RAD_ClientWorld_t *world,
+                                                   const RAD_ClientDeployZone_t *zone);
 
 static bool RAD_ClientWorldInBounds(int32_t x, int32_t y)
 {
@@ -166,6 +168,21 @@ static void RAD_ClientWorldNotifyPlayersChanged(const RAD_ClientWorld_t *world)
         if(callback != NULL)
         {
             callback(observer->user_argument, world);
+        }
+    }
+}
+
+static void RAD_ClientWorldNotifyDeployZoneChanged(const RAD_ClientWorld_t *world, const RAD_ClientDeployZone_t *zone)
+{
+    const RAD_ModelObservable_t observable = world->observable;
+
+    for(uint32_t i = 0; i < observable.number_of_observers; ++i)
+    {
+        const RAD_ModelObserver_t *observer = &observable.observers[i];
+        const RAD_ClientWorldDeployZoneChanged_t callback = (RAD_ClientWorldDeployZoneChanged_t)observer->callbacks[RAD_CLIENT_WORLD_EVENT_DEPLOY_ZONE_CHANGED];
+        if(callback != NULL)
+        {
+            callback(observer->user_argument, world, zone);
         }
     }
 }
@@ -606,6 +623,33 @@ bool RAD_ClientWorldIsFinished(const RAD_ClientWorld_t *world)
     return world->result.finished;
 }
 
+///
+/// Der Platz fuer die Zone von "owner": seine eigene, sonst der erste freie;
+/// NULL, wenn beide anderen gehoeren.
+///
+static RAD_ClientDeployZone_t* RAD_ClientWorldDeployZoneSlot(RAD_ClientWorld_t *world, RAD_ClientPlayerId_t owner)
+{
+    RAD_ClientDeployZone_t *slot = NULL;
+    for(size_t i = 0; i < RAD_CLIENT_WORLD_PLAYERS; ++i)
+    {
+        if(world->deploy_zones[i].owner == owner)
+        {
+            return &world->deploy_zones[i];
+        }
+        if((slot == NULL) && (world->deploy_zones[i].owner == RAD_CLIENT_PLAYER_NONE))
+        {
+            slot = &world->deploy_zones[i];
+        }
+    }
+    return slot;
+}
+
+static bool RAD_ClientWorldSameDeployZone(const RAD_ClientDeployZone_t *a, const RAD_ClientDeployZone_t *b)
+{
+    return (a->owner == b->owner) && (a->min_x == b->min_x) && (a->min_y == b->min_y)
+           && (a->max_x == b->max_x) && (a->max_y == b->max_y);
+}
+
 bool RAD_ClientWorldSetDeployZone(RAD_ClientWorld_t *world, const RAD_ClientDeployZone_t *zone)
 {
     if((zone->owner == RAD_CLIENT_PLAYER_NONE) || (zone->min_x > zone->max_x) || (zone->min_y > zone->max_y))
@@ -613,26 +657,18 @@ bool RAD_ClientWorldSetDeployZone(RAD_ClientWorld_t *world, const RAD_ClientDepl
         return false;
     }
 
-    // Seine eigene, sonst der erste freie Platz.
-    RAD_ClientDeployZone_t *slot = NULL;
-    for(size_t i = 0; i < RAD_CLIENT_WORLD_PLAYERS; ++i)
-    {
-        if(world->deploy_zones[i].owner == zone->owner)
-        {
-            slot = &world->deploy_zones[i];
-            break;
-        }
-        if((slot == NULL) && (world->deploy_zones[i].owner == RAD_CLIENT_PLAYER_NONE))
-        {
-            slot = &world->deploy_zones[i];
-        }
-    }
+    RAD_ClientDeployZone_t *slot = RAD_ClientWorldDeployZoneSlot(world, zone->owner);
     if(slot == NULL)
     {
         return false;
     }
+    if(RAD_ClientWorldSameDeployZone(slot, zone))
+    {
+        return true;
+    }
 
     *slot = *zone;
+    RAD_ClientWorldNotifyDeployZoneChanged(world, slot);
     return true;
 }
 
@@ -681,7 +717,8 @@ bool RAD_ClientWorldSubscribe(const RAD_ClientWorld_t *world, RAD_ClientWorldObs
             [RAD_CLIENT_WORLD_EVENT_ATTACK_REJECTED] = (RAD_ModelCallback_t)observer.attack_rejected,
             [RAD_CLIENT_WORLD_EVENT_PLAYERS_CHANGED] = (RAD_ModelCallback_t)observer.players_changed,
             [RAD_CLIENT_WORLD_EVENT_UNIT_DESTROYED] = (RAD_ModelCallback_t)observer.unit_destroyed,
-            [RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED] = (RAD_ModelCallback_t)observer.unit_prepared
+            [RAD_CLIENT_WORLD_EVENT_UNIT_PREPARED] = (RAD_ModelCallback_t)observer.unit_prepared,
+            [RAD_CLIENT_WORLD_EVENT_DEPLOY_ZONE_CHANGED] = (RAD_ModelCallback_t)observer.deploy_zone_changed
         }
     };
     return RAD_ModelObservableSubscribe(RAD_ModelObservableOf(&world->observable), &generic);

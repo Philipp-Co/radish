@@ -158,8 +158,6 @@ void RAD_UpdateIsoMapView(RAD_IsoMapView_t *iso_map_view, SDL_Renderer *renderer
     SDL_RenderGetClipRect(renderer, &previous_clip);
     SDL_RenderSetClipRect(renderer, &iso_map_view->area);
 
-    // Die Heimatkanten zuerst: alles, was auf der Karte steht, liegt darueber.
-    RAD_RenderHomeEdges(renderer, iso_map_view->map, iso_map_view->world);
     RAD_RenderIsoMap(renderer, iso_map_view->map);
 
     SDL_RenderSetClipRect(renderer, was_clipping ? &previous_clip : NULL);
@@ -359,6 +357,19 @@ static void RAD_IsoMapViewOnWorldSizeChanged(void *user_argument, const RAD_Clie
 {
     (void)user_argument;
     printf("[IsoMapView] Weltgroesse %u x %u\n", (unsigned)world->width, (unsigned)world->height);
+}
+
+///
+/// Die Aufstellzone eines Spielers ist da: seine Heimatkante kommt in die
+/// Iso-Map (RAD_AddHomeEdge) und bleibt dort.
+///
+static void RAD_IsoMapViewOnDeployZoneChanged(void *user_argument, const RAD_ClientWorld_t *world,
+                                              const RAD_ClientDeployZone_t *zone)
+{
+    RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
+    printf("[IsoMapView] Aufstellzone fuer 0x%llx\n", (unsigned long long)zone->owner);
+
+    RAD_AddHomeEdge(iso_map_view->map, world, zone->owner);
 }
 
 ///
@@ -796,7 +807,8 @@ static bool RAD_IsoMapViewObserveWorld(RAD_IsoMapView_t *iso_map_view)
         .attack_rejected = RAD_IsoMapViewOnAttackRejected,
         .players_changed = RAD_IsoMapViewOnPlayersChanged,
         .unit_destroyed = RAD_IsoMapViewOnUnitDestroyed,
-        .unit_prepared = RAD_IsoMapViewOnUnitPrepared
+        .unit_prepared = RAD_IsoMapViewOnUnitPrepared,
+        .deploy_zone_changed = RAD_IsoMapViewOnDeployZoneChanged
     });
 }
 
