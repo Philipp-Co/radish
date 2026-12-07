@@ -37,9 +37,9 @@ void test_tile_liest_das_hohe_gras(void)
     TEST_ASSERT_EQUAL_STRING("high_grass_back.png", info.decor[0].image);
     TEST_ASSERT_EQUAL_INT(6, info.decor[0].offset_x);
     TEST_ASSERT_EQUAL_INT(-66, info.decor[0].offset_y);
-    TEST_ASSERT_FALSE(info.decor[0].in_front);
+    TEST_ASSERT_EQUAL_INT(RAD_ISO_LAYER_DECOR, info.decor[0].layer);
     TEST_ASSERT_EQUAL_STRING("high_grass_front.png", info.decor[1].image);
-    TEST_ASSERT_TRUE(info.decor[1].in_front);
+    TEST_ASSERT_EQUAL_INT(RAD_ISO_LAYER_DECOR_FRONT, info.decor[1].layer);
 }
 
 ///
@@ -64,7 +64,7 @@ void test_tile_nimmt_die_gueltigen_beispiele_an(void)
     TEST_ASSERT_EQUAL_STRING("forest.png", info.decor[0].image);
     TEST_ASSERT_EQUAL_INT(0, info.decor[0].offset_x);
     TEST_ASSERT_EQUAL_INT(0, info.decor[0].offset_y);
-    TEST_ASSERT_FALSE(info.decor[0].in_front);
+    TEST_ASSERT_EQUAL_INT(RAD_ISO_LAYER_DECOR, info.decor[0].layer);
 
     TEST_ASSERT_EQUAL_INT(RAD_ISO_TILE_SPRITE_OK, lade_datei(RAD_TILE_EXAMPLES_DIR "/valid/an_den_grenzen.json", &info));
     TEST_ASSERT_EQUAL_INT(27 + 4, (int)strlen(info.image));

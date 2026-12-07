@@ -196,7 +196,7 @@ void RAD_IsoTileImagesApply(RAD_ClientTileType_t type, RAD_IsoObject_t *object,
             .image = slot->decor[i],
             .offset_x = slot->info.decor[i].offset_x,
             .offset_y = slot->info.decor[i].offset_y,
-            .in_front = slot->info.decor[i].in_front
+            .layer = slot->info.decor[i].layer
         };
     }
 }
