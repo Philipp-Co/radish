@@ -105,7 +105,7 @@ Ein neues beobachtbares Objekt oder Ereignis folgt dem Muster von `model/unit.h`
   kann sich niemand am Objekt anmelden.
 - Nach `removed` ist der Beobachter abgemeldet.
 - Grenzen: `RAD_MODEL_OBSERVERS_MAX` (4) Beobachter je Objekt, `RAD_MODEL_EVENTS_MAX`
-  (9) Ereignisse je Modell. Reicht das nicht, frag, bevor du eine Grenze anhebst.
+  (10) Ereignisse je Modell. Reicht das nicht, frag, bevor du eine Grenze anhebst.
 - Ein beobachtbares Objekt nie mit `*a = *b` ersetzen, das überschreibt seine
   Beobachter und meldet nichts. Eine Einheit ersetzt `RAD_ClientUnitAssign`.
 

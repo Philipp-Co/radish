@@ -151,13 +151,6 @@ struct RAD_RootView
     RAD_CameraControl_t camera_control;
 
     ///
-    /// Ob die Kamera schon auf der Mitte der eigenen Aufstellzone steht
-    /// (RAD_ViewPlaceCameraOnce) -- das geschieht nur einmal, danach fuehrt der
-    /// Spieler sie selbst.
-    ///
-    bool camera_placed;
-
-    ///
     /// Woher die eigene Aufstellzone kommt: die eigene Spieler-Id aus der Session,
     /// die Zone aus der Welt. Gehoeren dem Aufrufer.
     ///
@@ -183,7 +176,7 @@ struct RAD_RootView
 
 
 static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event);
-static void RAD_ViewPlaceCameraOnce(RAD_RootView_t *view);
+static void RAD_ViewObserveWorld(RAD_RootView_t *view);
 static void RAD_ViewHandleMouseMotion(RAD_RootView_t *view, const SDL_MouseMotionEvent *motion);
 static bool RAD_ViewHandleMouseButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
 static void RAD_ViewHandleClick(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
@@ -242,7 +235,6 @@ RAD_RootView_t* RAD_CreateView(
             .update_time = { .interval_start = 0, .start = 0, .total = 0, .count = 0, .max_start = 0, .max = 0 }
         },
         .unit_info_visible = true,
-        .camera_placed = false,
         .session = session,
         .world = world,
         .focus = focus,
@@ -295,6 +287,7 @@ RAD_RootView_t* RAD_CreateView(
     SDL_GetWindowSizeInPixels(view->window, &drawable_width, &drawable_height);
 
     view->camera_control = RAD_CreateCameraControl(map, drawable_width, drawable_height);
+    RAD_ViewObserveWorld(view);
 
     view->iso_map_view = RAD_CreateIsoMapView(0, 0, drawable_width, drawable_height, map, world, focus, session);
     if(view->iso_map_view == NULL)
@@ -391,8 +384,9 @@ void RAD_DestroyView(RAD_RootView_t **view)
     {
         RAD_DestroyEndTurnView(&v->end_turn_view);
     }
-    // Die Welt lebt laenger: ohne Abmelden riefe die Einheit spaeter eine
-    // RootView, die es nicht mehr gibt.
+    // Die Welt lebt laenger: ohne Abmelden riefen sie und die Einheit spaeter
+    // eine RootView, die es nicht mehr gibt.
+    RAD_ClientWorldUnsubscribe(v->world, v);
     RAD_ViewShowUnit(v, NULL);
     if(v->unit_info_view != NULL)
     {
@@ -435,7 +429,6 @@ void RAD_UpdateView(RAD_RootView_t *view)
     {
         RAD_ViewHandleEvent(view, &event);
     }
-    RAD_ViewPlaceCameraOnce(view);
 
     SDL_SetRenderDrawColor(view->renderer, 0, 0, 0, 255);
     SDL_RenderClear(view->renderer);
@@ -660,15 +653,17 @@ static bool RAD_ViewGameViewsComplete(const RAD_RootView_t *view)
 }
 
 ///
-/// Stellt die Kamera auf die Mitte der eigenen Aufstellzone, sobald sie bekannt
-/// ist (RAD_ControlDeployZoneCenter) -- einmal nach dem Laden. Bis dahin steht
-/// sie, wo sie angelegt wurde.
+/// Die Aufstellzone eines Spielers ist da: ist es die eigene, kommt die Kamera
+/// auf ihre Mitte (RAD_ControlDeployZoneCenter). Bis dahin steht sie, wo sie
+/// angelegt wurde; danach fuehrt der Spieler sie selbst.
 ///
-static void RAD_ViewPlaceCameraOnce(RAD_RootView_t *view)
+static void RAD_ViewOnDeployZoneChanged(void *user_argument, const RAD_ClientWorld_t *world,
+                                        const RAD_ClientDeployZone_t *zone)
 {
+    RAD_RootView_t *view = (RAD_RootView_t*)user_argument;
     float grid_x = 0.0f, grid_y = 0.0f;
-    if(view->camera_placed
-       || !RAD_ControlDeployZoneCenter(view->world, (RAD_ClientPlayerId_t)view->session->own_player_id, &grid_x, &grid_y))
+    if((zone->owner != (RAD_ClientPlayerId_t)view->session->own_player_id)
+       || !RAD_ControlDeployZoneCenter(world, zone->owner, &grid_x, &grid_y))
     {
         return;
     }
@@ -676,8 +671,22 @@ static void RAD_ViewPlaceCameraOnce(RAD_RootView_t *view)
     float screen_x = 0.0f, screen_y = 0.0f;
     RAD_IsoMapGridScreen(view->camera_control.map, grid_x, grid_y, &screen_x, &screen_y);
     RAD_CameraControlCenterOn(&view->camera_control, (int32_t)screen_x, (int32_t)screen_y);
-    view->camera_placed = true;
     printf("Kamera auf die Mitte der Aufstellzone (%.1f, %.1f)\n", (double)grid_x, (double)grid_y);
+}
+
+///
+/// Meldet die RootView an der Welt an: an der eigenen Aufstellzone haengt die
+/// Kamera (RAD_ViewOnDeployZoneChanged).
+///
+static void RAD_ViewObserveWorld(RAD_RootView_t *view)
+{
+    if(!RAD_ClientWorldSubscribe(view->world, (RAD_ClientWorldObserver_t){
+        .user_argument = view,
+        .deploy_zone_changed = RAD_ViewOnDeployZoneChanged
+    }))
+    {
+        printf("Welt nicht beobachtbar, die Kamera bleibt am Ursprung\n");
+    }
 }
 
 ///

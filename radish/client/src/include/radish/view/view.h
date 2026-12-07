@@ -83,10 +83,12 @@
 /// RootView beobachtet sie (model/unit.h) und fuellt die UnitInfoView neu, wenn
 /// sie sich aendert.
 ///
-/// **Die Kamera beginnt auf der Mitte der eigenen Aufstellzone**: sobald der
-/// Server die Zone geschickt hat und die eigene Spieler-Id bekannt ist, stellt
-/// die RootView sie einmal dorthin (RAD_CameraControlCenterOn), soweit die
-/// Grenzen der Kamera es zulassen. Danach fuehrt der Spieler sie selbst.
+/// **Die Kamera beginnt auf der Mitte der eigenen Aufstellzone**: meldet die
+/// Welt die eigene Zone (deploy_zone_changed), stellt die RootView sie dorthin
+/// (RAD_CameraControlCenterOn), soweit die Grenzen der Kamera es zulassen.
+/// Danach fuehrt der Spieler sie selbst. Die eigene Spieler-Id muss dann schon
+/// bekannt sein -- das Backend schickt sie gleich nach dem Verbindungsaufbau,
+/// vor jeder Antwort des Servers.
 ///
 /// **Sie haelt die Kamera-Steuerung** (view/camera_control.h) fuer die Iso-Map
 /// und gibt ihr in RAD_UpdateView jedes SDL-Ereignis zuerst: die rechte
