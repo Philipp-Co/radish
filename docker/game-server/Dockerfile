@@ -90,8 +90,8 @@ COPY radish/game-server/config/ /app/config/
 COPY radish/game-server/instances/ /app/instances/
 
 # Produktionsmodus (siehe DEBUG/SECRET_KEY in config/settings.py): ohne
-# DJANGO_SECRET_KEY aus der Umgebung startet Django nicht.
-ENV DJANGO_DEBUG=0
+# RADISH_SECRET_KEY aus der Umgebung startet Django nicht.
+ENV RADISH_DEBUG=0
 
 # supervisord haelt Django und die Game-Instanz nebeneinander am Leben und
 # startet neu, was abstuerzt (siehe supervisord.conf). entrypoint.sh bleibt

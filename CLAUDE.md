@@ -8,6 +8,13 @@ Das Projekt ist durchgehend deutsch: Kommentare, Docstrings, READMEs, Commit-Mes
 (kurz, Imperativ mit Punkt, z.B. „Schriftarten anpassen.“) und auch die Namen der
 Testfunktionen (`test_world_faengt_leer_an`). Neuer Code folgt dem.
 
+Umgebungsvariablen, die unser eigener Code liest (Python, C, Shell, Init-SQL,
+Realm-Platzhalter), beginnen mit `RADISH_`, z.B. `RADISH_DB_HOST`,
+`RADISH_KEYCLOAK_BASE_URL`, `RADISH_SECRET_KEY`. Ohne Präfix bleiben nur Variablen
+fremder Software: `POSTGRES_*`, `KC_*` und `KEYCLOAK_ADMIN*` (Keycloak),
+`DJANGO_SETTINGS_MODULE`, `PYTHON*`. Die Django-Settings selbst (`settings.KEYCLOAK_BASE_URL`)
+heißen weiter ohne Präfix.
+
 Die ausführliche Begründung der Architektur steht in der Root-`README.md` und den
 Header-Kommentaren. Im Zweifel gelten die `CMakeLists.txt`, die Header-Kommentare und
 `.github/workflows/ci.yml`.
@@ -27,6 +34,7 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 | `radish/game-server/` | Django-App `instances` im game-server-Container: setzt Spiele der lokalen Instanzen auf und bricht sie ab |
 | `radish/frontend/` | Angular 20 (zonenlos, Signals), wird vom Backend ausgeliefert |
 | `docker/` | Dockerfiles, Keycloak-Realm und Login-Theme, DB-Init-Skript |
+| `deploy/` | Betrieb auf einem Server: Compose mit Caddy (HTTPS), eine Postgres mit Schemas `radish` und `keycloak`, gehärtete Container (`x-gehaertet`), Images aus ghcr.io, `.env` aus `generate-env.sh`; Anleitung samt Benutzern, SSH, Firewall und Docker-Einstellungen in `deploy/README.md` |
 
 Abhängigkeitsrichtung im C-Teil: `server` → `radish_game` + `radish_protobuf` +
 `zucchini_api`; `client` → `radish_protobuf`, **nicht** `radish_game`. Client
@@ -69,6 +77,14 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   `radish/client/schema/{sprite,tile,effect}.schema.json` (Backend erzeugt aus der
   Datenbank, Client liest). Eine Formatänderung braucht Schema, Beispiele, Leser und
   Erzeuger zusammen.
+- **Keycloak-Adresse:** Das Frontend hat keine im Build. Es lädt `/config.json` vom
+  Backend (`backend/web/interfaces/config_view.py`, Issuer aus `RADISH_KEYCLOAK_BASE_URL`) und
+  leitet nach Login und Logout an die eigene Origin zurück.
+- **Realm:** `docker/keycloak/realm-radish.json` ist der Realm der Entwicklung. Das
+  Server-Image (`docker/keycloak/Dockerfile`) macht daraus per
+  `realm-production.jq` den für `deploy/`: ohne Testkonten, Adressen und Secrets als
+  `${…}`-Platzhalter. Ein neuer Client oder eine neue localhost-Adresse im Realm
+  braucht dort eine Regel, sonst bricht der Image-Build ab.
 - **Gespiegelte Regeln:** der Client rechnet Sicht und Sichtlinie nach
   (`client/src/control/{visibility,line_of_sight}.c` ↔
   `game/src/control/{visibility,attack_unit}.c`). Das Backend prüft Karten nach den

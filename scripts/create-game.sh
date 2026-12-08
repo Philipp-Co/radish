@@ -17,10 +17,11 @@
 #   ./scripts/create-game.sh mein-spiel geheim123
 #
 # Ueberschreibbar per Umgebungsvariable:
-#   BACKEND_URL                      (Default: http://localhost:8000)
-#   PLAYER_USERNAME, PLAYER_PASSWORD (Default: test-user)
+#   RADISH_BACKEND_URL                             (Default: http://localhost:8000)
+#   RADISH_PLAYER_USERNAME, RADISH_PLAYER_PASSWORD (Default: test-user)
 #   Alles, was get-test-token.sh selbst schon ueberschreibbar macht
-#   (KEYCLOAK_BASE_URL, REALM, CLIENT_ID, REDIRECT_URI).
+#   (RADISH_KEYCLOAK_BASE_URL, RADISH_KEYCLOAK_REALM,
+#   RADISH_KEYCLOAK_WEB_CLIENT_ID, RADISH_KEYCLOAK_WEB_REDIRECT_URI).
 
 set -uo pipefail
 # Bewusst OHNE "-e", aus demselben Grund wie in get-test-token.sh: eine
@@ -31,9 +32,9 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GET_TOKEN_SCRIPT="$SCRIPT_DIR/get-test-token.sh"
 
-BACKEND_URL="${BACKEND_URL:-http://localhost:8000}"
-PLAYER_USERNAME="${PLAYER_USERNAME:-test-user}"
-PLAYER_PASSWORD="${PLAYER_PASSWORD:-test-user}"
+BACKEND_URL="${RADISH_BACKEND_URL:-http://localhost:8000}"
+PLAYER_USERNAME="${RADISH_PLAYER_USERNAME:-test-user}"
+PLAYER_PASSWORD="${RADISH_PLAYER_PASSWORD:-test-user}"
 CURL_TIMEOUT=20
 
 NAME="${1:-}"

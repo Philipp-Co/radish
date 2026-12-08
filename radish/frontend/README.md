@@ -38,14 +38,20 @@ npm start
 ```
 
 `npm start` (= `ng serve`) startet den Dev-Server auf `http://localhost:4200`
-und nutzt `proxy.conf.json`, um `/api` und `/wasm` an das Django-Backend
-(`http://localhost:8000`) weiterzureichen -- dadurch sind eigene
+und nutzt `proxy.conf.json`, um `/api`, `/config.json` und `/wasm` an das
+Django-Backend (`http://localhost:8000`) weiterzureichen -- dadurch sind eigene
 API-/Wasm-Aufrufe immer same-origin, ganz ohne CORS-Sonderfall fuer die
 eigene API. Nur Keycloak (Port 8081) wird direkt vom Browser aus
 angesprochen (Redirect-Flow + Token-Endpunkt), das ist bei einem
 oeffentlichen PKCE-Client so vorgesehen und wird von Keycloak selbst per
 `webOrigins` erlaubt (siehe `docker/keycloak/realm-radish.json`, Client
 `radish-web` -- `http://localhost:4200` ist dort mit eingetragen).
+
+Wo Keycloak liegt, steht nicht im Build: `main.ts` laedt vor dem Start
+`/config.json` vom Backend (`src/app/core/runtime-config.ts`), das den Issuer
+aus seiner Umgebungsvariable `RADISH_KEYCLOAK_BASE_URL` nimmt. Nach Login und Logout
+kehrt Keycloak zur eigenen Origin zurueck (`:4200`, `:8000` oder der Server,
+siehe [deploy/README.md](../../deploy/README.md)).
 
 Login: `test-user` / `test-user` bzw. `test-user-2` / `test-user-2` (beide
 Rolle "Player" -- zwei Spieler, um Lobby und Spielstart durchzuspielen) oder

@@ -1,0 +1,259 @@
+# Radish auf einem Server (Anleitung: deploy/README.md). Gegenstueck zur
+# docker-compose.yaml in der Wurzel, die fuer die Entwicklung auf dem eigenen
+# Rechner ist. Die Unterschiede:
+#
+#   - Die Images kommen fertig aus ghcr.io (CI, .github/workflows/ci.yml), alle
+#     vier aus derselben Revision (RADISH_IMAGE_TAG).
+#   - Von aussen ist nur Caddy erreichbar (80/443). Caddy holt das Zertifikat
+#     bei Let's Encrypt und reicht weiter: Keycloak unter /auth, alles andere ans
+#     Backend (Caddyfile). Der Login im Frontend (PKCE, crypto.subtle) geht nur
+#     ueber HTTPS.
+#   - Eine Postgres-Instanz fuer beide: in der Datenbank radish je ein Schema fuer
+#     die Anwendung und fuer Keycloak, mit eigenen Benutzern, die nur an ihr
+#     Schema kommen (docker/backend-db/init/). Lokal sind es zwei Instanzen.
+#   - Die Datenbank, die Instanz-API des game-servers (ohne Anmeldung!) und seine
+#     UDP-Ports bleiben im Docker-Netz. Browser spielen ueber die WebSocket-
+#     Bruecke im Backend, UDP spricht nur das Backend.
+#   - Keycloak im Produktionsmodus mit eigenem Image (docker/keycloak/Dockerfile):
+#     Realm ohne Testkonten, die Admin-Konsole nur ueber einen SSH-Tunnel.
+#   - Passwoerter, Secrets und der Hostname stehen in deploy/.env (nicht im Repo,
+#     erzeugt von generate-env.sh). Fehlt einer, bricht `docker compose` ab.
+#   - Jeder Container laeuft mit so wenig Rechten wie moeglich (x-gehaertet
+#     unten) und rotiert seine Logs.
+#
+# Aufruf aus deploy/: `sudo docker compose up -d` (Benutzer und Rechte auf dem
+# Server: deploy/README.md, "Server vorbereiten"). Die Init-Skripte der
+# Datenbank kommen aus dem Checkout (../docker/backend-db/init), deshalb liegt
+# auf dem Server das ganze Repository.
+
+name: radish
+
+# Fuer jeden Dienst (per "<<: *gehaertet"):
+#
+#   - no-new-privileges: kein Prozess im Container kann sich ueber setuid- oder
+#     setcap-Programme mehr Rechte holen, als er beim Start hatte.
+#   - cap_drop ALL: keine Linux-Capabilities. Backend, Migrator, game-server und
+#     Keycloak laufen ohnehin nicht als root und brauchen keine; Caddy und
+#     Postgres bekommen einzeln zurueck, was sie brauchen (cap_add dort).
+#   - Logs im Format "local" mit Rotation, sonst wachsen sie, bis die Platte
+#     voll ist. `docker compose logs` liest sie weiter.
+x-gehaertet: &gehaertet
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: local
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  # Der einzige Dienst mit Ports nach aussen.
+  caddy:
+    <<: *gehaertet
+    image: caddy:2-alpine
+    # Laeuft im Container als root, aber ohne Capabilities; diese eine braucht
+    # es fuer die Ports 80 und 443.
+    cap_add:
+      - NET_BIND_SERVICE
+    environment:
+      RADISH_HOST: ${RADISH_HOST:?RADISH_HOST fehlt in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Zertifikate und ACME-Konto. Geht das Volume verloren, holt Caddy neue --
+      # oft hintereinander aber stoesst es an die Limits von Let's Encrypt.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+      - keycloak
+    restart: unless-stopped
+
+  backend:
+    <<: *gehaertet
+    image: ghcr.io/philipp-co/radish-backend:${RADISH_IMAGE_TAG:-latest}
+    environment:
+      # Die oeffentliche Adresse: Redirects zum Browser, die Issuer-Pruefung und
+      # /config.json fuer das Frontend. Die Aufrufe des Backends selbst gehen
+      # direkt an den Container, dort liegt Keycloak ohne /auth (das nimmt Caddy
+      # weg).
+      RADISH_KEYCLOAK_BASE_URL: "https://${RADISH_HOST}/auth"
+      RADISH_KEYCLOAK_INTERNAL_BASE_URL: "http://keycloak:8080"
+      RADISH_KEYCLOAK_REALM: "radish"
+      RADISH_KEYCLOAK_CLIENT_ID: "radish-backend"
+      RADISH_KEYCLOAK_CLIENT_SECRET: ${RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET:?RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET fehlt in deploy/.env}
+      RADISH_KEYCLOAK_REDIRECT_URI: "https://${RADISH_HOST}/api/login/callback/"
+      RADISH_KEYCLOAK_POST_LOGOUT_REDIRECT_URI: "https://${RADISH_HOST}/"
+      RADISH_DB_HOST: "db"
+      RADISH_DB_PORT: "5432"
+      RADISH_DB_NAME: "radish"
+      RADISH_DB_USER: "radish_app"
+      RADISH_DB_PASSWORD: ${RADISH_DB_APP_PASSWORD:?RADISH_DB_APP_PASSWORD fehlt in deploy/.env}
+      RADISH_DB_SCHEMA: "radish"
+      RADISH_SECRET_KEY: ${RADISH_BACKEND_SECRET_KEY:?RADISH_BACKEND_SECRET_KEY fehlt in deploy/.env}
+      # Der oeffentliche Name, "backend" fuer den game-server im Docker-Netz,
+      # localhost fuer den Healthcheck unten.
+      RADISH_ALLOWED_HOSTS: "${RADISH_HOST},backend,localhost"
+      # TLS endet an Caddy, das X-Forwarded-Proto setzt. Session- und
+      # CSRF-Cookie dann nur ueber HTTPS. Kein RADISH_SECURE_SSL_REDIRECT: der
+      # game-server ruft das Backend im Docker-Netz ueber HTTP auf und bekaeme
+      # sonst eine Umleitung; HTTP von aussen leitet schon Caddy um.
+      RADISH_BEHIND_TLS_PROXY: "1"
+      RADISH_SECURE_COOKIES: "1"
+    # Fuer den game-server: seine Instanzen melden sich beim Start beim Backend
+    # an und geben nach wenigen Fehlversuchen auf (supervisord, startretries).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/config.json', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      backend-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Bringt das Schema auf den Stand der Migrationen und endet, bei jedem
+  # `docker compose up` vor dem Backend. Dieselbe Revision wie das Backend.
+  backend-migrate:
+    <<: *gehaertet
+    image: ghcr.io/philipp-co/radish-backend-migrate:${RADISH_IMAGE_TAG:-latest}
+    environment:
+      RADISH_DB_HOST: "db"
+      RADISH_DB_PORT: "5432"
+      RADISH_DB_NAME: "radish"
+      RADISH_DB_USER: "radish_owner"
+      RADISH_DB_PASSWORD: ${RADISH_DB_OWNER_PASSWORD:?RADISH_DB_OWNER_PASSWORD fehlt in deploy/.env}
+      RADISH_DB_SCHEMA: "radish"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  # Die eine Datenbank fuer Anwendung und Keycloak, je mit eigenem Schema und
+  # Benutzer:
+  #
+  #   Schema radish    radish_owner (Migrator) und radish_app (Backend),
+  #                    docker/backend-db/init/01-roles.sql
+  #   Schema keycloak  keycloak, docker/backend-db/init/02-keycloak.sql -- nur
+  #                    weil RADISH_KEYCLOAK_DB_PASSWORD hier gesetzt ist
+  #
+  # Die Passwoerter gelten ab dem ersten Start: Postgres und die Init-Skripte
+  # legen die Benutzer nur auf einem leeren Volume an. Spaeter in .env
+  # geaendert, passen sie nicht mehr.
+  db:
+    <<: *gehaertet
+    image: postgres:16-alpine
+    # Der Einstiegspunkt des Images startet als root, legt das Datenverzeichnis
+    # an, gibt es dem Benutzer postgres und wechselt dann zu ihm. Dafuer diese
+    # Capabilities; Postgres selbst laeuft danach ohne.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    environment:
+      POSTGRES_DB: radish
+      POSTGRES_USER: radish
+      POSTGRES_PASSWORD: ${RADISH_DB_ADMIN_PASSWORD:?RADISH_DB_ADMIN_PASSWORD fehlt in deploy/.env}
+      RADISH_DB_OWNER_PASSWORD: ${RADISH_DB_OWNER_PASSWORD:?RADISH_DB_OWNER_PASSWORD fehlt in deploy/.env}
+      RADISH_DB_APP_PASSWORD: ${RADISH_DB_APP_PASSWORD:?RADISH_DB_APP_PASSWORD fehlt in deploy/.env}
+      RADISH_DB_SCHEMA: "radish"
+      RADISH_KEYCLOAK_DB_PASSWORD: ${RADISH_KEYCLOAK_DB_PASSWORD:?RADISH_KEYCLOAK_DB_PASSWORD fehlt in deploy/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../docker/backend-db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "radish", "-d", "radish"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # Django-Instanz-API und vier Spielinstanzen (docker/game-server/). Keine
+  # Ports nach aussen: das Backend erreicht beides im Docker-Netz.
+  game-server:
+    <<: *gehaertet
+    image: ghcr.io/philipp-co/radish-game-server:${RADISH_IMAGE_TAG:-latest}
+    environment:
+      RADISH_BACKEND_URL: "http://backend:8000"
+      RADISH_KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/radish/protocol/openid-connect/token"
+      RADISH_KEYCLOAK_CLIENT_ID: "radish-game-server"
+      RADISH_KEYCLOAK_CLIENT_SECRET: ${RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET:?RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET fehlt in deploy/.env}
+      RADISH_GAME_SERVER_ID: "gs1"
+      # Unter diesem Namen schickt das Backend die UDP-Pakete der Spieler.
+      RADISH_GAME_SERVER_ADDRESS: "game-server"
+      RADISH_GAME_SERVER_CONTROL_URL: "http://game-server:8000"
+      RADISH_GAME_DATA_DIR: "/run/radish"
+      RADISH_SECRET_KEY: ${RADISH_GAME_SERVER_SECRET_KEY:?RADISH_GAME_SERVER_SECRET_KEY fehlt in deploy/.env}
+    depends_on:
+      backend:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+
+  keycloak:
+    <<: *gehaertet
+    image: ghcr.io/philipp-co/radish-keycloak:${RADISH_IMAGE_TAG:-latest}
+    environment:
+      # Dieselbe Datenbank wie die Anwendung, aber das eigene Schema
+      # (docker/backend-db/init/02-keycloak.sql).
+      KC_DB_URL: "jdbc:postgresql://db:5432/radish"
+      KC_DB_SCHEMA: "keycloak"
+      KC_DB_USERNAME: "keycloak"
+      KC_DB_PASSWORD: ${RADISH_KEYCLOAK_DB_PASSWORD:?RADISH_KEYCLOAK_DB_PASSWORD fehlt in deploy/.env}
+      # Postgres nimmt standardmaessig 100 Verbindungen an, Keycloaks Pool
+      # duerfte von sich aus ebenso viele oeffnen. So bleiben genug fuer das
+      # Backend (dessen Pool hat hoechstens 10, config/settings.py) und fuer
+      # Migrator und Startdaten.
+      KC_DB_POOL_MAX_SIZE: "20"
+      # Die Adresse, die in Links, Redirects und im "iss"-Klaim steht -- auch
+      # fuer Aufrufe aus dem Docker-Netz (hostname-backchannel-dynamic bleibt
+      # aus), sonst passte der Issuer nicht zu RADISH_KEYCLOAK_BASE_URL im Backend.
+      # Keycloak selbst laeuft unter "/", den Pfad /auth nimmt Caddy weg.
+      KC_HOSTNAME: "https://${RADISH_HOST}/auth"
+      # Die Admin-Konsole gibt es nur ueber den SSH-Tunnel (Port unten); Caddy
+      # reicht /auth/admin/ nicht weiter.
+      KC_HOSTNAME_ADMIN: "http://localhost:8081"
+      # TLS endet an Caddy: Keycloak spricht HTTP und glaubt dessen
+      # X-Forwarded-*-Kopfzeilen.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: "xforwarded"
+      # Der Admin im Master-Realm, nur beim allerersten Start angelegt.
+      KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${RADISH_KEYCLOAK_ADMIN_PASSWORD:?RADISH_KEYCLOAK_ADMIN_PASSWORD fehlt in deploy/.env}
+      # Die Platzhalter im Realm (docker/keycloak/realm-production.jq). Nur beim
+      # ersten Import gelesen, solange es den Realm noch nicht gibt.
+      RADISH_PUBLIC_URL: "https://${RADISH_HOST}"
+      RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET: ${RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET:?RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET fehlt in deploy/.env}
+      RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET: ${RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET:?RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET fehlt in deploy/.env}
+      RADISH_ADMIN_PASSWORD: ${RADISH_ADMIN_PASSWORD:?RADISH_ADMIN_PASSWORD fehlt in deploy/.env}
+    ports:
+      # Nur auf dem Server selbst, fuer `ssh -L 8081:127.0.0.1:8081 …`.
+      - "127.0.0.1:8081:8080"
+    # Das Image hat weder curl noch wget; bash kann HTTP ueber /dev/tcp.
+    healthcheck:
+      test:
+        - "CMD"
+        - "bash"
+        - "-c"
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == *' 200 '* ]]"
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

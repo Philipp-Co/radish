@@ -16,10 +16,11 @@
 #   ./scripts/register-server.sh zucchini-1 127.0.0.1 9001
 #
 # Ueberschreibbar per Umgebungsvariable:
-#   BACKEND_URL                            (Default: http://localhost:8000)
-#   TECHNICAL_USERNAME, TECHNICAL_PASSWORD (Default: technical-server-user)
+#   RADISH_BACKEND_URL                                   (Default: http://localhost:8000)
+#   RADISH_TECHNICAL_USERNAME, RADISH_TECHNICAL_PASSWORD (Default: technical-server-user)
 #   Alles, was get-test-token.sh selbst schon ueberschreibbar macht
-#   (KEYCLOAK_BASE_URL, REALM, CLIENT_ID, REDIRECT_URI).
+#   (RADISH_KEYCLOAK_BASE_URL, RADISH_KEYCLOAK_REALM,
+#   RADISH_KEYCLOAK_WEB_CLIENT_ID, RADISH_KEYCLOAK_WEB_REDIRECT_URI).
 
 set -uo pipefail
 # Bewusst OHNE "-e", aus demselben Grund wie in get-test-token.sh: eine
@@ -30,9 +31,9 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GET_TOKEN_SCRIPT="$SCRIPT_DIR/get-test-token.sh"
 
-BACKEND_URL="${BACKEND_URL:-http://localhost:8000}"
-TECHNICAL_USERNAME="${TECHNICAL_USERNAME:-technical-server-user}"
-TECHNICAL_PASSWORD="${TECHNICAL_PASSWORD:-technical-server-user}"
+BACKEND_URL="${RADISH_BACKEND_URL:-http://localhost:8000}"
+TECHNICAL_USERNAME="${RADISH_TECHNICAL_USERNAME:-technical-server-user}"
+TECHNICAL_PASSWORD="${RADISH_TECHNICAL_PASSWORD:-technical-server-user}"
 CURL_TIMEOUT=20
 
 NAME="${1:-}"

@@ -2,7 +2,7 @@
 # Wasm-Client, Backend und game-server (Tests, mypy, pylint, lizard) und das
 # Frontend (Lint, Tests, Build). Diese Jobs laufen parallel.
 #
-# Sind alle gruen, baut "images" die drei Docker-Images aus docker-compose.yaml
+# Sind alle gruen, baut "images" die vier Docker-Images fuer deploy/docker-compose.yaml
 # und schiebt sie bei einem Push auf main nach ghcr.io. Auf anderen Branches und
 # in Pull Requests werden sie nur gebaut.
 
@@ -219,7 +219,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build -- --configuration production
 
-  # Die Images aus docker-compose.yaml. Erst wenn alle Pruefungen oben gruen
+  # Die Images fuer einen Server (deploy/docker-compose.yaml). Erst wenn alle Pruefungen oben gruen
   # sind: ein Image von main soll nie aus rotem Code entstehen.
   images:
     name: Image ${{ matrix.image }}
@@ -238,6 +238,10 @@ jobs:
             deps: ""
           - image: game-server
             deps: jsmn zucchini protobuf-c
+          # Keycloak im Produktionsmodus mit Theme und Realm fuer einen Server;
+          # lokal laeuft das unveraenderte Keycloak-Image.
+          - image: keycloak
+            deps: ""
     env:
       # Kleinbuchstaben: Docker verlangt sie, der Besitzer heisst Philipp-Co.
       IMAGE: ghcr.io/philipp-co/radish-${{ matrix.image }}

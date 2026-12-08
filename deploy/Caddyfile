@@ -1,0 +1,24 @@
+# Der einzige Dienst, der von aussen erreichbar ist (deploy/docker-compose.yaml).
+# Caddy holt das Zertifikat fuer RADISH_HOST selbst bei Let's Encrypt, erneuert
+# es und leitet HTTP auf HTTPS um. Dafuer muessen die Ports 80 und 443 offen sein.
+{$RADISH_HOST} {
+	# Keycloak unter /auth, aber nur der Realm "radish" und die Dateien der
+	# Themes. Admin-Konsole, Master-Realm, Health und Metriken bleiben intern,
+	# wie es die Keycloak-Doku empfiehlt (Reverse Proxy, "Exposed path
+	# recommendations"). Keycloak laeuft unter "/" und kennt /auth nur aus
+	# KC_HOSTNAME, deshalb kommt der Pfad hier weg.
+	@keycloak path /auth/realms/radish/* /auth/resources/*
+	handle @keycloak {
+		uri strip_prefix /auth
+		reverse_proxy keycloak:8080
+	}
+	handle /auth/* {
+		respond 404
+	}
+
+	# Alles andere geht ans Backend: Frontend, /config.json, Wasm-Client, API
+	# und die WebSocket-Bruecke unter /ws/.
+	handle {
+		reverse_proxy backend:8000
+	}
+}

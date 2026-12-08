@@ -115,13 +115,13 @@ COPY radish/backend/api/ /app/api/
 COPY radish/backend/web/ /app/web/
 
 # Produktionsmodus (siehe DEBUG/SECRET_KEY in config/settings.py): ohne
-# DJANGO_SECRET_KEY aus der Umgebung startet der Container nicht.
-ENV DJANGO_DEBUG=0
+# RADISH_SECRET_KEY aus der Umgebung startet der Container nicht.
+ENV RADISH_DEBUG=0
 
 # Admin-CSS/-JS nach /app/staticfiles (STATIC_ROOT), ausgeliefert ueber
-# config/urls.py. DJANGO_DEBUG=1 nur fuer diesen Aufruf: collectstatic liest
+# config/urls.py. RADISH_DEBUG=1 nur fuer diesen Aufruf: collectstatic liest
 # die Settings, braucht aber keinen echten Schluessel.
-RUN DJANGO_DEBUG=1 python manage.py collectstatic --noinput
+RUN RADISH_DEBUG=1 python manage.py collectstatic --noinput
 
 # Wasm-Client fuer die Django-App "web" (siehe radish/backend/web/interfaces/serving.py,
 # WASM_DIR = Geschwisterverzeichnis von BASE_DIR): lokal liegt radish/web/

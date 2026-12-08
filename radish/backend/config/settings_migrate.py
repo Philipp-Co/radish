@@ -3,7 +3,7 @@ Settings fuer den Migrator (docker/backend-migrate/Dockerfile, Service
 "backend-migrate" in docker-compose.yaml): nur, was `migrate` braucht.
 
 Bewusst ohne Import von config/settings.py -- das verlangt im
-Produktionsmodus einen DJANGO_SECRET_KEY und haengt an Paketen (daphne,
+Produktionsmodus einen RADISH_SECRET_KEY und haengt an Paketen (daphne,
 channels, rest_framework), die das Migrator-Image nicht mitbringt.
 
 INSTALLED_APPS enthaelt genau die Apps mit Migrationen. Fehlt hier eine, die

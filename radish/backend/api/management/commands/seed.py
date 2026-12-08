@@ -10,7 +10,7 @@ Nur von Hand, als Aufgabe eines Admins (README, Abschnitt "Startdaten"):
 weder der Migrator noch das Backend laden den Dump, und er liegt in keinem
 Image. Typisch einmal nach dem ersten `docker compose up` einer neuen
 Umgebung, von einem Rechner mit dem Repository aus gegen deren Datenbank
-(DJANGO_DB_*, config/database.py).
+(RADISH_DB_*, config/database.py).
 
 Geladen wird nur in leere Tabellen: hat eine der Tabellen aus dem Dump schon
 Zeilen, bricht das Kommando ab, ohne etwas zu schreiben. Ein SQL-Dump fuegt
@@ -29,7 +29,7 @@ Den Dump erzeugt scripts/db-dump-seed.sh, ebenfalls von Hand, mit pg_dump
 psql -- so braucht es keine Postgres-Werkzeuge, und es laeuft nur, was ein solcher
 Dump enthalten darf: SET, SELECT pg_catalog.setval(...) und COPY ... FROM
 stdin. Alles andere bricht ab. Die Tabellen stehen ohne Schema darin und
-landen im search_path der Verbindung (DJANGO_DB_SCHEMA, config/database.py);
+landen im search_path der Verbindung (RADISH_DB_SCHEMA, config/database.py);
 alles in einer Transaktion.
 """
 

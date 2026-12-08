@@ -105,7 +105,8 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 | `radish/frontend/` | Angular-Frontend: Login, Spielübersicht, Lobby mit Kartenwahl, Armeen, Spielansicht, Adminbereich (Rolle „Radish-Admin“, darunter der Karteneditor) — bindet `radish/web/` unter `/wasm/` ein — siehe [radish/frontend/README.md](radish/frontend/README.md) |
 | `radish/backend/` | Django: Matchmaking, Armeen, Katalog, Karten, Keycloak-Login und der WebSocket zum Spielserver (`api/`); liefert `radish/frontend/` und `radish/web/` unter `/` bzw. `/wasm/` mit aus (`web/`) — siehe [radish/backend/README.md](radish/backend/README.md) |
 | `radish/game-server/` | Django im game-server-Container: startet und bricht die Spiele seiner Instanzen ab — siehe [radish/game-server/README.md](radish/game-server/README.md) |
-| `docker/` | Dockerfiles der drei Images (`backend`, `backend-migrate`, `game-server`), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
+| `docker/` | Dockerfiles der vier Images (`backend`, `backend-migrate`, `game-server`, `keycloak` für den Server), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
+| `deploy/` | Betrieb auf einem Server: Compose-Datei mit Caddy davor, `.env`-Generator — siehe [deploy/README.md](deploy/README.md) |
 | `scripts/` | Abhängigkeiten holen (`fetch-deps.sh`), Seed-Dump schreiben, Hilfen für Tokens, Spiele und das Anmelden eines Servers |
 
 Nicht im Repository, aber zum Bauen nötig (siehe
@@ -511,7 +512,7 @@ einem eigenen Benutzer an:
 
 Die Passwörter in [docker-compose.yaml](docker-compose.yaml) sind Werte für die
 lokale Entwicklung. Produktiv müssen sie durch eigene ersetzt werden, und zwar
-paarweise: `RADISH_DB_OWNER_PASSWORD` bei `backend-db` zu `DJANGO_DB_PASSWORD`
+paarweise: `RADISH_DB_OWNER_PASSWORD` bei `backend-db` zu `RADISH_DB_PASSWORD`
 bei `backend-migrate`, `RADISH_DB_APP_PASSWORD` zu dem bei `backend`. Weil das
 Init-Skript nur auf einem leeren Volume läuft, wirkt eine Änderung daran erst
 nach `docker compose down -v`. Das löscht auch Keycloaks Datenbank.
@@ -553,7 +554,7 @@ Einheitenbilder und die Karten, und jeder Spielstart scheitert — ohne Karte l�
 sich in der Lobby keine wählen und also kein Spiel starten. Geladen wird einmal von Hand,
 aus `radish/backend/` mit einer Python-Umgebung aus
 [requirements-migrate.txt](radish/backend/requirements-migrate.txt), gegen
-`backend-db` auf localhost:5433 (andere Datenbank über `DJANGO_DB_*` wie in
+`backend-db` auf localhost:5433 (andere Datenbank über `RADISH_DB_*` wie in
 [database.py](radish/backend/config/database.py)):
 
 ```bash
@@ -658,6 +659,13 @@ Whitelist), acht Byte Spieler-Id und einer `NetUserRequest` dahinter
 aufstellt. Zurück kommt eine `NetServerMessage` mit einer `NetCommandResponse`:
 dem Kommando, `success` und dem Grund als Text. Eine Discover-Anfrage beantwortet
 der Server mit Ereignissen. Alles andere wird verworfen und nur geloggt.
+
+### Auf einem Server
+
+Für einen öffentlich erreichbaren Server gibt es eine eigene Compose-Datei unter
+`deploy/`: fertige Images aus ghcr.io, HTTPS über Caddy, Keycloak im
+Produktionsmodus mit einem Realm ohne Testkonten, Passwörter in einer `.env`. Die
+Anleitung steht in [deploy/README.md](deploy/README.md).
 
 ## Externe Abhängigkeiten
 
