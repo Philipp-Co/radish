@@ -27,20 +27,20 @@
 # pg_dump laeuft im Container "backend-db" (docker compose exec) -- dieselbe
 # Version wie der Server, lokal braucht es keine Postgres-Werkzeuge. Aufruf aus
 # einem beliebigen Verzeichnis, solange "backend-db" laeuft. Andere Datenbank
-# oder anderes Schema ueber DJANGO_DB_NAME / DJANGO_DB_SCHEMA wie in
+# oder anderes Schema ueber RADISH_DB_NAME / RADISH_DB_SCHEMA wie in
 # radish/backend/config/database.py.
 #
 # Nachbearbeitet, damit der Dump in jedes Schema passt und gleiche Daten
 # gleiche Bytes ergeben:
 #   - ohne die Schema-Praefixe bei COPY und setval und ohne das Leeren des
 #     search_path -- seed.py laedt in den search_path der Verbindung
-#     (DJANGO_DB_SCHEMA);
+#     (RADISH_DB_SCHEMA);
 #   - ohne \restrict/\unrestrict (psql-Befehle mit zufaelligem Schluessel, seit
 #     pg_dump 16.10) -- seed.py liest den Dump selbst, nicht psql.
 set -e
 
-DB_NAME="${DJANGO_DB_NAME:-radish}"
-DB_SCHEMA="${DJANGO_DB_SCHEMA:-radish}"
+DB_NAME="${RADISH_DB_NAME:-radish}"
+DB_SCHEMA="${RADISH_DB_SCHEMA:-radish}"
 
 cd "$(dirname "$0")/.."
 

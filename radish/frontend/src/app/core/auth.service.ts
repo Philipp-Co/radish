@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { deriveCodeChallenge, generateCodeVerifier, generateState } from './pkce';
+import { RUNTIME_CONFIG } from './runtime-config';
 
 interface StoredTokens {
   accessToken: string;
@@ -104,6 +105,15 @@ function decodeClaims(accessToken: string | null): TokenClaims {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  /** Der Keycloak-Realm aus /config.json (siehe runtime-config.ts). */
+  private readonly issuer = inject(RUNTIME_CONFIG).keycloak.issuer;
+  /**
+   * Wohin Keycloak nach Login und Logout zurueckschickt: dieselbe Origin wie die
+   * App, ob ng serve (:4200), docker compose (:8000) oder ein Server. Muss zu den
+   * redirectUris des Clients "radish-web" passen (docker/keycloak/realm-radish.json).
+   */
+  private readonly redirectUri = `${window.location.origin}/callback`;
+  private readonly postLogoutRedirectUri = `${window.location.origin}/`;
   private readonly tokens = signal<StoredTokens | null>(this.loadTokens());
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -297,13 +307,13 @@ export class AuthService {
       client_id: environment.keycloak.clientId,
       response_type: 'code',
       scope: 'openid',
-      redirect_uri: environment.keycloak.redirectUri,
+      redirect_uri: this.redirectUri,
       state,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
     });
 
-    window.location.href = `${environment.keycloak.issuer}/protocol/openid-connect/auth?${params.toString()}`;
+    window.location.href = `${this.issuer}/protocol/openid-connect/auth?${params.toString()}`;
   }
 
   /**
@@ -344,12 +354,12 @@ export class AuthService {
       .set('grant_type', 'authorization_code')
       .set('client_id', environment.keycloak.clientId)
       .set('code', code)
-      .set('redirect_uri', environment.keycloak.redirectUri)
+      .set('redirect_uri', this.redirectUri)
       .set('code_verifier', codeVerifier);
 
     const response = await firstValueFrom(
       this.http.post<TokenResponse>(
-        `${environment.keycloak.issuer}/protocol/openid-connect/token`,
+        `${this.issuer}/protocol/openid-connect/token`,
         body.toString(),
         { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
       ),
@@ -385,7 +395,7 @@ export class AuthService {
 
     const response = await firstValueFrom(
       this.http.post<TokenResponse>(
-        `${environment.keycloak.issuer}/protocol/openid-connect/token`,
+        `${this.issuer}/protocol/openid-connect/token`,
         body.toString(),
         { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
       ),
@@ -416,13 +426,13 @@ export class AuthService {
     this.clearTokens();
 
     const params = new URLSearchParams({
-      post_logout_redirect_uri: environment.keycloak.postLogoutRedirectUri,
+      post_logout_redirect_uri: this.postLogoutRedirectUri,
     });
     if (idToken) {
       params.set('id_token_hint', idToken);
     } else {
       params.set('client_id', environment.keycloak.clientId);
     }
-    window.location.href = `${environment.keycloak.issuer}/protocol/openid-connect/logout?${params.toString()}`;
+    window.location.href = `${this.issuer}/protocol/openid-connect/logout?${params.toString()}`;
   }
 }

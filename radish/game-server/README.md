@@ -119,8 +119,8 @@ docker compose up --build game-server
 
 Danach ist die Instanz-API unter <http://localhost:8090/api/> erreichbar
 (Port-Mapping siehe [`docker-compose.yaml`](../../docker-compose.yaml)). Das
-Image laeuft im Produktionsmodus (`DJANGO_DEBUG=0`, gunicorn statt
-`runserver`) und braucht `DJANGO_SECRET_KEY`; Compose setzt dafuer einen
+Image laeuft im Produktionsmodus (`RADISH_DEBUG=0`, gunicorn statt
+`runserver`) und braucht `RADISH_SECRET_KEY`; Compose setzt dafuer einen
 Entwicklungswert.
 
 ## Code-Qualitaet

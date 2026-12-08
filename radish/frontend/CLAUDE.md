@@ -27,7 +27,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 - `src/app/core/` — `AuthService` (Authorization Code Flow mit PKCE gegen Keycloak, liest
   die Realm-Rollen aus dem Token), `authGuard`/`adminGuard`, `authInterceptor` (Bearer an
   `/api/`), `ApiService`, `GameSocketService` (WebSocket `/ws/echo/`),
-  `UnitSpriteService`, `api-error.ts`.
+  `UnitSpriteService`, `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
+  Keycloak-Adresse, lädt `main.ts` vor dem Start; in Tests über `src/test-providers.ts`).
 - `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
   mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`). Routen in

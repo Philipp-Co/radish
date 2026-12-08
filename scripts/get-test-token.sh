@@ -13,8 +13,9 @@
 #   ./scripts/get-test-token.sh [username] [password]
 # Standard: test-user / test-user (siehe docker/keycloak/realm-radish.json)
 #
-# Ueberschreibbar per Umgebungsvariable: KEYCLOAK_BASE_URL, REALM, CLIENT_ID,
-# REDIRECT_URI, BACKEND_URL.
+# Ueberschreibbar per Umgebungsvariable: RADISH_KEYCLOAK_BASE_URL,
+# RADISH_KEYCLOAK_REALM, RADISH_KEYCLOAK_WEB_CLIENT_ID,
+# RADISH_KEYCLOAK_WEB_REDIRECT_URI, RADISH_BACKEND_URL.
 
 set -uo pipefail
 # Bewusst OHNE "-e": mehrere Schritte pruefen per "if [ -z ... ]" selbst, ob
@@ -24,11 +25,11 @@ set -uo pipefail
 # staende ohne jede Erklaerung da. Stattdessen wird nach jedem kritischen
 # Schritt explizit auf einen leeren/fehlenden Wert geprueft.
 
-KEYCLOAK_BASE_URL="${KEYCLOAK_BASE_URL:-http://localhost:8081}"
-REALM="${REALM:-radish}"
-CLIENT_ID="${CLIENT_ID:-radish-web}"
-REDIRECT_URI="${REDIRECT_URI:-http://localhost:8000/}"
-BACKEND_URL="${BACKEND_URL:-http://localhost:8000}"
+KEYCLOAK_BASE_URL="${RADISH_KEYCLOAK_BASE_URL:-http://localhost:8081}"
+REALM="${RADISH_KEYCLOAK_REALM:-radish}"
+CLIENT_ID="${RADISH_KEYCLOAK_WEB_CLIENT_ID:-radish-web}"
+REDIRECT_URI="${RADISH_KEYCLOAK_WEB_REDIRECT_URI:-http://localhost:8000/}"
+BACKEND_URL="${RADISH_BACKEND_URL:-http://localhost:8000}"
 USERNAME="${1:-test-user}"
 PASSWORD="${2:-test-user}"
 CURL_TIMEOUT=20

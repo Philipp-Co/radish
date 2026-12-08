@@ -2,7 +2,8 @@
 
 Django 5.2 mit DRF und Channels (daphne). Zwei Apps: `api` (Matchmaking, Armeen,
 Katalog, Keycloak-Auth, Aufrufe an die Spielinstanzen, WebSocket-Brücke zum Spielserver)
-und `web` (liefert das Frontend unter `/` und den Wasm-Client unter `/wasm/` aus).
+und `web` (liefert das Frontend unter `/`, seine Laufzeit-Konfiguration unter
+`/config.json` und den Wasm-Client unter `/wasm/` aus).
 Ausführlich: `README.md` in diesem Verzeichnis.
 
 ## Befehle
@@ -71,10 +72,10 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   prüft nur `migrate --check`. Migriert wird als `radish_owner` mit
   `DJANGO_SETTINGS_MODULE=config.settings_migrate … migrate --skip-checks` (wie
   `docker/backend-migrate/entrypoint.sh`). Gegen die Compose-DB deshalb mit
-  `DJANGO_DB_USER=radish_owner DJANGO_DB_PASSWORD=radish-owner-dev`, sonst fehlen
+  `RADISH_DB_USER=radish_owner RADISH_DB_PASSWORD=radish-owner-dev`, sonst fehlen
   `radish_app` die Rechte auf neuen Tabellen. Für Wegwerf- und Testdatenbanken reicht der
   Standardbenutzer `radish`.
-- Verbindung über `DJANGO_DB_NAME`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT`, `_SCHEMA`
+- Verbindung über `RADISH_DB_NAME`, `_USER`, `_PASSWORD`, `_HOST`, `_PORT`, `_SCHEMA`
   (`config/database.py`, Standard: `radish`@`localhost:5433`, Schema `radish`).
 - Startdaten (Kataloge samt aller Bilder als `bytea`) kommen aus
   `seed.sql` in der Repo-Wurzel, das nicht im Repo liegt (`.gitignore`):

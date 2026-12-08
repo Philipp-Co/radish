@@ -25,43 +25,43 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 #
 # Ohne Umgebungsvariablen laeuft das Backend wie bisher im Entwicklungsmodus
 # (lokales `manage.py runserver`/`manage.py test`). Das Docker-Image setzt
-# DJANGO_DEBUG=0 (siehe docker/backend/Dockerfile) und braucht dann einen
-# eigenen DJANGO_SECRET_KEY -- ohne startet es nicht, statt still mit dem
+# RADISH_DEBUG=0 (siehe docker/backend/Dockerfile) und braucht dann einen
+# eigenen RADISH_SECRET_KEY -- ohne startet es nicht, statt still mit dem
 # Entwicklungs-Schluessel unten zu laufen.
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+DEBUG = os.environ.get("RADISH_DEBUG", "1") == "1"
 
 _DEV_SECRET_KEY = 'django-insecure-_99ut97a+qjco&q#^g9nh8rlm=5qv%f&rx%9twmc@t)q3$)yw0'
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or (_DEV_SECRET_KEY if DEBUG else None)
+SECRET_KEY = os.environ.get("RADISH_SECRET_KEY") or (_DEV_SECRET_KEY if DEBUG else None)
 if not SECRET_KEY:
-    raise ImproperlyConfigured("DJANGO_SECRET_KEY muss gesetzt sein, wenn DJANGO_DEBUG nicht 1 ist.")
+    raise ImproperlyConfigured("RADISH_SECRET_KEY muss gesetzt sein, wenn RADISH_DEBUG nicht 1 ist.")
 
 # Der Default deckt den Browser (KEYCLOAK_REDIRECT_URI zeigt auf
 # localhost:8000) und lokales `manage.py runserver` ab, ausserdem Aufrufe von
 # anderen Containern im selben Docker-Netz, die den Servicenamen "backend"
 # als Host senden (siehe game-server/register_instance.py, das
 # RADISH_BACKEND_URL="http://backend:8000" gegen genau diesen Host aufruft).
-# Fuer einen anderen Hostnamen kommagetrennt per DJANGO_ALLOWED_HOSTS.
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "backend,localhost,127.0.0.1").split(",")
+# Fuer einen anderen Hostnamen kommagetrennt per RADISH_ALLOWED_HOSTS.
+ALLOWED_HOSTS = os.environ.get("RADISH_ALLOWED_HOSTS", "backend,localhost,127.0.0.1").split(",")
 
 # HTTPS-Absicherung, standardmaessig aus: lokal und in docker-compose.yaml
 # laeuft das Backend ueber reines HTTP (localhost:8000), und Secure-Cookies
 # kaemen dort nie zurueck -- kein Login mehr. Einschalten, sobald der Browser
 # das Backend nur noch per HTTPS erreicht.
 #
-#   DJANGO_SECURE_COOKIES=1        Session- und CSRF-Cookie nur ueber HTTPS
-#   DJANGO_SECURE_SSL_REDIRECT=1   HTTP-Anfragen auf HTTPS umleiten
-#   DJANGO_SECURE_HSTS_SECONDS=n   HSTS-Header; der Browser merkt sich das fuer
+#   RADISH_SECURE_COOKIES=1        Session- und CSRF-Cookie nur ueber HTTPS
+#   RADISH_SECURE_SSL_REDIRECT=1   HTTP-Anfragen auf HTTPS umleiten
+#   RADISH_SECURE_HSTS_SECONDS=n   HSTS-Header; der Browser merkt sich das fuer
 #                                  n Sekunden und laesst kein HTTP mehr zu --
 #                                  erst klein anfangen
-#   DJANGO_BEHIND_TLS_PROXY=1      TLS endet an einem Reverse-Proxy davor, der
+#   RADISH_BEHIND_TLS_PROXY=1      TLS endet an einem Reverse-Proxy davor, der
 #                                  X-Forwarded-Proto setzt. Ohne das haelt
 #                                  Django jede Anfrage fuer HTTP, und
 #                                  SECURE_SSL_REDIRECT leitet endlos um.
-SESSION_COOKIE_SECURE = os.environ.get("DJANGO_SECURE_COOKIES") == "1"
+SESSION_COOKIE_SECURE = os.environ.get("RADISH_SECURE_COOKIES") == "1"
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
-SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT") == "1"
-SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "0"))
-if os.environ.get("DJANGO_BEHIND_TLS_PROXY") == "1":
+SECURE_SSL_REDIRECT = os.environ.get("RADISH_SECURE_SSL_REDIRECT") == "1"
+SECURE_HSTS_SECONDS = int(os.environ.get("RADISH_SECURE_HSTS_SECONDS", "0"))
+if os.environ.get("RADISH_BEHIND_TLS_PROXY") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
@@ -232,7 +232,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Eigener Handler mit propagate=False statt eines Root-Handlers, sonst
 # kaemen die "django.*"-Meldungen im DEBUG-Modus doppelt.
 #
-#   DJANGO_LOG_LEVEL=DEBUG   auch die Meldungen pro UDP-Datagramm und
+#   RADISH_LOG_LEVEL=DEBUG   auch die Meldungen pro UDP-Datagramm und
 #                            Client-Nachricht (api/interfaces/player/views/consumers.py)
 LOGGING = {
     "version": 1,
@@ -253,7 +253,7 @@ LOGGING = {
     "loggers": {
         "api": {
             "handlers": ["console"],
-            "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO").upper(),
+            "level": os.environ.get("RADISH_LOG_LEVEL", "INFO").upper(),
             "propagate": False,
         },
     },
@@ -266,7 +266,7 @@ LOGGING = {
 # (siehe docker/keycloak/realm-radish.json); der Secret unten ist ein reiner
 # Dev-Wert, passend zum admin/admin der Keycloak-Instanz -- fuer echten
 # Betrieb ueber Umgebungsvariablen ersetzen.
-KEYCLOAK_BASE_URL = os.environ.get("KEYCLOAK_BASE_URL", "http://localhost:8081")
+KEYCLOAK_BASE_URL = os.environ.get("RADISH_KEYCLOAK_BASE_URL", "http://localhost:8081")
 # Serverseitige Aufrufe (Code-Tausch, userinfo, JWKS) laufen -- wenn das
 # Backend selbst im Docker-Netzwerk laeuft -- besser ueber den internen
 # Service-Namen "keycloak:8080" statt ueber den nach aussen veroeffentlichten
@@ -276,15 +276,20 @@ KEYCLOAK_BASE_URL = os.environ.get("KEYCLOAK_BASE_URL", "http://localhost:8081")
 # externe URL setzt, unabhaengig davon, ueber welchen Pfad man Keycloak
 # tatsaechlich erreicht hat. Ausserhalb von Docker (z.B. `manage.py runserver`
 # auf dem Host) bleiben beide gleich, weil "keycloak" dort nicht aufloesbar ist.
-KEYCLOAK_INTERNAL_BASE_URL = os.environ.get("KEYCLOAK_INTERNAL_BASE_URL", KEYCLOAK_BASE_URL)
-KEYCLOAK_REALM = os.environ.get("KEYCLOAK_REALM", "radish")
-KEYCLOAK_CLIENT_ID = os.environ.get("KEYCLOAK_CLIENT_ID", "radish-backend")
-KEYCLOAK_CLIENT_SECRET = os.environ.get("KEYCLOAK_CLIENT_SECRET", "radish-backend-dev-secret")
+KEYCLOAK_INTERNAL_BASE_URL = os.environ.get("RADISH_KEYCLOAK_INTERNAL_BASE_URL", KEYCLOAK_BASE_URL)
+KEYCLOAK_REALM = os.environ.get("RADISH_KEYCLOAK_REALM", "radish")
+# Der "iss"-Klaim in Keycloaks Tokens. Das Backend prueft ihn (SIMPLE_JWT
+# unten), und das Frontend meldet sich dort an: es bekommt ihn zur Laufzeit
+# unter /config.json (web/interfaces/config_view.py) und kennt deshalb selbst
+# keine Keycloak-Adresse.
+KEYCLOAK_ISSUER = f"{KEYCLOAK_BASE_URL}/realms/{KEYCLOAK_REALM}"
+KEYCLOAK_CLIENT_ID = os.environ.get("RADISH_KEYCLOAK_CLIENT_ID", "radish-backend")
+KEYCLOAK_CLIENT_SECRET = os.environ.get("RADISH_KEYCLOAK_CLIENT_SECRET", "radish-backend-dev-secret")
 KEYCLOAK_REDIRECT_URI = os.environ.get(
-    "KEYCLOAK_REDIRECT_URI", "http://localhost:8000/api/login/callback/"
+    "RADISH_KEYCLOAK_REDIRECT_URI", "http://localhost:8000/api/login/callback/"
 )
 KEYCLOAK_POST_LOGOUT_REDIRECT_URI = os.environ.get(
-    "KEYCLOAK_POST_LOGOUT_REDIRECT_URI", "http://localhost:8000/"
+    "RADISH_KEYCLOAK_POST_LOGOUT_REDIRECT_URI", "http://localhost:8000/"
 )
 
 
@@ -309,7 +314,7 @@ SIMPLE_JWT = {
     # siehe Kommentar dort. ISSUER bleibt bewusst bei KEYCLOAK_BASE_URL (extern):
     # das muss exakt der "iss"-Klaim sein, den Keycloak in die Tokens schreibt.
     "JWK_URL": f"{KEYCLOAK_INTERNAL_BASE_URL}/realms/{KEYCLOAK_REALM}/protocol/openid-connect/certs",
-    "ISSUER": f"{KEYCLOAK_BASE_URL}/realms/{KEYCLOAK_REALM}",
+    "ISSUER": KEYCLOAK_ISSUER,
     # Keycloaks Access-Tokens tragen "sub" (nicht simplejwts uebliches
     # "user_id") und werden ueber User.username nachgeschlagen -- passend zu
     # get_or_create_user_from_claims() in api/interfaces/auth/keycloak.py.

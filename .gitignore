@@ -24,3 +24,8 @@ radish/frontend/.angular/
 # nicht ins Repo -- ebenso wenig andere SQL-Dateien.
 /seed.sql
 *.sql
+# Ausser den Init-Skripten der Datenbank: das sind Quelltext, keine Dumps.
+!docker/backend-db/init/*.sql
+
+# Die Passwoerter und Secrets eines Servers (deploy/generate-env.sh).
+deploy/.env

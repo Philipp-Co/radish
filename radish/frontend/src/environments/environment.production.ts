@@ -3,13 +3,9 @@ export const environment = {
   apiBaseUrl: '',
   wasmBaseUrl: '/wasm',
   keycloak: {
-    issuer: 'http://localhost:8081/realms/radish',
+    // Die Adresse des Keycloak kommt nicht aus dem Build, sondern zur Laufzeit
+    // aus /config.json (siehe core/runtime-config.ts); die Redirects gehen an
+    // die eigene Origin (core/auth.service.ts).
     clientId: 'radish-web',
-    // Passend zu redirectUris/webOrigins von "radish-web" in
-    // docker/keycloak/realm-radish.json und zum "backend"-Service in
-    // docker-compose.yaml (Django liefert das Frontend jetzt selbst aus,
-    // kein eigener nginx-Container mehr davor -- siehe radish/backend/web/).
-    redirectUri: 'http://localhost:8000/callback',
-    postLogoutRedirectUri: 'http://localhost:8000/',
   },
 };

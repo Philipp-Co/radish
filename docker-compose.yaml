@@ -14,17 +14,20 @@ services:
       dockerfile: docker/backend/Dockerfile
     image: radish-backend:alpine
     environment:
-      # KEYCLOAK_BASE_URL bleibt die von aussen erreichbare Adresse (fuer
+      # Alle Variablen der Anwendung beginnen mit RADISH_; was anders heisst
+      # (POSTGRES_*, KC_*, KEYCLOAK_ADMIN*), liest fremde Software.
+      #
+      # RADISH_KEYCLOAK_BASE_URL bleibt die von aussen erreichbare Adresse (fuer
       # Redirects zum Browser und die Issuer-Pruefung, siehe settings.py);
-      # KEYCLOAK_INTERNAL_BASE_URL nutzt stattdessen den Service-Namen fuer
+      # RADISH_KEYCLOAK_INTERNAL_BASE_URL nutzt stattdessen den Service-Namen fuer
       # die serverseitigen Aufrufe (Code-Tausch, userinfo, JWKS).
-      KEYCLOAK_BASE_URL: "http://localhost:8081"
-      KEYCLOAK_INTERNAL_BASE_URL: "http://keycloak:8080"
-      KEYCLOAK_REALM: "radish"
-      KEYCLOAK_CLIENT_ID: "radish-backend"
-      KEYCLOAK_CLIENT_SECRET: "radish-backend-dev-secret"
-      KEYCLOAK_REDIRECT_URI: "http://localhost:8000/api/login/callback/"
-      KEYCLOAK_POST_LOGOUT_REDIRECT_URI: "http://localhost:8000/"
+      RADISH_KEYCLOAK_BASE_URL: "http://localhost:8081"
+      RADISH_KEYCLOAK_INTERNAL_BASE_URL: "http://keycloak:8080"
+      RADISH_KEYCLOAK_REALM: "radish"
+      RADISH_KEYCLOAK_CLIENT_ID: "radish-backend"
+      RADISH_KEYCLOAK_CLIENT_SECRET: "radish-backend-dev-secret"
+      RADISH_KEYCLOAK_REDIRECT_URI: "http://localhost:8000/api/login/callback/"
+      RADISH_KEYCLOAK_POST_LOGOUT_REDIRECT_URI: "http://localhost:8000/"
       # Postgres statt sqlite (siehe Service "backend-db" unten und
       # config/database.py) -- backend-db ist der Servicename im
       # Docker-Netzwerk, von aussen (z.B. lokales manage.py) unter
@@ -32,19 +35,19 @@ services:
       # schreiben, aber das Schema nicht aendern -- das tut nur
       # "backend-migrate" (siehe docker/backend-db/init/01-roles.sql). Das
       # Passwort wie RADISH_DB_APP_PASSWORD bei "backend-db".
-      DJANGO_DB_HOST: "backend-db"
-      DJANGO_DB_PORT: "5432"
-      DJANGO_DB_NAME: "radish"
-      DJANGO_DB_USER: "radish_app"
-      DJANGO_DB_PASSWORD: "radish-app-dev"
+      RADISH_DB_HOST: "backend-db"
+      RADISH_DB_PORT: "5432"
+      RADISH_DB_NAME: "radish"
+      RADISH_DB_USER: "radish_app"
+      RADISH_DB_PASSWORD: "radish-app-dev"
       # Schema der Tabellen (search_path, siehe config/database.py) -- wie
       # RADISH_DB_SCHEMA bei "backend-db", das es anlegt.
-      DJANGO_DB_SCHEMA: "radish"
-      # Das Image laeuft im Produktionsmodus (DJANGO_DEBUG=0, siehe
+      RADISH_DB_SCHEMA: "radish"
+      # Das Image laeuft im Produktionsmodus (RADISH_DEBUG=0, siehe
       # docker/backend/Dockerfile) und verlangt einen eigenen Schluessel.
-      # Wie KEYCLOAK_CLIENT_SECRET oben nur ein Wert fuer die lokale
+      # Wie RADISH_KEYCLOAK_CLIENT_SECRET oben nur ein Wert fuer die lokale
       # Entwicklung -- produktiv durch einen geheimen ersetzen.
-      DJANGO_SECRET_KEY: "radish-backend-dev-django-secret-key-nicht-produktiv-verwenden"
+      RADISH_SECRET_KEY: "radish-backend-dev-django-secret-key-nicht-produktiv-verwenden"
     ports:
       - "8000:8000"
     # Erst nach dem Migrator: das Backend migriert nicht selbst und bricht
@@ -73,13 +76,13 @@ services:
       # Als radish_owner: der einzige Benutzer, der das Schema aendern darf
       # (siehe docker/backend-db/init/01-roles.sql). Das Passwort wie
       # RADISH_DB_OWNER_PASSWORD bei "backend-db".
-      DJANGO_DB_HOST: "backend-db"
-      DJANGO_DB_PORT: "5432"
-      DJANGO_DB_NAME: "radish"
-      DJANGO_DB_USER: "radish_owner"
-      DJANGO_DB_PASSWORD: "radish-owner-dev"
+      RADISH_DB_HOST: "backend-db"
+      RADISH_DB_PORT: "5432"
+      RADISH_DB_NAME: "radish"
+      RADISH_DB_USER: "radish_owner"
+      RADISH_DB_PASSWORD: "radish-owner-dev"
       # Wie bei "backend": hierhin migriert der Migrator.
-      DJANGO_DB_SCHEMA: "radish"
+      RADISH_DB_SCHEMA: "radish"
     depends_on:
       backend-db:
         condition: service_healthy
@@ -90,7 +93,10 @@ services:
   # ersetzt die bisherige sqlite-Datei. Eigene Instanz statt Mitbenutzung
   # von keycloak-db: Backend und Keycloak sollen unabhaengig voneinander
   # zurueckgesetzt/skaliert werden koennen, und ein DB-Schema-Fehler im
-  # einen darf nie den jeweils anderen Dienst gefaehrden.
+  # einen darf nie den jeweils anderen Dienst gefaehrden. Auf dem Server
+  # (deploy/docker-compose.yaml) teilen sich beide dagegen eine Instanz, mit
+  # eigenen Schemas und Benutzern (docker/backend-db/init/02-keycloak.sql, das
+  # hier nichts tut, weil RADISH_KEYCLOAK_DB_PASSWORD fehlt).
   #
   # POSTGRES_USER ist Admin der Datenbank, fuer lokale Entwicklung und Tests
   # (lokales manage.py, siehe radish/backend/config/database.py). Die
@@ -99,7 +105,7 @@ services:
   # einem leeren Volume, nach Aenderungen daran also
   # `docker compose down -v`. Die Passwoerter sind wie POSTGRES_PASSWORD nur
   # Werte fuer die lokale Entwicklung -- produktiv durch geheime ersetzen,
-  # passend zu DJANGO_DB_PASSWORD bei "backend" und "backend-migrate".
+  # passend zu RADISH_DB_PASSWORD bei "backend" und "backend-migrate".
   backend-db:
     image: postgres:16-alpine
     environment:
@@ -109,7 +115,7 @@ services:
       RADISH_DB_OWNER_PASSWORD: "radish-owner-dev"
       RADISH_DB_APP_PASSWORD: "radish-app-dev"
       # Schema, das 01-roles.sql fuer die Anwendung anlegt; die Anwendung
-      # waehlt es per DJANGO_DB_SCHEMA selbst aus.
+      # waehlt es per RADISH_DB_SCHEMA selbst aus.
       RADISH_DB_SCHEMA: "radish"
     volumes:
       - backend-postgres-data:/var/lib/postgresql/data
@@ -153,13 +159,10 @@ services:
     environment:
       # Fuer register_instance.py (siehe docker/game-server/): meldet die
       # laufende Instanz beim Backend an-/ab (POST/DELETE api/servers/,
-      # siehe radish/backend/api/interfaces/servers/views/server_views.py). Programm-eigene
-      # Variablen, deshalb mit RADISH_ prefixed -- anders als z.B.
-      # KEYCLOAK_BASE_URL beim Service "backend" oben, das folgt Keycloaks
-      # eigener Konvention.
+      # siehe radish/backend/api/interfaces/servers/views/server_views.py).
       RADISH_BACKEND_URL: "http://backend:8000"
       # Voller Token-Endpunkt statt Basis-URL + Realm getrennt (anders als
-      # KEYCLOAK_BASE_URL/KEYCLOAK_REALM beim Service "backend"): dieser
+      # RADISH_KEYCLOAK_BASE_URL/_REALM beim Service "backend"): dieser
       # Container braucht nur genau diesen einen Endpunkt.
       RADISH_KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/radish/protocol/openid-connect/token"
       # Service-Account-Client mit Client-Credentials-Grant (siehe
@@ -205,10 +208,10 @@ services:
       # <RADISH_GAME_DATA_DIR>/<Instanzname>/ (siehe
       # docker/game-server/game-instance-entrypoint.sh).
       RADISH_GAME_DATA_DIR: "/run/radish"
-      # Das Image laeuft im Produktionsmodus (DJANGO_DEBUG=0, siehe
+      # Das Image laeuft im Produktionsmodus (RADISH_DEBUG=0, siehe
       # docker/game-server/Dockerfile) und verlangt einen eigenen Schluessel.
       # Wie die Secrets oben nur ein Wert fuer die lokale Entwicklung.
-      DJANGO_SECRET_KEY: "radish-game-server-dev-django-secret-key-nicht-produktiv-verwenden"
+      RADISH_SECRET_KEY: "radish-game-server-dev-django-secret-key-nicht-produktiv-verwenden"
     ports:
       - "8090:8000"
       # Je Instanz ihr UDP-Port aus supervisord.conf.

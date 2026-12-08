@@ -11,7 +11,7 @@
 --                 aendern. Fuer das Backend (Service "backend").
 --
 -- Das Schema legt nur dieses Skript an; welches die Anwendung benutzt,
--- bestimmt sie selbst ueber ihren search_path (DJANGO_DB_SCHEMA, siehe
+-- bestimmt sie selbst ueber ihren search_path (RADISH_DB_SCHEMA, siehe
 -- radish/backend/config/database.py). Beide Namen muessen also
 -- zusammenpassen. Das Schema public bleibt bestehen, die Anwendung legt dort
 -- aber nichts mehr an.

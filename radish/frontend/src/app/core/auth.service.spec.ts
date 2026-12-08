@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from './auth.service';
+import { RUNTIME_CONFIG } from './runtime-config';
 
 const TOKEN_URL = 'http://localhost:8081/realms/radish/protocol/openid-connect/token';
 const TOKENS_KEY = 'radish.auth.tokens';
@@ -197,6 +198,21 @@ describe('AuthService', () => {
       await expect(
         auth.handleCallback(new URLSearchParams({ state: 'state-1', code: 'c' })),
       ).rejects.toThrow('Kein laufender Login');
+    });
+
+    it('nimmt Keycloak aus der Laufzeit-Konfiguration und kehrt zur eigenen Origin zurueck', async () => {
+      TestBed.configureTestingModule({
+        providers: [{ provide: RUNTIME_CONFIG, useValue: { keycloak: { issuer: 'https://radish.example/auth/realms/radish' } } }],
+      });
+      const auth = create();
+      const result = auth.handleCallback(new URLSearchParams({ state: 'state-1', code: 'code-1' }));
+
+      const request = http.expectOne('https://radish.example/auth/realms/radish/protocol/openid-connect/token');
+      const body = new URLSearchParams(request.request.body as string);
+      expect(body.get('redirect_uri')).toBe(`${window.location.origin}/callback`);
+      request.flush({ access_token: jwt({}), refresh_token: 'r', expires_in: 300, token_type: 'Bearer' });
+
+      await expect(result).resolves.toBe('/games/armies');
     });
   });
 });

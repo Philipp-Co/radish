@@ -39,20 +39,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 #
 # Wie im Backend (radish/backend/config/settings.py): ohne
 # Umgebungsvariablen Entwicklungsmodus (lokales `manage.py test`). Das
-# Docker-Image setzt DJANGO_DEBUG=0 (siehe docker/game-server/Dockerfile) und
-# braucht dann einen eigenen DJANGO_SECRET_KEY -- ohne startet es nicht.
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+# Docker-Image setzt RADISH_DEBUG=0 (siehe docker/game-server/Dockerfile) und
+# braucht dann einen eigenen RADISH_SECRET_KEY -- ohne startet es nicht.
+DEBUG = os.environ.get("RADISH_DEBUG", "1") == "1"
 
 _DEV_SECRET_KEY = 'django-insecure--thi5fbtf5!a$^6%j_cm6adi2_rruv@$y=2xj%1%@xpkm&ny3i'
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or (_DEV_SECRET_KEY if DEBUG else None)
+SECRET_KEY = os.environ.get("RADISH_SECRET_KEY") or (_DEV_SECRET_KEY if DEBUG else None)
 if not SECRET_KEY:
-    raise ImproperlyConfigured("DJANGO_SECRET_KEY muss gesetzt sein, wenn DJANGO_DEBUG nicht 1 ist.")
+    raise ImproperlyConfigured("RADISH_SECRET_KEY muss gesetzt sein, wenn RADISH_DEBUG nicht 1 ist.")
 
 # "game-server" ist der Compose-Servicename, unter dem das Backend diesen
 # Container erreicht (siehe docker-compose.yaml). Ohne ihn lehnt Django jeden
 # Aufruf des Backends mit 400 ab. Fuer einen anderen Hostnamen kommagetrennt
-# per DJANGO_ALLOWED_HOSTS.
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "game-server,localhost,127.0.0.1").split(",")
+# per RADISH_ALLOWED_HOSTS.
+ALLOWED_HOSTS = os.environ.get("RADISH_ALLOWED_HOSTS", "game-server,localhost,127.0.0.1").split(",")
 
 
 # Application definition
@@ -137,4 +137,4 @@ RADISH_GAME_DATA_DIR = os.environ.get("RADISH_GAME_DATA_DIR", "/run/radish")
 # Spieler in die Whitelist eintraegt und wieder austraegt. Welche
 # zucchini-Instanz des Containers er anspricht, sagt "-n <Instanzname>" je
 # Aufruf (siehe docker/game-server/supervisord.conf).
-ZUCCHINI_ADMIN_CLIENT = os.environ.get("ZUCCHINI_ADMIN_CLIENT", "/usr/local/bin/zucchini_admin_client")
+ZUCCHINI_ADMIN_CLIENT = os.environ.get("RADISH_ZUCCHINI_ADMIN_CLIENT", "/usr/local/bin/zucchini_admin_client")
