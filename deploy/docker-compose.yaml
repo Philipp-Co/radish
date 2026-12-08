@@ -134,39 +134,6 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Laedt die Startdaten (seed.sql in der Wurzel des Checkouts) in die leere
-  # Datenbank -- nur von Hand, `sudo docker compose run --rm seed`
-  # (deploy/README.md); `docker compose up` startet ihn nicht (Profil). Das
-  # Backend-Image mit dem Kommando seed, als radish_owner: der Dump setzt auch
-  # die Sequenzen, und das darf radish_app nicht. So steht das Passwort nicht auf
-  # der Kommandozeile.
-  seed:
-    <<: *gehaertet
-    image: ghcr.io/philipp-co/radish-backend:${RADISH_IMAGE_TAG:-latest}
-    profiles: ["seed"]
-    entrypoint: ["python", "manage.py", "seed"]
-    environment:
-      RADISH_DB_HOST: "db"
-      RADISH_DB_PORT: "5432"
-      RADISH_DB_NAME: "radish"
-      RADISH_DB_USER: "radish_owner"
-      RADISH_DB_PASSWORD: ${RADISH_DB_OWNER_PASSWORD:?RADISH_DB_OWNER_PASSWORD fehlt in deploy/.env}
-      RADISH_DB_SCHEMA: "radish"
-      RADISH_SECRET_KEY: ${RADISH_BACKEND_SECRET_KEY:?RADISH_BACKEND_SECRET_KEY fehlt in deploy/.env}
-    volumes:
-      # Fehlt die Datei, bricht der Start ab, statt dass Docker an ihrer Stelle
-      # ein leeres Verzeichnis anlegt.
-      - type: bind
-        source: ../seed.sql
-        target: /seed.sql
-        read_only: true
-        bind:
-          create_host_path: false
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
-
   # Die eine Datenbank fuer Anwendung und Keycloak, je mit eigenem Schema und
   # Benutzer:
   #

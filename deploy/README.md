@@ -38,7 +38,7 @@ Internet ──443──▶ caddy ──/auth/realms/radish/…, /auth/resources
 
 | Datei | Was |
 |---|---|
-| `docker-compose.yaml` | Alle Dienste für den Server, dazu `seed` zum Laden der Startdaten |
+| `docker-compose.yaml` | Alle Dienste für den Server |
 | `Caddyfile` | TLS und Weiterleitung an Keycloak und Backend |
 | `generate-env.sh` | Schreibt `.env` mit Hostname und zufälligen Passwörtern |
 | `.env` | Hostname, Image-Tag, Passwörter und Secrets; nur auf dem Server, nicht im Repo |
@@ -445,27 +445,47 @@ Auf allen Adressen nur 22, 80 und 443; 8081 nur auf `127.0.0.1`.
 ### Startdaten laden
 
 Die Datenbank ist danach leer, ohne Gelände, Einheitenbilder und Karten lässt sich kein
-Spiel starten (siehe README in der Wurzel, Abschnitt „Startdaten“). Den Dump erst in
-dein Home-Verzeichnis kopieren, vom eigenen Rechner:
+Spiel starten. Die Startdaten stehen in `seed.sql`, einem Daten-Dump der Kataloge, den
+`scripts/db-dump-seed.sh` aus der Entwicklungsdatenbank schreibt (siehe README in der
+Wurzel, Abschnitt „Startdaten“). Er liegt weder im Repository noch in einem Image und
+kommt von Hand auf den Server, einmal, nachdem `docker compose up` die Tabellen angelegt
+hat.
+
+Vom eigenen Rechner in dein Home-Verzeichnis auf dem Server:
 
 ```bash
 scp seed.sql <admin>@<server>:
 ```
 
-Auf dem Server an seinen Platz in der Wurzel des Checkouts – lesbar für alle, der
-Container liest ihn als eigener Benutzer, und geheim ist er nicht:
+Auf dem Server aus `/opt/radish/deploy` mit `psql` im Datenbank-Container laden:
 
 ```bash
-sudo install -o radish -g radish -m 644 ~/seed.sql /opt/radish/seed.sql
+sudo docker compose exec -T -e PGOPTIONS='-c search_path=radish' db psql -U radish_owner -d radish -v ON_ERROR_STOP=1 --single-transaction < ~/seed.sql
 ```
 
-Dann aus `/opt/radish/deploy` laden:
+- `-T` und `< ~/seed.sql`: Die Datei liest deine Shell und reicht sie an `psql` weiter;
+  in den Container kopiert werden muss sie nicht.
+- `radish_owner`: Ihm gehören die Tabellen, und der Dump setzt auch die Zähler der IDs
+  (`setval`) – das darf `radish_app` nicht. Ein Passwort braucht es im Container nicht.
+- `PGOPTIONS='-c search_path=radish'`: Die Tabellen stehen im Dump ohne Schema; so landen
+  sie im Schema `radish`. Ohne das meldet `psql` `relation "api_effect" does not exist`.
+- `ON_ERROR_STOP` und `--single-transaction`: alles oder nichts. Bricht etwas ab – etwa
+  weil schon Daten da sind (`duplicate key value violates unique constraint`) –, bleibt
+  die Datenbank, wie sie war.
+
+Prüfen, dann die Datei löschen:
 
 ```bash
-sudo docker compose run --rm seed
+sudo docker compose exec db psql -U radish_owner -d radish -c 'SELECT count(*) FROM radish.api_gamemap'
 ```
 
-Das Kommando lädt nur in leere Tabellen. `seed.sql` kann danach wieder weg.
+```bash
+rm ~/seed.sql
+```
+
+Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
+Server im Admin-Bereich (Rolle `Radish-Admin`); was sich lokal ändert, kommt nicht von
+selbst hinüber.
 
 ### Anmelden
 
