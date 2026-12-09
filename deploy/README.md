@@ -563,3 +563,70 @@ sichern geht mit `-n radish` bzw. `-n keycloak`.
   (`KC_DB_POOL_MAX_SIZE`), Postgres nimmt 100 an.
 - **Alles neu:** `sudo docker compose down -v` löscht die Datenbank (Spieler, Armeen und
   Keycloak-Konten zusammen) und die Zertifikate.
+
+## Keycloak-Realm härten
+
+Die Admin-Konsole ist von außen nicht erreichbar (Caddyfile), die Login- und
+Registrierungsseite des Realms `radish` aber schon – dort greift ein Angreifer an. Der
+Realm aus dem Image kommt ohne Schutz gegen Passwort-Raten, ohne Passwort-Regeln und
+ohne Protokoll. Das wird einmal nach dem ersten Start in der Admin-Konsole nachgeholt
+(Tunnel wie unter „Keycloak-Admin-Konsole“), danach bleibt es in der Datenbank.
+
+Zuerst links oben im Realm-Auswahlfeld `radish` wählen – nicht `master`. Jeder Schritt
+endet mit *Save*.
+
+### 1. Schutz gegen Passwort-Raten
+
+*Realm settings → Security defenses → Brute force detection*:
+
+| Feld | Wert |
+|---|---|
+| Brute Force Mode | Lockout temporarily |
+| Max login failures | 5 (vorgegeben sind 30) |
+| Wait increment | 1 Minute |
+| Max wait | 15 Minuten |
+| Failure reset time | 12 Stunden |
+
+Die übrigen Felder bleiben, wie sie sind. Nach 5 falschen Passwörtern ist das Konto
+eine Minute gesperrt, bei weiteren Fehlversuchen länger, höchstens 15 Minuten. Nach 12
+Stunden ohne Fehlversuch zählt Keycloak wieder von vorn.
+
+Bewusst nicht *Lockout permanently*: Dann könnte jeder einen Spieler dauerhaft
+aussperren, indem er für dessen Namen absichtlich falsche Passwörter eingibt. Ein
+gesperrtes Konto lässt sich unter *Users → (Benutzer)* wieder freigeben.
+
+Dasselbe lohnt sich im Realm `master` für den Admin der Konsole.
+
+### 2. Passwort-Regeln
+
+*Authentication → Policies → Password policy → Add policy*, nacheinander:
+
+- *Minimum Length*: 12
+- *Not Username*
+- *Not Email*
+
+Die Regeln gelten für jedes neue oder geänderte Passwort, also bei der Registrierung
+und bei „Passwort ändern“. Vorhandene Konten behalten ihr Passwort, bis es das nächste
+Mal geändert wird.
+
+### 3. Protokoll
+
+*Realm settings → Events*:
+
+- *User events settings*: *Save events* an, *Expiration* 30 Tage. Keycloak hält dann
+  Logins, Fehlversuche und Registrierungen fest.
+- *Admin events settings*: *Save events* an, *Include representation* aus, *Expiration*
+  30 Tage. Das hält jede Änderung fest, die jemand in der Konsole am Realm vornimmt.
+  Mit *Include representation* stünde zusätzlich der ganze geänderte Datensatz im
+  Protokoll – unnötig viel.
+
+Lesen lässt sich beides links im Menü unter *Events*. Die Einträge enthalten
+IP-Adressen und Benutzer-IDs, deshalb die Frist: Keycloak löscht ältere Einträge selbst.
+
+### 4. E-Mail-Bestätigung (nur mit Mailversand)
+
+*Realm settings → Login → Verify email*: Neue Konten müssen ihre Adresse bestätigen,
+bevor sie sich anmelden können. Das bremst massenhaft angelegte Konten, braucht aber
+SMTP (*Realm settings → Email*), und das ist bisher nicht eingerichtet (siehe „Gut zu
+wissen“). Ohne Mailversand kommt dann niemand mehr ins Spiel – also erst SMTP, dann
+dieser Schalter.
