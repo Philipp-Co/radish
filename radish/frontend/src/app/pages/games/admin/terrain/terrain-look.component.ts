@@ -232,6 +232,16 @@ interface DecorDraft {
         transform: scale(0.75);
         transform-origin: top left;
       }
+      /* Auf Handys halb so gross, damit die Vorschau in die Karte passt. */
+      @media (max-width: 480px) {
+        .preview {
+          width: 256px;
+          height: 256px;
+        }
+        .stage {
+          transform: scale(0.5);
+        }
+      }
       .layer {
         position: absolute;
         width: 256px;
@@ -248,7 +258,7 @@ interface DecorDraft {
       }
       .form {
         flex: 1;
-        min-width: 18rem;
+        min-width: min(18rem, 100%);
       }
       label {
         display: flex;

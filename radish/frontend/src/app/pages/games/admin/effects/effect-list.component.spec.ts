@@ -45,8 +45,8 @@ describe('EffectListComponent', () => {
     const el = await render();
 
     expect(Array.from(el.querySelectorAll('li')).map(text)).toEqual([
-      'boomvollständig Explosion · 1 PNG · 1200 ms',
-      'puffEntwurf – 1 offen Explosion · 0 PNG · 1000 ms',
+      'boom Explosion · 1 PNG · 1200 ms vollständig',
+      'puff Explosion · 0 PNG · 1000 ms Entwurf – 1 offen',
     ]);
   });
 

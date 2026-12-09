@@ -62,6 +62,11 @@ import { ArmyPickerComponent } from '../army-picker.component';
       .hint {
         font-size: 0.8rem;
       }
+      /* Hier steht der Name ganz da (in den Listen endet er mit "..."),
+         auch ohne Leerzeichen umbrochen statt ueber den Kartenrand. */
+      .game-name strong {
+        overflow-wrap: anywhere;
+      }
     `,
   ],
 })

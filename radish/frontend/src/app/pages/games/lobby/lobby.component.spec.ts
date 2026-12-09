@@ -84,7 +84,8 @@ describe('LobbyComponent', () => {
 
   it('wartet als Host auf einen Gegner, Start ist gesperrt', async () => {
     const el = await render();
-    expect(text(el)).toContain('Alpha · 1000 Punkte');
+    expect(el.querySelector('.game .entry-title')?.textContent).toBe('Alpha');
+    expect(el.querySelector('.game .entry-meta')?.textContent).toBe('1000 Punkte');
     expect(text(el)).toContain('Freier Platz');
     expect(text(el)).toContain('Warte auf Gegner...');
     expect(button(el, 'Spiel starten')?.disabled).toBe(true);

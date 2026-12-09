@@ -33,19 +33,23 @@ import { ApiService } from '../../../../core/api.service';
         @if (names.length === 0) {
           <p class="muted">Noch keine Karte angelegt.</p>
         } @else {
-          <ul class="list">
+          <ul class="entry-list">
             @for (name of names; track name) {
-              <li>
-                <a [routerLink]="['edit', name]">{{ name }}</a>
-                <button
-                  type="button"
-                  class="secondary"
-                  [disabled]="deleting() === name"
-                  [attr.aria-label]="'Karte ' + name + ' löschen'"
-                  (click)="remove(name)"
-                >
-                  Löschen
-                </button>
+              <li class="entry">
+                <div class="entry-info">
+                  <a class="entry-title" [routerLink]="['edit', name]" [title]="name">{{ name }}</a>
+                </div>
+                <div class="entry-actions">
+                  <button
+                    type="button"
+                    class="secondary"
+                    [disabled]="deleting() === name"
+                    [attr.aria-label]="'Karte ' + name + ' löschen'"
+                    (click)="remove(name)"
+                  >
+                    Löschen
+                  </button>
+                </div>
               </li>
             }
           </ul>
@@ -59,27 +63,7 @@ import { ApiService } from '../../../../core/api.service';
   `,
   styles: [
     `
-      .list-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .list li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.4rem 0;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .list a {
-        overflow-wrap: anywhere;
-      }
+      /* Eintraege (.entry-list) global in styles.css. */
     `,
   ],
 })

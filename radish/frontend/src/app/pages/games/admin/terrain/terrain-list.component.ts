@@ -51,33 +51,29 @@ import { AdminTerrainType, ApiService } from '../../../../core/api.service';
         @if (found.length === 0) {
           <p class="muted">Keine Treffer.</p>
         } @else {
-          <div class="table-wrap">
-          <table class="terrain-table">
-            <thead>
-              <tr>
-                <th>Typ</th>
-                <th class="num" title="Bewegung: Betreten kostet 1 − MV, mindestens 1">MV</th>
-                <th class="num" title="Deckung">CV</th>
-                <th>Eigenschaften</th>
-                <th>Aussehen</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (entry of found; track entry.code) {
-                <tr (click)="open(entry)">
-                  <td>
-                    <a [routerLink]="[entry.code]" (click)="$event.stopPropagation()">{{ entry.label }}</a>
-                    <div class="muted code">{{ entry.code }}</div>
-                  </td>
-                  <td class="num">{{ entry.movement_modifier }}</td>
-                  <td class="num">{{ entry.cover }}</td>
-                  <td class="muted">{{ properties(entry) }}</td>
-                  <td class="muted">{{ lookSummary(entry) }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-          </div>
+          <ul class="entry-list">
+            @for (entry of found; track entry.code) {
+              <!-- Ganze Zeile klickbar nur als Komfort; per Tastatur fuehrt der Link hin. -->
+              <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+              <li class="entry terrain" (click)="open(entry)">
+                <div class="entry-info">
+                  <a class="entry-title" [routerLink]="[entry.code]" (click)="$event.stopPropagation()">
+                    {{ entry.label }}
+                  </a>
+                  <span class="entry-meta">
+                    {{ entry.code }} ·
+                    <abbr title="Bewegung: Betreten kostet 1 − MV, mindestens 1">MV</abbr>
+                    {{ entry.movement_modifier }} ·
+                    <abbr title="Deckung">CV</abbr> {{ entry.cover }}
+                    @if (properties(entry) !== '–') {
+                      · {{ properties(entry) }}
+                    }
+                  </span>
+                  <span class="entry-meta">{{ lookSummary(entry) }}</span>
+                </div>
+              </li>
+            }
+          </ul>
         }
       } @else {
         <p class="muted">Lade...</p>
@@ -96,41 +92,15 @@ import { AdminTerrainType, ApiService } from '../../../../core/api.service';
         margin: 0.75rem 0 0.25rem;
         font-size: 0.8rem;
       }
-      /* Bei schmalem Fenster scrollt die Tabelle in sich statt aus der Karte heraus. */
-      .table-wrap {
-        overflow-x: auto;
-      }
-      .terrain-table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      .terrain-table th {
-        text-align: left;
-        color: var(--text-dim, #8a8a92);
-        font-weight: 600;
-        font-size: 0.85rem;
-        padding: 0.4rem 0.5rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .terrain-table td {
-        padding: 0.5rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .terrain-table tbody tr {
+      /* Typen als Eintraege (.entry-* in styles.css). */
+      .terrain {
         cursor: pointer;
       }
-      .terrain-table tbody tr:hover {
+      .terrain:hover {
         background: var(--bg, #0b0b0d);
       }
-      .num {
-        text-align: right;
-        width: 3.5rem;
-      }
-      .code {
-        font-size: 0.75rem;
-      }
-      td.muted {
-        font-size: 0.85rem;
+      abbr {
+        text-decoration: none;
       }
     `,
   ],

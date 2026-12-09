@@ -49,7 +49,7 @@ describe('CatalogEditComponent', () => {
   const button = (el: HTMLElement, label: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!;
   const results = (el: HTMLElement) =>
-    Array.from(el.querySelectorAll('.results li span:first-child')).map((s) => s.textContent);
+    Array.from(el.querySelectorAll('.results li .entry-title')).map((s) => s.textContent);
 
   beforeEach(() => {
     const weapons: Record<number, AdminWeapon> = { 1: rifle, 2: cannon, 3: slugga };

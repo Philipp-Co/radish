@@ -31,52 +31,37 @@ import { ApiService, GameServerEntry } from '../../../core/api.service';
       } @else if (servers().length === 0) {
         <p class="muted">Aktuell kein angemeldeter Game-Server.</p>
       } @else {
-        <table class="server-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Adresse</th>
-              <th>Port</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (server of servers(); track server.id) {
-              <tr>
-                <td>{{ server.name }}</td>
-                <td>{{ server.address }}</td>
-                <td>{{ server.port }}</td>
-                <td>{{ server.is_occupied ? 'belegt' : 'frei' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <ul class="entry-list">
+          @for (server of servers(); track server.id) {
+            <li class="entry">
+              <div class="entry-info">
+                <span class="entry-title" [title]="server.name">{{ server.name }}</span>
+                <span class="entry-meta">{{ server.address }}:{{ server.port }}</span>
+              </div>
+              <div class="entry-actions">
+                <span class="status" [class.occupied]="server.is_occupied">
+                  {{ server.is_occupied ? 'belegt' : 'frei' }}
+                </span>
+              </div>
+            </li>
+          }
+        </ul>
       }
     </section>
   `,
   styles: [
     `
+      /* Aufbau der Kopfzeile global in styles.css. */
       .list-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
         margin-bottom: 0.75rem;
       }
-      .server-table {
-        width: 100%;
-        border-collapse: collapse;
+      /* Server als Eintraege (.entry-* in styles.css), rechts der Status. */
+      .status {
+        font-size: 0.875rem;
+        color: var(--accent, #5fb9a3);
       }
-      .server-table th {
-        text-align: left;
+      .status.occupied {
         color: var(--text-dim, #8a8a92);
-        font-weight: 600;
-        font-size: 0.85rem;
-        padding: 0.4rem 0.5rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .server-table td {
-        padding: 0.5rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
       }
     `,
   ],

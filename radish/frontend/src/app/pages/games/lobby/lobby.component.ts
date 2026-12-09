@@ -40,22 +40,26 @@ const POLL_INTERVAL_MS = 2000;
         <p class="muted">Lade...</p>
       } @else {
         @if (game(); as current) {
-          <p>
-            <strong>{{ current.name }}</strong> ·
-            <span class="muted">{{ current.points_limit }} Punkte</span>
-          </p>
-          <ul class="players">
-            <li>
-              <span>{{ current.host_identifier }}</span>
-              <span class="muted">Host · {{ current.host_army_name ?? '–' }}</span>
+          <div class="entry-info game">
+            <span class="entry-title" [title]="current.name">{{ current.name }}</span>
+            <span class="entry-meta">{{ current.points_limit }} Punkte</span>
+          </div>
+          <ul class="entry-list players">
+            <li class="entry">
+              <div class="entry-info">
+                <span class="entry-title">{{ current.host_identifier }}</span>
+                <span class="entry-meta">Host · {{ current.host_army_name ?? '–' }}</span>
+              </div>
             </li>
-            <li>
-              @if (current.second_player_identifier) {
-                <span>{{ current.second_player_identifier }}</span>
-                <span class="muted">{{ current.second_player_army_name ?? '–' }}</span>
-              } @else {
-                <span class="muted">Freier Platz</span>
-              }
+            <li class="entry">
+              <div class="entry-info">
+                @if (current.second_player_identifier) {
+                  <span class="entry-title">{{ current.second_player_identifier }}</span>
+                  <span class="entry-meta">{{ current.second_player_army_name ?? '–' }}</span>
+                } @else {
+                  <span class="entry-meta">Freier Platz</span>
+                }
+              </div>
             </li>
           </ul>
 
@@ -120,18 +124,12 @@ const POLL_INTERVAL_MS = 2000;
   `,
   styles: [
     `
-      .players {
-        list-style: none;
-        margin: 0 0 0.75rem;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
+      /* Spiel und Spieler als Eintraege (.entry-* in styles.css). */
+      .game {
+        margin-bottom: 0.5rem;
       }
-      .players li {
-        display: flex;
-        justify-content: space-between;
-        gap: 0.75rem;
+      .players {
+        margin-bottom: 0.75rem;
       }
       .map {
         display: flex;
@@ -142,8 +140,11 @@ const POLL_INTERVAL_MS = 2000;
       .map select {
         max-width: 100%;
       }
+      /* Aktionen wie ueberall rechts. */
       .actions {
         display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         gap: 0.75rem;
         margin-top: 0.75rem;
       }

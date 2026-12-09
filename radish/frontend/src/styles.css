@@ -130,6 +130,9 @@ button, input, select {
   font-family: inherit;
   letter-spacing: inherit;
   font-size: 1rem;
+  /* Nie breiter als der Platz, den sie bekommen (sonst ragen z.B. Auswahl-
+     listen mit langen Eintraegen auf Handys aus der Karte). */
+  max-width: 100%;
 }
 
 button {
@@ -166,6 +169,95 @@ input[type="text"], input[type="password"], input[type="number"], select {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 1.25rem;
+}
+
+/* Kopfzeile einer Karte: Ueberschrift links, Aktion (Button oder Link)
+   immer rechts. Wird es eng, gibt die Ueberschrift nach (Zeilenumbruch,
+   notfalls Silbentrennung), die Aktion behaelt ihre Breite. */
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.list-header h2,
+.list-header h3 {
+  min-width: 0;
+}
+
+/* Lange Woerter in Kartenueberschriften brechen um, statt aus der Karte zu
+   ragen. */
+.card h2,
+.card h3 {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.list-header > :not(h2, h3, .entry-info) {
+  flex-shrink: 0;
+}
+
+/* Auf Handys sonst zu breit fuer Ueberschrift und Button nebeneinander;
+   alle Kartenueberschriften gleich gross. */
+@media (max-width: 480px) {
+  .card h2 {
+    font-size: 1rem;
+  }
+
+  .list-header button {
+    padding: 0.5rem 0.8rem;
+  }
+}
+
+/* Liste von Eintraegen in einer Karte, auf allen Unterseiten gleich: links
+   der Titel und darunter Kurzinfos, rechts die Aktionen. Ein langer Titel
+   endet mit "...", die Kurzinfos brechen um, die Aktionen behalten ihre
+   Breite -- so bleibt alles auch auf schmalen Displays in der Karte. */
+.entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.entry-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.entry-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.entry-title {
+  text-decoration: none;
+}
+
+.entry-meta {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.entry-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .error {

@@ -65,18 +65,22 @@ import {
         @if (list.length === 0) {
           <p class="muted">Noch kein Effekt angelegt.</p>
         } @else {
-          <ul class="list">
+          <ul class="entry-list">
             @for (effect of list; track effect.id) {
-              <li>
-                <a [routerLink]="[effect.id]">{{ effect.key }}</a>
-                @if (effect.complete) {
-                  <span class="badge ok">vollständig</span>
-                } @else {
-                  <span class="badge draft">Entwurf – {{ effect.problems.length }} offen</span>
-                }
-                <span class="muted">
-                  {{ kindLabel(effect.kind) }} · {{ effect.images.length }} PNG · {{ effect.duration_ms }} ms
-                </span>
+              <li class="entry">
+                <div class="entry-info">
+                  <a class="entry-title" [routerLink]="[effect.id]" [title]="effect.key">{{ effect.key }}</a>
+                  <span class="entry-meta">
+                    {{ kindLabel(effect.kind) }} · {{ effect.images.length }} PNG · {{ effect.duration_ms }} ms
+                  </span>
+                </div>
+                <div class="entry-actions">
+                  @if (effect.complete) {
+                    <span class="badge ok">vollständig</span>
+                  } @else {
+                    <span class="badge draft">Entwurf – {{ effect.problems.length }} offen</span>
+                  }
+                </div>
               </li>
             }
           </ul>
@@ -108,8 +112,8 @@ import {
         font-size: 0.9rem;
       }
       .create label.grow {
-        flex: 1;
-        min-width: 12rem;
+        flex: 1 1 100%;
+        min-width: 0;
       }
       .create input[type='number'] {
         width: 6rem;
@@ -117,22 +121,7 @@ import {
       .hint {
         font-size: 0.8rem;
       }
-      .list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .list li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.75rem;
-        padding: 0.5rem 0;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .list .muted {
-        font-size: 0.85rem;
-      }
+      /* Effekte als Eintraege (.entry-* in styles.css), rechts der Stand. */
       .badge {
         font-size: 0.75rem;
         padding: 0.05rem 0.4rem;

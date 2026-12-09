@@ -94,13 +94,15 @@ interface CellPreview {
 
     @if (effect(); as e) {
       <section class="card">
-        <div class="header">
-          <h2>{{ e.key }}</h2>
-          @if (e.complete) {
-            <span class="badge ok">vollständig – im Spiel</span>
-          } @else {
-            <span class="badge draft">Entwurf</span>
-          }
+        <div class="list-header">
+          <div class="entry-info">
+            <h2>{{ e.key }}</h2>
+            @if (e.complete) {
+              <span class="badge ok">vollständig – im Spiel</span>
+            } @else {
+              <span class="badge draft">Entwurf</span>
+            }
+          </div>
           <button type="button" class="secondary danger" [disabled]="busy()" (click)="deleteEffect(e)">
             Löschen
           </button>
@@ -320,16 +322,13 @@ interface CellPreview {
       p {
         margin: 0;
       }
-      .header {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
+      /* Kartenkopf wie ueberall (.list-header in styles.css): links
+         Schluessel und Stand, rechts Loeschen. */
+      .list-header h2 {
+        margin: 0 0 0.25rem;
       }
-      .header h2 {
-        margin: 0;
-      }
-      .header button {
-        margin-left: auto;
+      .list-header .badge {
+        align-self: flex-start;
       }
       .badge {
         font-size: 0.75rem;

@@ -29,8 +29,10 @@ describe('TerrainListComponent', () => {
   }
 
   const rows = (el: HTMLElement) =>
-    Array.from(el.querySelectorAll('tbody tr')).map((row) =>
-      Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim()),
+    Array.from(el.querySelectorAll('li.entry')).map((row) =>
+      Array.from(row.querySelectorAll('.entry-title, .entry-meta')).map((cell) =>
+        cell.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
     );
 
   async function search(el: HTMLElement, term: string): Promise<void> {
@@ -47,9 +49,9 @@ describe('TerrainListComponent', () => {
   it('zeigt Werte, Eigenschaften und Aussehen je Typ', async () => {
     const el = await render();
     expect(rows(el)).toEqual([
-      ['Wiesegrass', '0', '0', '–', 'Würfel in Typfarbe'],
-      ['Waldforest', '-1', '2', 'sichtblockierend', 'Grundbild, 1 Dekoration'],
-      ['Panzersperredragons_teeth', '-1', '2', 'unbegehbar', '2 Dekorationen'],
+      ['Wiese', 'grass · MV 0 · CV 0', 'Würfel in Typfarbe'],
+      ['Wald', 'forest · MV -1 · CV 2 · sichtblockierend', 'Grundbild, 1 Dekoration'],
+      ['Panzersperre', 'dragons_teeth · MV -1 · CV 2 · unbegehbar', '2 Dekorationen'],
     ]);
     expect(el.querySelector('.count')?.textContent?.trim()).toBe('3 Typen');
   });
@@ -58,11 +60,11 @@ describe('TerrainListComponent', () => {
     const el = await render();
 
     await search(el, 'WALD');
-    expect(rows(el).map((row) => row[0])).toEqual(['Waldforest']);
+    expect(rows(el).map((row) => row[1])).toEqual(['forest · MV -1 · CV 2 · sichtblockierend']);
     expect(el.querySelector('.count')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1 von 3 Typen');
 
     await search(el, 'teeth');
-    expect(rows(el).map((row) => row[0])).toEqual(['Panzersperredragons_teeth']);
+    expect(rows(el).map((row) => row[0])).toEqual(['Panzersperre']);
 
     await search(el, 'xyz');
     expect(el.textContent).toContain('Keine Treffer.');
@@ -71,7 +73,7 @@ describe('TerrainListComponent', () => {
   it('oeffnet einen Typ per Klick auf die Zeile', async () => {
     const el = await render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    el.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+    el.querySelectorAll<HTMLElement>('li.entry')[1].click();
     expect(navigate).toHaveBeenCalledWith(['/games/admin/terrain', 'forest']);
   });
 

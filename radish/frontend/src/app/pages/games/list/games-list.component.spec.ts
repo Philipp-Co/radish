@@ -26,7 +26,7 @@ describe('GamesListComponent', () => {
   }
 
   const names = (el: HTMLElement) =>
-    Array.from(el.querySelectorAll('li > span:first-child')).map((span) => span.textContent);
+    Array.from(el.querySelectorAll('.entry-title')).map((span) => span.textContent);
   const button = (el: HTMLElement, label: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!;
   const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -46,8 +46,7 @@ describe('GamesListComponent', () => {
     const el = await render();
     expect(listGames).toHaveBeenCalledWith(1);
     expect(names(el)).toEqual(['Alpha', 'Beta']);
-    const spans = Array.from(el.querySelectorAll('li')[0].querySelectorAll('span'));
-    expect(spans.map((span) => span.textContent)).toEqual(['Alpha', '1000 P', '1/2']);
+    expect(el.querySelector('li .entry-meta')?.textContent?.trim()).toBe('1000 P · 1/2');
     expect(text(el)).toContain('Seite 1 von 2');
     expect(button(el, '← Zurueck').disabled).toBe(true);
   });

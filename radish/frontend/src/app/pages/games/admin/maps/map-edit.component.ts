@@ -293,10 +293,12 @@ const NEW_MAP_TERRAIN = 'meadow';
         user-select: none;
         touch-action: none;
       }
+      /* Hoechstens 2rem gross; auf schmalen Displays schrumpfen die Felder
+         mit, damit die ganze Karte in die Karte (.card) passt. */
       .cell {
         position: relative;
-        width: 2rem;
-        height: 2rem;
+        width: 100%;
+        aspect-ratio: 1;
         padding: 0;
         border: 1px solid rgba(0, 0, 0, 0.35);
         border-radius: 3px;
@@ -362,7 +364,7 @@ export class MapEditComponent implements OnInit {
     const draft = this.draft();
     return draft ? draftHeight(draft) : 0;
   });
-  readonly columns = computed(() => `repeat(${this.mapWidth()}, 2rem)`);
+  readonly columns = computed(() => `repeat(${this.mapWidth()}, minmax(0, 2rem))`);
   readonly changed = computed(() => {
     const draft = this.draft();
     const saved = this.saved();

@@ -61,11 +61,18 @@ import { AuthService } from '../../core/auth.service';
       }
       /* Kompakter als die globalen Buttons, gleich gross wie .hub-link. */
       .logout {
+        flex-shrink: 0;
         padding: 0.45rem 0.9rem;
       }
       /* Link im Look der globalen Buttons (siehe styles.css). */
+      /* Bleibt einzeilig; ein langes Ziel ("Laufende Spiele") endet auf
+         schmalen Displays mit "...". */
       .hub-link {
         margin-left: auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         padding: 0.45rem 0.9rem;
         border: 1px solid var(--button-hover);
         border-radius: 6px;
@@ -77,6 +84,11 @@ import { AuthService } from '../../core/auth.service';
       }
       .hub-link:hover {
         background: var(--button-hover);
+      }
+      @media (max-width: 480px) {
+        .topbar h1 {
+          font-size: 1rem;
+        }
       }
       .page {
         max-width: 640px;

@@ -38,15 +38,20 @@ import { ApiService, GameListEntry, GameListPage } from '../../../core/api.servi
       } @else if (games().length === 0) {
         <p class="muted">Aktuell kein offenes Spiel.</p>
       } @else {
-        <ul class="game-list">
+        <ul class="entry-list">
           @for (game of games(); track game.name) {
-            <li>
-              <span>{{ game.name }}</span>
-              <span class="muted">{{ game.points_limit }} P</span>
-              <span class="muted">{{ game.player_count }}/2</span>
-              <button class="secondary" type="button" (click)="joinGame(game.name)">
-                Beitreten
-              </button>
+            <li class="entry">
+              <div class="entry-info">
+                <span class="entry-title" [title]="game.name">{{ game.name }}</span>
+                <span class="entry-meta">
+                  {{ game.points_limit }} P · {{ game.player_count }}/2
+                </span>
+              </div>
+              <div class="entry-actions">
+                <button class="secondary" type="button" (click)="joinGame(game.name)">
+                  Beitreten
+                </button>
+              </div>
             </li>
           }
         </ul>
@@ -75,28 +80,11 @@ import { ApiService, GameListEntry, GameListPage } from '../../../core/api.servi
   `,
   styles: [
     `
+      /* Aufbau der Kopfzeile global in styles.css. */
       .list-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
         margin-bottom: 0.75rem;
       }
-      .game-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .game-list li {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .game-list li span:first-child {
-        flex: 1;
-      }
+      /* Eintraege (.entry-list) global in styles.css. */
       .pagination {
         display: flex;
         align-items: center;
