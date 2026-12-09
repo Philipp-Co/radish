@@ -33,10 +33,8 @@ const FIELD_LABELS: Record<string, string> = {
 
     @if (terrain(); as entry) {
       <section class="card">
-        <h2>
-          {{ entry.label }}
-          <span class="muted">{{ entry.code }} · {{ lookSummary(entry) }}</span>
-        </h2>
+        <h2>{{ entry.label }}</h2>
+        <p class="entry-meta subtitle">{{ entry.code }} · {{ lookSummary(entry) }}</p>
 
         <h3>Werte</h3>
         <p class="muted hint">
@@ -98,10 +96,13 @@ const FIELD_LABELS: Record<string, string> = {
         margin: 0;
         font-size: 0.9rem;
       }
-      h2 .muted {
-        font-size: 0.85rem;
-        font-weight: 400;
-        margin-left: 0.5rem;
+      /* Wie bei Eintraegen (.entry-meta): Schluessel und Aussehen unter dem
+         Namen statt in der Ueberschrift. */
+      h2 {
+        margin-bottom: 0.25rem;
+      }
+      .subtitle {
+        margin-top: 0;
       }
       h3 {
         margin: 1rem 0 0.25rem;

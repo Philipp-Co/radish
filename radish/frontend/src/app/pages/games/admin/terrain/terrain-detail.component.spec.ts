@@ -55,7 +55,8 @@ describe('TerrainDetailComponent', () => {
   it('zeigt den Typ mit seinen Werten, Speichern erst nach einer Aenderung', async () => {
     const el = await open();
 
-    expect(el.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Wald forest · Würfel in Typfarbe');
+    expect(el.querySelector('h2')?.textContent).toBe('Wald');
+    expect(el.querySelector('.subtitle')?.textContent).toBe('forest · Würfel in Typfarbe');
     expect(api.getTerrainType).toHaveBeenCalledWith('forest');
     await stable();
     expect(el.querySelector<HTMLInputElement>('input[name=movement_modifier]')!.value).toBe('-1');
@@ -126,7 +127,7 @@ describe('TerrainDetailComponent', () => {
       .click();
     await stable();
 
-    expect(el.querySelector('h2')?.textContent).toContain('Grundbild');
+    expect(el.querySelector('.subtitle')?.textContent).toContain('Grundbild');
     expect(el.querySelector<HTMLInputElement>('input[name=cover]')!.value).toBe('5');
   });
 

@@ -322,7 +322,7 @@ describe('EffectEditComponent', () => {
     api.deleteEffect.mockReturnValue(of(undefined));
     const el = await open();
 
-    el.querySelector<HTMLButtonElement>('.header button.danger')!.click();
+    el.querySelector<HTMLButtonElement>('.list-header button.danger')!.click();
     await stable();
 
     expect(window.confirm).toHaveBeenCalledWith('Effekt „explosion_small“ mit allen PNGs wirklich löschen?');

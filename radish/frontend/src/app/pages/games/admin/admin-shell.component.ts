@@ -32,9 +32,12 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         flex-direction: column;
         gap: 1rem;
       }
+      /* Bricht auf schmalen Displays um, statt rechts abgeschnitten zu
+         werden. */
       .subnav {
         display: flex;
-        gap: 1rem;
+        flex-wrap: wrap;
+        gap: 0.4rem 1rem;
       }
       .subnav a {
         color: var(--text-dim, #8a8a92);

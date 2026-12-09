@@ -30,8 +30,10 @@ describe('AdminComponent (Game-Server)', () => {
   }
 
   const rows = (el: HTMLElement) =>
-    Array.from(el.querySelectorAll('tbody tr')).map((tr) =>
-      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent?.trim()),
+    Array.from(el.querySelectorAll('li.entry')).map((li) =>
+      Array.from(li.querySelectorAll('.entry-title, .entry-meta, .status')).map((span) =>
+        span.textContent?.trim(),
+      ),
     );
 
   beforeEach(() => {
@@ -48,8 +50,8 @@ describe('AdminComponent (Game-Server)', () => {
   it('zeigt die angemeldeten Server mit Status', async () => {
     const el = await render();
     expect(rows(el)).toEqual([
-      ['gs-1', 'game-server', '7000', 'frei'],
-      ['gs-2', 'game-server', '7001', 'belegt'],
+      ['gs-1', 'game-server:7000', 'frei'],
+      ['gs-2', 'game-server:7001', 'belegt'],
     ]);
   });
 

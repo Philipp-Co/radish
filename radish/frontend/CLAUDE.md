@@ -45,6 +45,12 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   Template-Ereignis oder ein Output feuert. Zustand, der sich asynchron ändert
   (HTTP, Polling, Timer, WebSocket), gehört in ein `signal()` — ein Feld, das nur in
   `subscribe()` oder `.then()` gesetzt wird, erscheint sonst nicht.
+- **Einheitliches Seitenschema** (`src/styles.css`): Kartenkopf als `.list-header`
+  (Überschrift links, Button oder Link rechts), Listen als `.entry-list` mit `.entry`
+  (links `.entry-info` mit `.entry-title` und `.entry-meta`, Punkte zuerst; rechts
+  `.entry-actions`). Neue Seiten nutzen das, statt Kopfzeilen oder Listen selbst zu bauen;
+  nur echte Wertetabellen bleiben Tabellen, in einem `overflow-x: auto`-Rahmen. Auf 375 px
+  darf nichts aus einer `.card` ragen.
 - TypeScript `strict` und `strictTemplates`.
 - ESLint (`eslint.config.js`): empfohlene Regeln von ESLint, typescript-eslint (inkl.
   `stylistic`) und angular-eslint samt Barrierefreiheit in Templates. Selektoren

@@ -45,7 +45,7 @@ import { UnitDetailComponent } from './unit-detail.component';
       @if (loading()) {
         <p class="muted">Lade...</p>
       } @else {
-        <div class="top">
+        <div class="list-header">
           <h2>{{ armyId === null ? 'Neue Armee' : 'Armee bearbeiten' }}</h2>
           <a routerLink="/games/armies">Zur Armeeliste</a>
         </div>
@@ -71,22 +71,26 @@ import { UnitDetailComponent } from './unit-detail.component';
         </div>
 
         <div class="save-bar">
-          @if (currentSpecies(); as species) {
-            <span class="total">{{ armyCost(species) }} Punkte</span>
-            <span class="muted">
-              · {{ units.length }} {{ units.length === 1 ? 'Einheit' : 'Einheiten' }}
-            </span>
-          }
-          <span class="status">
-            @if (dirty()) {
-              <span class="muted">Nicht gespeicherte Änderungen</span>
-            } @else if (savedMessage()) {
-              <span class="success">{{ savedMessage() }}</span>
+          <div class="entry-info">
+            @if (currentSpecies(); as species) {
+              <span class="total">
+                {{ armyCost(species) }} Punkte
+                <span class="muted">
+                  · {{ units.length }} {{ units.length === 1 ? 'Einheit' : 'Einheiten' }}
+                </span>
+              </span>
             }
-          </span>
-          <button [disabled]="saving() || !name || speciesId === null" (click)="save()">
-            Speichern
-          </button>
+            @if (dirty()) {
+              <span class="entry-meta">Nicht gespeicherte Änderungen</span>
+            } @else if (savedMessage()) {
+              <span class="entry-meta success">{{ savedMessage() }}</span>
+            }
+          </div>
+          <div class="entry-actions">
+            <button [disabled]="saving() || !name || speciesId === null" (click)="save()">
+              Speichern
+            </button>
+          </div>
         </div>
 
         @if (errorMessage(); as message) {
@@ -111,58 +115,50 @@ import { UnitDetailComponent } from './unit-detail.component';
           @if (units.length === 0) {
             <p class="muted">Noch keine Einheit.</p>
           } @else {
-            <table class="units">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Einheit</th>
-                  <th>Schwere Waffen</th>
-                  <th class="num">Punkte</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (unit of units; track unit; let i = $index) {
-                  @if (unitType(unit.unitTypeId); as type) {
-                    <tr (click)="openUnit(i)">
-                      <td class="muted">{{ i + 1 }}</td>
-                      <td>
-                        <strong>{{ type.name }}</strong>
-                        <div class="muted small">{{ composition(type, unit) }}</div>
-                        <div class="muted small">Bewegung: {{ type.movement }} Felder</div>
-                        <div class="muted small">Sichtweite: {{ type.sight_range }} Felder</div>
+            <ul class="entry-list">
+              @for (unit of units; track unit; let i = $index) {
+                @if (unitType(unit.unitTypeId); as type) {
+                  <!-- Ganze Zeile klickbar nur als Komfort (wie zuvor die Tabellenzeile); per Tastatur fuehrt der Button "Details" hin. -->
+                  <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+                  <li class="entry unit" (click)="openUnit(i)">
+                    <div class="entry-info">
+                      <span class="entry-title" [title]="type.name">{{ i + 1 }}. {{ type.name }}</span>
+                      <span class="entry-meta">
+                        {{ unitCost(species, type, unit) }} Punkte · {{ composition(type, unit) }}
+                      </span>
+                      <span class="entry-meta">
+                        Schwere Waffen: {{ heavyWeapons(species, unit) }}
+                      </span>
+                      <span class="entry-meta">
+                        Bewegung {{ type.movement }} · Sicht {{ type.sight_range }} Felder
                         @if (type.transport_capacity > 0) {
-                          <div class="muted small">
-                            Transport: {{ type.transport_capacity }}
-                            {{ type.transport_capacity === 1 ? 'Einheit' : 'Einheiten' }}
-                          </div>
+                          · Transport {{ type.transport_capacity }}
+                          {{ type.transport_capacity === 1 ? 'Einheit' : 'Einheiten' }}
                         }
                         @if (type.can_capture_objectives) {
-                          <div class="muted small">Kann Ziele einnehmen</div>
+                          · kann Ziele einnehmen
                         }
-                        @for (problem of problems(species, type, unit); track problem) {
-                          <div class="error small">⚠ {{ problem }}</div>
-                        }
-                      </td>
-                      <td>{{ heavyWeapons(species, unit) }}</td>
-                      <td class="num">{{ unitCost(species, type, unit) }}</td>
-                      <td class="actions">
-                        <button class="secondary small" (click)="openUnit(i); $event.stopPropagation()">
-                          Details
-                        </button>
-                        <button
-                          class="secondary small"
-                          title="Einheit entfernen"
-                          (click)="removeUnit(i); $event.stopPropagation()"
-                        >
-                          ✕
-                        </button>
-                      </td>
-                    </tr>
-                  }
+                      </span>
+                      @for (problem of problems(species, type, unit); track problem) {
+                        <span class="entry-meta error">⚠ {{ problem }}</span>
+                      }
+                    </div>
+                    <div class="entry-actions">
+                      <button class="secondary small" (click)="openUnit(i); $event.stopPropagation()">
+                        Details
+                      </button>
+                      <button
+                        class="secondary small"
+                        title="Einheit entfernen"
+                        (click)="removeUnit(i); $event.stopPropagation()"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </li>
                 }
-              </tbody>
-            </table>
+              }
+            </ul>
           }
 
           @if (species.unit_types.length === 0) {
@@ -192,20 +188,30 @@ import { UnitDetailComponent } from './unit-detail.component';
         flex-direction: column;
         gap: 1rem;
       }
-      .top,
+      /* Kopfzeile, Speicherleiste und Einheitenliste nach dem gemeinsamen
+         Schema aus styles.css (.list-header, .entry-*). */
+      .list-header {
+        margin-bottom: 0.75rem;
+      }
+      /* Wird es eng, steht die Auswahl allein in der Zeile und der Button
+         rechts darunter. */
       .add-unit {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-      }
-      .top h2 {
-        margin: 0 0 0.75rem;
+        justify-content: flex-end;
+        gap: 0.5rem 0.75rem;
       }
       .fields {
         display: grid;
         grid-template-columns: 2fr 1fr;
         gap: 0.75rem;
+      }
+      /* Auf Handys Name und Spezies untereinander. */
+      @media (max-width: 480px) {
+        .fields {
+          grid-template-columns: 1fr;
+        }
       }
       label {
         display: flex;
@@ -216,18 +222,11 @@ import { UnitDetailComponent } from './unit-detail.component';
       .save-bar {
         display: flex;
         align-items: center;
-        gap: 0.4rem;
+        gap: 0.75rem;
         margin-top: 1rem;
       }
       .total {
         font-weight: 600;
-        font-size: 1.1rem;
-      }
-      .status {
-        flex: 1;
-        text-align: right;
-        font-size: 0.85rem;
-        margin-right: 0.5rem;
       }
       .success {
         color: var(--accent, #5fb9a3);
@@ -236,40 +235,11 @@ import { UnitDetailComponent } from './unit-detail.component';
         margin: 0 0 0.5rem;
         font-size: 1rem;
       }
-      .units {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.9rem;
-      }
-      .units th {
-        text-align: left;
-        color: var(--text-dim, #8a8a92);
-        font-weight: 600;
-        font-size: 0.8rem;
-        padding: 0.35rem 0.4rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .units td {
-        padding: 0.5rem 0.4rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
-        vertical-align: top;
-      }
-      .units tbody tr {
+      .unit {
         cursor: pointer;
       }
-      .units tbody tr:hover {
+      .unit:hover {
         background: var(--bg, #0b0b0d);
-      }
-      .small {
-        font-size: 0.78rem;
-      }
-      .num {
-        text-align: right;
-        white-space: nowrap;
-      }
-      .actions {
-        text-align: right;
-        white-space: nowrap;
       }
       button.small {
         padding: 0.2rem 0.5rem;
@@ -279,7 +249,8 @@ import { UnitDetailComponent } from './unit-detail.component';
         margin-top: 0.75rem;
       }
       .add-unit select {
-        flex: 1;
+        flex: 1 1 12rem;
+        min-width: 0;
       }
     `,
   ],

@@ -109,8 +109,12 @@ import { SpriteImagesComponent } from './sprite-images.component';
                   [class.selected]="entry.id === selected()?.id"
                   (click)="select(entry.id)"
                 >
-                  <span>{{ entry.name }}</span>
-                  <span class="muted">{{ context(entry) }}</span>
+                  <span class="entry-info">
+                    <span class="entry-title">{{ entry.name }}</span>
+                    @if (context(entry); as ctx) {
+                      <span class="entry-meta">{{ ctx }}</span>
+                    }
+                  </span>
                 </button>
               </li>
             }
@@ -129,12 +133,12 @@ import { SpriteImagesComponent } from './sprite-images.component';
 
     @if (selected(); as entry) {
       <section class="card">
-        <h3>
-          {{ entry.name }}
+        <div class="entry-head">
+          <h3>{{ entry.name }}</h3>
           @if (context(entry); as ctx) {
-            <span class="muted">{{ ctx }}</span>
+            <span class="entry-meta">{{ ctx }}</span>
           }
-        </h3>
+        </div>
 
         <app-catalog-entry-form
           [fields]="formFields"
@@ -201,10 +205,18 @@ import { SpriteImagesComponent } from './sprite-images.component';
         grid-template-columns: 2fr 1fr 1fr;
       }
       label {
+        min-width: 0;
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
         font-size: 0.9rem;
+      }
+      /* Auf Handys Suche und Filter untereinander. */
+      @media (max-width: 480px) {
+        .search.with-filter,
+        .search.with-two-filters {
+          grid-template-columns: 1fr;
+        }
       }
       .count {
         margin: 0.75rem 0 0;
@@ -218,10 +230,11 @@ import { SpriteImagesComponent } from './sprite-images.component';
         max-height: 22rem;
         overflow-y: auto;
       }
+      /* Treffer als Eintrag (.entry-* in styles.css): Name, darunter die
+         Zuordnung. */
       .result {
         width: 100%;
         display: flex;
-        justify-content: space-between;
         gap: 1rem;
         background: transparent;
         color: var(--text, #d8d8dc);
@@ -236,13 +249,12 @@ import { SpriteImagesComponent } from './sprite-images.component';
       .result.selected {
         background: var(--bg, #0b0b0d);
       }
-      h3 {
-        margin-top: 0;
+      .entry-head {
+        margin-bottom: 1rem;
       }
-      h3 .muted {
-        font-size: 0.85rem;
-        font-weight: 400;
-        margin-left: 0.5rem;
+      h3 {
+        margin: 0 0 0.15rem;
+        overflow-wrap: anywhere;
       }
       .hint {
         font-size: 0.8rem;

@@ -61,7 +61,7 @@ export class CatalogShellComponent {
   selector: 'app-catalog-page-header',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <div class="header">
+    <div class="list-header">
       <h2>{{ model.title }}</h2>
       <nav>
         <a [routerLink]="base + '/' + model.resource + '/new'" routerLinkActive="active">
@@ -75,10 +75,8 @@ export class CatalogShellComponent {
   `,
   styles: [
     `
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+      /* Aufbau der Kopfzeile global in styles.css. */
+      .list-header {
         margin-bottom: 0.75rem;
       }
       h2 {
@@ -87,6 +85,14 @@ export class CatalogShellComponent {
       nav {
         display: flex;
         gap: 0.75rem;
+      }
+      /* Auf Handys untereinander, damit die Ueberschrift Platz hat. */
+      @media (max-width: 480px) {
+        nav {
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0.25rem;
+        }
       }
       nav a {
         color: var(--text-dim, #8a8a92);

@@ -29,7 +29,7 @@ import { ApiService, ArmyListEntry } from '../../core/api.service';
       } @else {
         <ul>
           @for (army of armies(); track army.id) {
-            <li [class.disabled]="reason(army) !== null">
+            <li class="entry" [class.disabled]="reason(army) !== null">
               <label>
                 <input
                   type="radio"
@@ -39,16 +39,17 @@ import { ApiService, ArmyListEntry } from '../../core/api.service';
                   [disabled]="reason(army) !== null"
                   (change)="select(army.id)"
                 />
-                <span class="name">{{ army.name }}</span>
-                <span class="muted">
-                  {{ army.species_name }} · {{ army.unit_count }}
-                  {{ army.unit_count === 1 ? 'Einheit' : 'Einheiten' }}
+                <span class="entry-info">
+                  <span class="entry-title" [title]="army.name">{{ army.name }}</span>
+                  <span class="entry-meta">
+                    {{ army.total_cost }} Punkte · {{ army.species_name }} · {{ army.unit_count }}
+                    {{ army.unit_count === 1 ? 'Einheit' : 'Einheiten' }}
+                  </span>
+                  @if (reason(army); as text) {
+                    <span class="entry-meta reason">{{ text }}</span>
+                  }
                 </span>
-                <span class="cost">{{ army.total_cost }} P</span>
               </label>
-              @if (reason(army); as text) {
-                <span class="reason">{{ text }}</span>
-              }
             </li>
           }
         </ul>
@@ -73,9 +74,10 @@ import { ApiService, ArmyListEntry } from '../../core/api.service';
         border: 1px solid var(--border, #2a2a30);
         border-radius: 8px;
       }
+      /* Eintraege nach dem gemeinsamen Schema (.entry-* in styles.css),
+         hier mit Radio-Button davor und in einem eigenen Rahmen. */
       li {
         padding: 0.45rem 0.6rem;
-        border-bottom: 1px solid var(--border, #2a2a30);
       }
       li:last-child {
         border-bottom: none;
@@ -84,6 +86,8 @@ import { ApiService, ArmyListEntry } from '../../core/api.service';
         opacity: 0.55;
       }
       label {
+        flex: 1;
+        min-width: 0;
         display: flex;
         align-items: center;
         gap: 0.6rem;
@@ -93,21 +97,7 @@ import { ApiService, ArmyListEntry } from '../../core/api.service';
       li.disabled label {
         cursor: not-allowed;
       }
-      .name {
-        font-weight: 600;
-      }
-      .muted {
-        flex: 1;
-        font-size: 0.8rem;
-      }
-      .cost {
-        font-weight: 600;
-        white-space: nowrap;
-      }
       .reason {
-        display: block;
-        margin-left: 1.6rem;
-        font-size: 0.75rem;
         color: var(--danger, #d97a7a);
       }
     `,

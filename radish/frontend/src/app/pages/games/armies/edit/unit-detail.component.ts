@@ -43,23 +43,21 @@ import {
   selector: 'app-unit-detail',
   imports: [FormsModule],
   template: `
-    <div class="header">
-      <button class="secondary" (click)="back.emit()">← Übersicht</button>
-      <h3>
-        {{ index + 1 }}. {{ type.name }}
-        <span class="muted transport">Bewegung {{ type.movement }} Felder</span>
-        <span class="muted transport">Sicht {{ type.sight_range }} Felder</span>
+    <div>
+      <div class="list-header">
+        <h3>{{ index + 1 }}. {{ type.name }}</h3>
+        <button class="secondary" (click)="back.emit()">← Übersicht</button>
+      </div>
+      <div class="entry-meta">
+        {{ cost() }} Punkte · Bewegung {{ type.movement }} · Sicht {{ type.sight_range }} Felder
         @if (type.transport_capacity > 0) {
-          <span class="muted transport">
-            transportiert bis zu {{ type.transport_capacity }}
-            {{ type.transport_capacity === 1 ? 'Einheit' : 'Einheiten' }}
-          </span>
+          · transportiert bis zu {{ type.transport_capacity }}
+          {{ type.transport_capacity === 1 ? 'Einheit' : 'Einheiten' }}
         }
         @if (type.can_capture_objectives) {
-          <span class="muted transport">· kann Ziele einnehmen</span>
+          · kann Ziele einnehmen
         }
-      </h3>
-      <span class="cost">{{ cost() }} Punkte</span>
+      </div>
     </div>
 
     @for (problem of problems(); track problem) {
@@ -101,105 +99,97 @@ import {
       </div>
     </div>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Profil</th>
-            <th>Waffen</th>
-            <th>Ausrüstung</th>
-            <th class="num">P</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (entity of unit.entities; track entity; let i = $index) {
-            <tr>
-              <td class="muted">{{ i + 1 }}</td>
-              <td>
-                <select [ngModel]="entity.profileId" (ngModelChange)="changeProfile(entity, $event)">
-                  @for (profile of type.profiles; track profile.id) {
-                    <option [ngValue]="profile.id">{{ profile.name }}</option>
+    <ol class="entry-list entities">
+      @for (entity of unit.entities; track entity; let i = $index) {
+        <li class="entity">
+          <div class="entity-head">
+            <div class="entry-info">
+              <span class="entry-meta">Entität {{ i + 1 }} · {{ entityCost(entity) }} P</span>
+              <select
+                aria-label="Profil"
+                [ngModel]="entity.profileId"
+                (ngModelChange)="changeProfile(entity, $event)"
+              >
+                @for (profile of type.profiles; track profile.id) {
+                  <option [ngValue]="profile.id">{{ profile.name }}</option>
+                }
+              </select>
+              @if (profile(entity); as p) {
+                <div class="muted stats">
+                  @for (cell of profileStats(entity, p); track cell.short) {
+                    <span [class]="deltaClass(cell)" [title]="cellTitle(cell)">
+                      {{ cell.short }} {{ cell.value }}
+                    </span>
                   }
-                </select>
-                @if (profile(entity); as p) {
-                  <div class="muted stats">
-                    @for (cell of profileStats(entity, p); track cell.short) {
-                      <span [class]="deltaClass(cell)" [title]="cellTitle(cell)">
-                        {{ cell.short }} {{ cell.value }}
-                      </span>
-                    }
-                  </div>
-                }
-              </td>
-              <td>
-                @for (weaponClass of weaponClasses; track weaponClass.weaponClass) {
-                  @for (slot of weaponClass.ids(entity); track $index; let s = $index) {
-                    @if (weaponClass.weaponClass !== 'standard') {
-                      <span class="slot-label">{{ weaponClass.label }}</span>
-                    }
-                    <select
-                      [(ngModel)]="weaponClass.ids(entity)[s]"
-                      [class.heavy]="weaponClass.weaponClass !== 'standard'"
-                    >
-                      <option [ngValue]="null">– leer –</option>
-                      @for (weapon of weaponOptions(entity, weaponClass.weaponClass, weaponClass.ids(entity)[s]); track weapon.id) {
-                        <option [ngValue]="weapon.id">{{ weapon.name }} · {{ weapon.cost }} P</option>
-                      }
-                    </select>
-                    @if (weaponById(weaponClass.ids(entity)[s]); as weapon) {
-                      <div class="muted stats weapon-stats">
-                        @for (cell of weaponStats(entity, weapon); track cell.short) {
-                          <span [class]="deltaClass(cell)" [title]="cellTitle(cell)">
-                            {{ cell.short }} {{ cell.value }}
-                          </span>
-                        }
-                      </div>
-                    }
-                  }
-                }
-                @if (!hasWeaponSlots(entity)) {
-                  <span class="muted">–</span>
-                }
-              </td>
-              <td>
-                @for (slot of entity.equipmentIds; track $index; let s = $index) {
-                  <select [(ngModel)]="entity.equipmentIds[s]">
-                    <option [ngValue]="null">– leer –</option>
-                    @for (item of equipmentOptions(entity, s); track item.id) {
-                      <option [ngValue]="item.id">{{ item.name }} · {{ item.cost }} P</option>
-                    }
-                  </select>
-                } @empty {
-                  <span class="muted">–</span>
-                }
-              </td>
-              <td class="num">{{ entityCost(entity) }}</td>
-              <td class="actions">
-                @if (sameProfileCount(entity) > 1) {
-                  <button
-                    class="secondary small"
-                    [title]="'Ausstattung auf alle ' + profile(entity)?.name + ' übertragen'"
-                    (click)="copyToSameProfile(entity)"
-                  >
-                    ⇉ alle
-                  </button>
-                }
+                </div>
+              }
+            </div>
+            <div class="entry-actions">
+              @if (sameProfileCount(entity) > 1) {
                 <button
                   class="secondary small"
-                  title="Entität entfernen"
-                  [disabled]="unit.entities.length <= type.min_entities"
-                  (click)="removeEntity(i)"
+                  [title]="'Ausstattung auf alle ' + profile(entity)?.name + ' übertragen'"
+                  (click)="copyToSameProfile(entity)"
                 >
-                  ✕
+                  ⇉ alle
                 </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+              }
+              <button
+                class="secondary small"
+                title="Entität entfernen"
+                [disabled]="unit.entities.length <= type.min_entities"
+                (click)="removeEntity(i)"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="slots">
+            @for (weaponClass of weaponClasses; track weaponClass.weaponClass) {
+              @for (slot of weaponClass.ids(entity); track $index; let s = $index) {
+                <div class="slot">
+                  <span class="slot-label">{{ weaponClass.label }}</span>
+                  <select
+                    [attr.aria-label]="weaponClass.label"
+                    [(ngModel)]="weaponClass.ids(entity)[s]"
+                    [class.heavy]="weaponClass.weaponClass !== 'standard'"
+                  >
+                    <option [ngValue]="null">– leer –</option>
+                    @for (weapon of weaponOptions(entity, weaponClass.weaponClass, weaponClass.ids(entity)[s]); track weapon.id) {
+                      <option [ngValue]="weapon.id">{{ weapon.name }} · {{ weapon.cost }} P</option>
+                    }
+                  </select>
+                  @if (weaponById(weaponClass.ids(entity)[s]); as weapon) {
+                    <div class="muted stats">
+                      @for (cell of weaponStats(entity, weapon); track cell.short) {
+                        <span [class]="deltaClass(cell)" [title]="cellTitle(cell)">
+                          {{ cell.short }} {{ cell.value }}
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            }
+            @for (slot of entity.equipmentIds; track $index; let s = $index) {
+              <div class="slot">
+                <span class="slot-label">Ausrüstung</span>
+                <select aria-label="Ausrüstung" [(ngModel)]="entity.equipmentIds[s]">
+                  <option [ngValue]="null">– leer –</option>
+                  @for (item of equipmentOptions(entity, s); track item.id) {
+                    <option [ngValue]="item.id">{{ item.name }} · {{ item.cost }} P</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (!hasWeaponSlots(entity) && entity.equipmentIds.length === 0) {
+              <span class="muted">Keine Waffen oder Ausrüstung wählbar.</span>
+            }
+          </div>
+        </li>
+      }
+    </ol>
 
     @if (species.weapons.length > 0) {
       <details>
@@ -259,23 +249,16 @@ import {
         flex-direction: column;
         gap: 0.75rem;
       }
-      .header {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .header h3 {
-        margin: 0;
-        flex: 1;
+      /* Kopf wie jeder Kartenkopf (.list-header in styles.css): links die
+         Einheit, rechts der Weg zurueck, darunter Punkte und Werte. */
+      .list-header h3 {
+        margin: 0 0 0.25rem;
         font-size: 1.05rem;
       }
-      .cost {
-        font-weight: 600;
-      }
-      .transport {
-        font-size: 0.8rem;
-        font-weight: 400;
-        margin-left: 0.5rem;
+      @media (max-width: 480px) {
+        .list-header h3 {
+          font-size: 0.95rem;
+        }
       }
       .hint {
         font-size: 0.8rem;
@@ -303,8 +286,30 @@ import {
       .stepper button {
         padding: 0.3rem 0.75rem;
       }
-      .table-wrap {
-        overflow-x: auto;
+      /* Entitaeten nach dem gemeinsamen Schema (.entry-*): oben Profil,
+         Punkte und Aktionen, darunter die Waffen- und Ausruestungsplaetze --
+         nebeneinander, soweit die Breite reicht, auf Handys untereinander. */
+      .entity {
+        padding: 0.6rem 0;
+        border-bottom: 1px solid var(--border, #2a2a30);
+      }
+      .entity-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+      .slots {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+        gap: 0.5rem 0.75rem;
+        margin-top: 0.5rem;
+      }
+      .entities select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        font-size: 0.8rem;
+        padding: 0.25rem 0.35rem;
       }
       table {
         width: 100%;
@@ -322,14 +327,6 @@ import {
         padding: 0.4rem 0.3rem;
         border-bottom: 1px solid var(--border, #2a2a30);
         vertical-align: top;
-      }
-      td select {
-        display: block;
-        width: 100%;
-        min-width: 7rem;
-        font-size: 0.8rem;
-        padding: 0.25rem 0.35rem;
-        margin-bottom: 0.25rem;
       }
       .limits {
         display: flex;
@@ -352,10 +349,9 @@ import {
         font-size: 0.75rem;
         white-space: nowrap;
         display: flex;
-        gap: 0.4rem;
-      }
-      .weapon-stats {
-        margin: -0.1rem 0 0.3rem;
+        flex-wrap: wrap;
+        gap: 0 0.4rem;
+        margin-top: 0.2rem;
       }
       /* Durch Ausruestung geaendert: besser bzw. schlechter als im Katalog. */
       .stats .up {
@@ -369,10 +365,6 @@ import {
       .num {
         text-align: right;
         white-space: nowrap;
-      }
-      .actions {
-        white-space: nowrap;
-        text-align: right;
       }
       button.small {
         padding: 0.2rem 0.45rem;

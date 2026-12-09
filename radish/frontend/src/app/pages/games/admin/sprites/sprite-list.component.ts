@@ -45,19 +45,23 @@ import { AdminSprite, ApiService } from '../../../../core/api.service';
         @if (list.length === 0) {
           <p class="muted">Noch kein Bild hochgeladen.</p>
         } @else {
-          <ul class="list">
+          <ul class="entry-list">
             @for (sprite of list; track sprite.id) {
-              <li>
-                <a [routerLink]="[sprite.id]">{{ sprite.key }}</a>
-                @if (sprite.complete) {
-                  <span class="badge ok">vollständig</span>
-                } @else {
-                  <span class="badge draft">Entwurf – {{ sprite.problems.length }} offen</span>
-                }
-                <span class="muted">
-                  {{ sprite.images.length }} PNG ·
-                  {{ sprite.used_by.length ? 'verwendet von ' + sprite.used_by.join(', ') : 'nicht verwendet' }}
-                </span>
+              <li class="entry">
+                <div class="entry-info">
+                  <a class="entry-title" [routerLink]="[sprite.id]" [title]="sprite.key">{{ sprite.key }}</a>
+                  <span class="entry-meta">
+                    {{ sprite.images.length }} PNG ·
+                    {{ sprite.used_by.length ? 'verwendet von ' + sprite.used_by.join(', ') : 'nicht verwendet' }}
+                  </span>
+                </div>
+                <div class="entry-actions">
+                  @if (sprite.complete) {
+                    <span class="badge ok">vollständig</span>
+                  } @else {
+                    <span class="badge draft">Entwurf – {{ sprite.problems.length }} offen</span>
+                  }
+                </div>
               </li>
             }
           </ul>
@@ -87,26 +91,12 @@ import { AdminSprite, ApiService } from '../../../../core/api.service';
         gap: 0.25rem;
         font-size: 0.9rem;
         flex: 1;
+        min-width: 0;
       }
       .hint {
         font-size: 0.8rem;
       }
-      .list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .list li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.75rem;
-        padding: 0.5rem 0;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .list .muted {
-        font-size: 0.85rem;
-      }
+      /* Bilder als Eintraege (.entry-* in styles.css), rechts der Stand. */
       .badge {
         font-size: 0.75rem;
         padding: 0.05rem 0.4rem;

@@ -75,12 +75,12 @@ const ADMIN_TILE: HubTile = {
 
     @if (game(); as current) {
       <section class="card current">
-        <div>
+        <div class="entry-info">
           <p class="label muted">
             {{ current.status === 'running' ? 'Laufendes Spiel' : 'Wartet in der Lobby' }}
           </p>
-          <p class="name"><strong>{{ current.name }}</strong></p>
-          <p class="muted">
+          <p class="name entry-title" [title]="current.name">{{ current.name }}</p>
+          <p class="entry-meta">
             {{ current.points_limit }} Punkte ·
             {{ current.host_army_name ?? '–' }} gegen
             {{ current.second_player_army_name ?? 'noch offen' }}
@@ -95,10 +95,10 @@ const ADMIN_TILE: HubTile = {
            springen, wenn ein Spiel dazukommt oder wegfaellt. Steht auch
            waehrend des Ladens da. -->
       <section class="card current placeholder">
-        <div>
+        <div class="entry-info">
           <p class="label muted">Kein aktives Spiel</p>
-          <p class="name"><strong>Gerade keine Partie</strong></p>
-          <p class="muted">Erstelle ein Spiel oder tritt einem offenen bei.</p>
+          <p class="name entry-title">Gerade keine Partie</p>
+          <p class="entry-meta">Erstelle ein Spiel oder tritt einem offenen bei.</p>
         </div>
         <a class="button" routerLink="/games/list">Spiel suchen</a>
       </section>
@@ -130,6 +130,8 @@ const ADMIN_TILE: HubTile = {
       .welcome p {
         margin: 0;
       }
+      /* Wie jeder Eintrag (.entry-* in styles.css): links Spiel und
+         Infos, rechts der Button -- auch auf Handys. */
       .current {
         display: flex;
         align-items: center;
@@ -193,10 +195,6 @@ const ADMIN_TILE: HubTile = {
       @media (max-width: 480px) {
         .tiles {
           grid-template-columns: 1fr;
-        }
-        .current {
-          flex-direction: column;
-          align-items: flex-start;
         }
       }
     `,

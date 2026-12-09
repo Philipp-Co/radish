@@ -46,8 +46,8 @@ describe('SpriteListComponent', () => {
 
     const items = Array.from(el.querySelectorAll('li')).map(text);
     expect(items).toEqual([
-      'heavy_tankvollständig 1 PNG · verwendet von Panzer (Menschen)',
-      'infantryEntwurf – 2 offen 0 PNG · nicht verwendet',
+      'heavy_tank 1 PNG · verwendet von Panzer (Menschen) vollständig',
+      'infantry 0 PNG · nicht verwendet Entwurf – 2 offen',
     ]);
   });
 

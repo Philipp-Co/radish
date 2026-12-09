@@ -113,7 +113,7 @@ describe('ArmyEditComponent', () => {
       button(el, 'Einheit hinzufügen').click();
       await stable();
 
-      const row = el.querySelector('tbody tr')!;
+      const row = el.querySelector('li.unit')!;
       expect(text(row as HTMLElement)).toContain('Trupp');
       expect(text(row as HTMLElement)).toContain('1× Soldat');
       expect(row.querySelector('.error')).toBeNull();
@@ -214,7 +214,7 @@ describe('ArmyEditComponent', () => {
 
       expect(TestBed.inject(Router).url).toBe('/games/armies/7');
       expect(el.querySelector('app-unit-detail')).toBeNull();
-      expect(el.querySelector('tbody tr')).not.toBeNull();
+      expect(el.querySelector('li.unit')).not.toBeNull();
     });
 
     it('entfernt eine Einheit nach Rueckfrage', async () => {

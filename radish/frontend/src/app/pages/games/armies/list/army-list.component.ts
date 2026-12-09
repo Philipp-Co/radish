@@ -29,24 +29,26 @@ import { ApiService, ArmyListEntry } from '../../../../core/api.service';
       } @else if (armies().length === 0) {
         <p class="muted">Du hast noch keine Armee.</p>
       } @else {
-        <ul class="army-list">
+        <ul class="entry-list">
           @for (army of armies(); track army.id) {
-            <li>
-              <div>
-                <a [routerLink]="[army.id]" class="army-name">{{ army.name }}</a>
-                <div class="muted">
+            <li class="entry">
+              <div class="entry-info">
+                <a [routerLink]="[army.id]" class="entry-title" [title]="army.name">{{ army.name }}</a>
+                <div class="entry-meta">
                   {{ army.species_name }} · {{ army.unit_count }}
                   {{ army.unit_count === 1 ? 'Einheit' : 'Einheiten' }} ·
                   {{ army.total_cost }} Punkte
                 </div>
               </div>
-              <button
-                class="secondary danger"
-                [disabled]="deletingId() === army.id"
-                (click)="deleteArmy(army)"
-              >
-                Löschen
-              </button>
+              <div class="entry-actions">
+                <button
+                  class="secondary danger"
+                  [disabled]="deletingId() === army.id"
+                  (click)="deleteArmy(army)"
+                >
+                  Löschen
+                </button>
+              </div>
             </li>
           }
         </ul>
@@ -55,29 +57,11 @@ import { ApiService, ArmyListEntry } from '../../../../core/api.service';
   `,
   styles: [
     `
+      /* Aufbau der Kopfzeile global in styles.css. */
       .list-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
         margin-bottom: 0.75rem;
       }
-      .army-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      .army-list li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.6rem 0;
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .army-name {
-        font-weight: 600;
-        text-decoration: none;
-      }
+      /* Eintraege (.entry-list) global in styles.css. */
       .danger {
         color: var(--danger, #d97a7a);
       }
