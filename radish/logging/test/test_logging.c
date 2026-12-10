@@ -5,10 +5,10 @@
 #include <string.h>
 #include <unistd.h>
 
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 ///
-/// Das Log (utils/logging/logging.h): Format der Zeile, Schwelle, Correlation-Id,
+/// Das Log (radish/logging/logging.h): Format der Zeile, Schwelle, Correlation-Id,
 /// bereinigte Felder, Kuerzen und die Datei selbst. Jeder Test schreibt in eine
 /// eigene Datei unter /tmp und liest sie danach; tearDown (main.c) stellt das Log
 /// wieder auf stdout ohne Correlation-Id.
@@ -166,7 +166,7 @@ void test_log_unbekannte_stufe_gilt_info_und_wird_gemeldet(void)
 
     char inhalt[INHALT_GROESSE];
     lies_und_loesche(pfad, inhalt, sizeof(inhalt));
-    TEST_ASSERT_EQUAL_STRING("[WARNING][-][i][utils/logging]: Unbekannte Stufe 'laut' -- es gilt INFO.\n", zeile(inhalt, 0));
+    TEST_ASSERT_EQUAL_STRING("[WARNING][-][i][logging]: Unbekannte Stufe 'laut' -- es gilt INFO.\n", zeile(inhalt, 0));
     TEST_ASSERT_EQUAL_STRING("[INFO   ][-][i][m]: da\n", zeile(inhalt, 1));
 }
 

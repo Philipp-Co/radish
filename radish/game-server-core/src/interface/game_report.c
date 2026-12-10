@@ -1,5 +1,5 @@
 #include <radish/server/interface/game_report.h>
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 #include <spawn.h>
 #include <string.h>

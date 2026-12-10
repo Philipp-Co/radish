@@ -3,8 +3,11 @@
 #include <radish/game/control/commands.h>
 #include <radish/game/control/unit_turn.h>
 #include <radish/game/control/visibility.h>
+#include <radish/logging/logging.h>
 #include <stddef.h>
-#include <stdio.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_MOVE_UNIT_LOG_NAME "game/control/move_unit"
 
 ///
 /// Der Zug einer Einheit ueber einen Weg (RAD_COMMAND_TYPE_MOVE_UNIT): die
@@ -192,7 +195,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     RAD_Recipients_t recipients = {0};
     if(NULL == unit)
     {
-        printf("Entity with Id %i does not exist!\n", move->unit);
+        RAD_LogDebug(RAD_MOVE_UNIT_LOG_NAME, "Einheit %d gibt es nicht", move->unit);
         goto end;
     }
     RAD_RecipientsAdd(&recipients, unit->owner);
@@ -206,7 +209,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     const RAD_GameResult_t allowed = RAD_GameCheckMovePath(game, move->unit, &move->path);
     if(RAD_GAME_OK != allowed)
     {
-        printf("Unit with Id %i does not move: %s\n", move->unit, RAD_GameResultText(allowed));
+        RAD_LogDebug(RAD_MOVE_UNIT_LOG_NAME, "Einheit %d zieht nicht: %s", move->unit, RAD_GameResultText(allowed));
         goto end;
     }
     //

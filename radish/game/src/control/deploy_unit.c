@@ -2,8 +2,11 @@
 #include <radish/game/model/game.h>
 #include <radish/game/control/commands.h>
 #include <radish/game/control/visibility.h>
+#include <radish/logging/logging.h>
 #include <stddef.h>
-#include <stdio.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_DEPLOY_UNIT_LOG_NAME "game/control/deploy_unit"
 
 ///
 /// Das Aufstellen einer Einheit aus der Reserve (RAD_COMMAND_TYPE_DEPLOY_UNIT):
@@ -108,7 +111,7 @@ void RAD_GameHandleDeployCommand(RAD_Game_t *game, RAD_UserId_t user, const RAD_
     const RAD_GameResult_t allowed = RAD_GameCheckDeployUnit(game, user, deploy->unit, deploy->x, deploy->y);
     if(allowed != RAD_GAME_OK)
     {
-        printf("Unit with Id %i not deployed: %s\n", deploy->unit, RAD_GameResultText(allowed));
+        RAD_LogDebug(RAD_DEPLOY_UNIT_LOG_NAME, "Einheit %d nicht aufgestellt: %s", deploy->unit, RAD_GameResultText(allowed));
         return;
     }
 

@@ -1,5 +1,5 @@
 #include <radish/server/control/events/tiles.h>
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 ///
 /// Die Feld-Ereignisse des Spiels, nur ins Log und auf DEBUG: beim Anlegen einer

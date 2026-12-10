@@ -5,13 +5,13 @@ description: Wie C-Code in radish dokumentiert wird – Doxygen-Kommentare mit `
 
 # C-Code dokumentieren (Doxygen)
 
-Gilt für eigenen C-Code unter `radish/`: `game/`, `game-server-core/`, `client/` und die
-eigenen Quellen in `protobuf/`. **Nicht** für generierten Code (`*.pb-c.c/.h`) und nicht
+Gilt für eigenen C-Code unter `radish/`: `logging/`, `game/`, `game-server-core/`,
+`client/` und die eigenen Quellen in `protobuf/`. **Nicht** für generierten Code (`*.pb-c.c/.h`) und nicht
 für Fremdcode (jsmn, zucchini, Unity, SDL).
 
 Das Vorbild im Repo ist das Log-Modul:
-`radish/game-server-core/src/include/radish/server/utils/logging/logging.h` und
-`radish/game-server-core/src/utils/logging/logging.c`. Im Zweifel dort nachsehen.
+`radish/logging/include/radish/logging/logging.h` und
+`radish/logging/src/logging.c`. Im Zweifel dort nachsehen.
 
 ## Worum es geht
 

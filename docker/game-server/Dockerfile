@@ -32,11 +32,12 @@ COPY jsmn/ jsmn/
 # statt sie zu verlinken -- siehe dort fuer die Begruendung.
 COPY protobuf-c/ protobuf-c/
 # Nur, was der Host-Build von radish braucht (radish/CMakeLists.txt ohne
-# Emscripten: game/, protobuf/, game-server-core/ und cmake/) -- nicht ganz
+# Emscripten: logging/, game/, protobuf/, game-server-core/ und cmake/) -- nicht ganz
 # radish/. Sonst loeste jede Aenderung an Frontend, Backend oder den Bildern
 # einen kompletten Neubau der C-Programme aus.
 COPY radish/CMakeLists.txt radish/
 COPY radish/cmake/ radish/cmake/
+COPY radish/logging/ radish/logging/
 COPY radish/game/ radish/game/
 COPY radish/protobuf/ radish/protobuf/
 COPY radish/game-server-core/ radish/game-server-core/

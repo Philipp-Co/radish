@@ -1,15 +1,17 @@
-#ifndef __RAD_SERVER_UTILS_LOGGING_LOGGING_H__
-#define __RAD_SERVER_UTILS_LOGGING_LOGGING_H__
+#ifndef __RAD_LOGGING_LOGGING_H__
+#define __RAD_LOGGING_LOGGING_H__
 
 #include <stdbool.h>
 
 ///
 /// @file logging.h
-/// @brief Das Log des Servers: eine Zeile je Meldung, mit Zeit, Stufe,
+/// @brief Das Log von radish: eine Zeile je Meldung, mit Zeit, Stufe,
 ///        Correlation-Id, Instanz und dem Modul, das meldet.
 ///
-/// utils/ liegt unter interface/, control/ und model/: jede Schicht darf hierher
-/// greifen, utils/ selbst kennt keine von ihnen.
+/// radish_logging ist eine eigene Bibliothek (radish/logging/) und kennt keinen
+/// ihrer Nutzer. Es benutzen sie der Server (game-server-core) und die
+/// Spielbibliothek (radish_game). Sie braucht libc und POSIX (open, write,
+/// clock_gettime) und sonst nichts.
 ///
 /// Jede Meldung ist genau eine Zeile:
 ///
@@ -60,13 +62,15 @@
 /// sie ausgeloest hat. Die Stufe steht in der Zeile.
 ///
 /// @par Ein Log je Prozess, ohne Handle.
-/// Der Zustand (Datei, Instanz, Schwelle, Correlation-Id) liegt im Modul und nicht in
-/// einem Objekt, das man herumreicht: sonst braeuchte jede Funktion in control/
-/// und interface/, die etwas melden will, einen Parameter mehr. Der Server hat
-/// genau einen Thread; das Modul sperrt nichts.
+/// Der Zustand (Datei, Instanz, Schwelle, Correlation-Id) liegt im Modul und nicht
+/// in einem Objekt, das man herumreicht: sonst braeuchte jede Funktion, die etwas
+/// melden will, einen Parameter mehr -- quer durch Server und Spielbibliothek.
+/// Gedacht ist es fuer Programme mit einem Thread wie den Server; das Modul
+/// sperrt nichts.
 ///
 /// @par Stufen, aufsteigend.
-/// Eine Meldung erscheint, wenn ihre Stufe mindestens die Schwelle ist.
+/// Eine Meldung erscheint, wenn ihre Stufe mindestens die Schwelle ist. Im
+/// Server heisst das:
 ///   - DEBUG: jede Nachricht, jedes Ereignis -- zum Nachvollziehen eines Spiels.
 ///   - INFO: Start, Ende, Spielstart, Spieler verbunden, Spielende.
 ///   - WARNING: etwas ging nicht, der Server laeuft weiter (verworfene Nachricht,
@@ -80,8 +84,8 @@
 /// Feld instanz, von welchem eine Zeile kommt.
 ///
 /// @warning Nicht aus einem Signal-Handler rufen. Formatieren und Schreiben sind
-///          nicht async-signal-safe. Die Handler setzen nur ein Flag (main.c),
-///          gemeldet wird in der Schleife.
+///          nicht async-signal-safe. Im Server setzen die Handler nur ein Flag
+///          (game-server-core/src/main.c), gemeldet wird in der Schleife.
 ///
 
 ///

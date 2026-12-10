@@ -7,7 +7,7 @@
 #include <radish/server/control/message_timing.h>
 #include <radish/game/control/start_game.h>
 #include <radish/server/control/events/tiles.h>
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 #include <zucchini/api/api.h>
 #include <zucchini/ipc/message.h>
@@ -79,7 +79,7 @@
 ///
 /// Fehlt die Variable, wird nicht gemeldet.
 ///
-/// Wohin das Log schreibt und ab welcher Stufe (utils/logging/logging.h):
+/// Wohin das Log schreibt und ab welcher Stufe (radish/logging/logging.h):
 ///
 ///     RADISH_LOG_PATH=/var/log/radish/game-instance-1.log
 ///     RADISH_LOG_LEVEL=debug
@@ -99,7 +99,7 @@
 #define RAD_SERVER_LOG_PATH_VARIABLE "RADISH_LOG_PATH"
 #define RAD_SERVER_LOG_LEVEL_VARIABLE "RADISH_LOG_LEVEL"
 
-/// Unter diesem Namen meldet main ins Log (utils/logging/logging.h, Feld name).
+/// Unter diesem Namen meldet main ins Log (radish/logging/logging.h, Feld name).
 #define RAD_SERVER_LOG_NAME "main"
 
 ///
@@ -298,7 +298,7 @@ static void load_game_start(RAD_Control_t control, const char *path)
 ///
 /// Haengt Text wie printf an "out" an, ohne ueber "size" hinauszuschreiben: was
 /// nicht mehr passt, faellt weg. Fuer Logzeilen, die aus Teilen entstehen -- eine
-/// Zeile soll mit einem einzigen Aufruf ins Log (utils/logging/logging.h).
+/// Zeile soll mit einem einzigen Aufruf ins Log (radish/logging/logging.h).
 ///
 __attribute__((format(printf, 3, 4)))
 static void append_text(char *out, size_t size, const char *format, ...)
@@ -1317,7 +1317,7 @@ static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventMana
 
 ///
 /// Nimmt eine Nachricht aus dem Ringpuffer entgegen und ist die **einzige**
-/// Stelle, die die Correlation-Id anfasst (utils/logging/logging.h): sie setzt
+/// Stelle, die die Correlation-Id anfasst (radish/logging/logging.h): sie setzt
 /// sie, sobald der Kopf der Nachricht gelesen ist, und nimmt sie wieder weg,
 /// wenn die Nachricht bearbeitet ist. Alles dazwischen -- Kommando, Antworten,
 /// und was das Spiel dabei synchron meldet (Einheiten, Zugwechsel, Spielende) --

@@ -1,15 +1,14 @@
 #include <unity.h>
 
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 ///
-/// Die Tests der Hilfsmodule des Servers (src/utils/). Wie in control/: die
-/// Prototypen und RUN_TEST stehen hier von Hand, Unity laeuft ohne den
-/// Ruby-Generator.
+/// Die Tests der Bibliothek radish_logging. Wie in game/test: die Prototypen und
+/// RUN_TEST stehen hier von Hand, Unity laeuft ohne den Ruby-Generator.
 ///
 /// tearDown stellt das Log nach jedem Test auf seinen Anfang zurueck -- stdout,
 /// Schwelle INFO, ohne Correlation-Id --, damit kein Test vom vorigen erbt. Das
-/// Log hat seinen Zustand im Modul (utils/logging/logging.h).
+/// Log hat seinen Zustand im Modul (radish/logging/logging.h).
 ///
 
 void test_log_schreibt_kopf_und_text(void);

@@ -4,8 +4,11 @@
 #include <radish/game/control/unit_turn.h>
 #include <radish/game/control/dice.h>
 #include <radish/game/control/visibility.h>
+#include <radish/logging/logging.h>
 #include <stddef.h>
-#include <stdio.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ATTACK_UNIT_LOG_NAME "game/control/attack_unit"
 #include <string.h>
 
 ///
@@ -172,7 +175,7 @@ void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *at
     const RAD_GameResult_t allowed = RAD_GameCheckAttack(game, attack->unit, attack->x, attack->y);
     if(allowed != RAD_GAME_OK)
     {
-        printf("Unit with Id %i does not attack: %s\n", attack->unit, RAD_GameResultText(allowed));
+        RAD_LogDebug(RAD_ATTACK_UNIT_LOG_NAME, "Einheit %d greift nicht an: %s", attack->unit, RAD_GameResultText(allowed));
         return;
     }
 

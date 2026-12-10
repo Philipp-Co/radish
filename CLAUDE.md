@@ -26,7 +26,8 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 
 | Pfad | Was |
 |---|---|
-| `radish/game/` | `radish_game`, statische C-Bibliothek mit der Spiellogik, ohne Umgebungsabhängigkeiten |
+| `radish/logging/` | `radish_logging`, statische C-Bibliothek: das Log (eine Zeile je Meldung, Datei oder stdout); libc und POSIX |
+| `radish/game/` | `radish_game`, statische C-Bibliothek mit der Spiellogik, ohne Umgebungsabhängigkeiten außer `radish_logging` |
 | `radish/game-server-core/` | Host-Programm `server` (im Image `radish_server`): hält ein Spiel, hängt über die Zucchini-Api am Netz |
 | `radish/client/` | Wasm-Programm `client` (Emscripten + SDL2): isometrische Darstellung im Browser |
 | `radish/protobuf/` | `*.proto` → `radish_protobuf`; die einzige Schnittstelle zwischen Client und Server |
@@ -36,8 +37,9 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 | `docker/` | Dockerfiles, Keycloak-Realm und Login-Theme, DB-Init-Skript |
 | `deploy/` | Betrieb auf einem Server: Compose mit Caddy (HTTPS), eine Postgres mit Schemas `radish` und `keycloak`, gehärtete Container (`x-gehaertet`), Images aus ghcr.io, `.env` aus `generate-env.sh`; Anleitung samt Benutzern, SSH, Firewall und Docker-Einstellungen in `deploy/README.md` |
 
-Abhängigkeitsrichtung im C-Teil: `server` → `radish_game` + `radish_protobuf` +
-`zucchini_api`; `client` → `radish_protobuf`, **nicht** `radish_game`. Client
+Abhängigkeitsrichtung im C-Teil: `server` → `radish_game` + `radish_logging` +
+`radish_protobuf` + `zucchini_api`; `radish_game` → `radish_logging`; `client` →
+`radish_protobuf`, **nicht** `radish_game`. `radish_logging` hängt an nichts. Client
 (Emscripten) und Server (POSIX) schließen sich im Build aus; welcher gebaut wird,
 entscheidet allein die Toolchain.
 

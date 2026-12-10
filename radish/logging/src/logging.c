@@ -1,4 +1,4 @@
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -46,7 +46,7 @@
 ///
 /// @brief Unter diesem Namen meldet das Log sich selbst, etwa eine unbekannte Stufe.
 ///
-#define RAD_LOG_OWN_NAME "utils/logging"
+#define RAD_LOG_OWN_NAME "logging"
 
 ///
 /// @brief Womit ein abgeschnittener Text endet (#RAD_LOG_LINE_LENGTH).

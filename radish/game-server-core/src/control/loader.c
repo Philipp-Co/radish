@@ -1,7 +1,7 @@
 #include <radish/server/control/loader.h>
 
 #include <radish/game/control/events/event_manager.h>
-#include <radish/server/utils/logging/logging.h>
+#include <radish/logging/logging.h>
 
 #include <stddef.h>
 
@@ -29,7 +29,7 @@
 /// stellt keinen Speicher mehr fuer fremde Strukturen, und sie koennte es auch
 /// nicht: wie gross ein Event-Manager ist, steht nicht mehr in seinem Header.
 ///
-/// Diese Datei loggt (utils/logging/logging.h, als "control/loader"). Sie ist die
+/// Diese Datei loggt (radish/logging/logging.h, als "control/loader"). Sie ist die
 /// einzige, die eine Datei des Spiels anfasst -- ob die Welt zustande kam, ist eine
 /// Frage des Betriebs und gehoert ins Log. Angefasst wird sie mit einem
 /// Funktionsaufruf: die Datei selbst, ihr Format und ihr Inhalt sind Sache des
