@@ -12,6 +12,7 @@ add_executable(server
     src/control/execute.c
     src/control/loader.c
     src/control/message_timing.c
+    src/utils/logging/logging.c
 )
 
 # Fuer die eigenen Module des Servers, damit sie sich beim Namen ihres Moduls

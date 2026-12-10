@@ -7,16 +7,21 @@
 #include <radish/server/control/message_timing.h>
 #include <radish/game/control/start_game.h>
 #include <radish/server/control/events/tiles.h>
+#include <radish/server/utils/logging/logging.h>
 
 #include <zucchini/api/api.h>
 #include <zucchini/ipc/message.h>
 
+#include <errno.h>
 #include <inttypes.h>
+#include <stdarg.h>
 #include <signal.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -74,12 +79,28 @@
 ///
 /// Fehlt die Variable, wird nicht gemeldet.
 ///
+/// Wohin das Log schreibt und ab welcher Stufe (utils/logging/logging.h):
+///
+///     RADISH_LOG_PATH=/var/log/radish/game-instance-1.log
+///     RADISH_LOG_LEVEL=debug
+///
+/// Ohne Pfad geht das Log nach stdout -- im Container also ueber supervisord zu
+/// docker logs. Ohne Stufe gilt INFO. Als Instanz steht der Zucchini-Name in
+/// jeder Zeile.
+///
 /// Die Umgebungsvariable mit dem Pfad der Weltdefinition (siehe main).
 #define RAD_SERVER_WORLD_PATH_VARIABLE "RADISH_WORLD_PATH"
 
 /// Die Umgebungsvariablen mit den Pfaden der Spielstart- und der PID-Datei (oben).
 #define RAD_SERVER_GAME_START_PATH_VARIABLE "RADISH_GAME_START_PATH"
 #define RAD_SERVER_PID_PATH_VARIABLE "RADISH_GAME_PID_PATH"
+
+/// Die Umgebungsvariablen mit Datei und Stufe des Logs (oben).
+#define RAD_SERVER_LOG_PATH_VARIABLE "RADISH_LOG_PATH"
+#define RAD_SERVER_LOG_LEVEL_VARIABLE "RADISH_LOG_LEVEL"
+
+/// Unter diesem Namen meldet main ins Log (utils/logging/logging.h, Feld name).
+#define RAD_SERVER_LOG_NAME "main"
 
 ///
 /// Das Programm, das das Ende eines Spiels an das Backend meldet
@@ -132,7 +153,7 @@ static volatile sig_atomic_t terminate = 0;
 static volatile sig_atomic_t game_start_changed = 0;
 
 
-static void log_unit_path(const RAD_Path_t *path);
+static void describe_unit_path(const RAD_Path_t *path, char *out, size_t size);
 static void send_game_finished(RAD_Control_t control, ZUC_Api_t api, uint64_t target);
 static void report_game_finished(RAD_Control_t control, RAD_UserId_t winner, const char *command);
 
@@ -248,113 +269,143 @@ static void load_game_start(RAD_Control_t control, const char *path)
     const RAD_GameStartResult_t result = RAD_ControlStartGameFromFile(control, path, &game_result);
     if(result == RAD_GAME_START_ERROR_REJECTED)
     {
-        printf("Spielstart: nicht eingerichtet -- %s.\n", RAD_GameResultText(game_result));
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spielstart: nicht eingerichtet -- %s.", RAD_GameResultText(game_result));
         return;
     }
     if(result != RAD_GAME_START_OK)
     {
-        printf("Spielstart: %s nicht geladen -- %s.\n", path, RAD_GameStartResultText(result));
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spielstart: %s nicht geladen -- %s.", path, RAD_GameStartResultText(result));
         return;
     }
 
     // Was daraus wurde, aus dem Spiel gelesen und nicht aus der Datei: so steht im
     // Log, was wirklich eingerichtet ist -- auch, ob die Karte des Starts gilt.
-    printf("Spielstart eingerichtet, Welt %" PRId32 " x %" PRId32 " Felder:\n",
-           RAD_ControlWorldWidth(control), RAD_ControlWorldHeight(control));
+    RAD_LogInfo(RAD_SERVER_LOG_NAME, "Spielstart eingerichtet, Welt %" PRId32 " x %" PRId32 " Felder, %" PRId32 " Mitspieler.",
+                RAD_ControlWorldWidth(control), RAD_ControlWorldHeight(control),
+                RAD_ControlNumberOfPlayers(control));
     for(int32_t i=0;i < RAD_ControlNumberOfPlayers(control); ++i)
     {
         const RAD_UserId_t user = RAD_ControlPlayerAt(control, i);
         char identifier[RAD_GAME_START_IDENTIFIER_LENGTH + 1];
         RAD_IdentifierFromUserId(user, identifier);
-        printf("  %s (Id 0x%" PRIx64 "): %" PRId32 " Einheiten in der Reserve\n",
-               identifier,
-               user,
-               RAD_ControlNumberOfUserUnits(control, user));
+        RAD_LogInfo(RAD_SERVER_LOG_NAME, "Spielstart: %s (Id 0x%" PRIx64 ") mit %" PRId32 " Einheiten in der Reserve.",
+                    identifier,
+                    user,
+                    RAD_ControlNumberOfUserUnits(control, user));
     }
 }
 
 ///
-/// Schreibt ein gelesenes Kommando ins Log, eine Zeile, mit den Feldern seiner
-/// Art. Die Namen stehen hier und nicht im Codec: dort gibt es Wire-Nummern, weil
-/// die auf die Strecke gehen -- ein Name zum Lesen ist etwas anderes und wird
-/// ausser hier von niemandem gebraucht.
+/// Haengt Text wie printf an "out" an, ohne ueber "size" hinauszuschreiben: was
+/// nicht mehr passt, faellt weg. Fuer Logzeilen, die aus Teilen entstehen -- eine
+/// Zeile soll mit einem einzigen Aufruf ins Log (utils/logging/logging.h).
 ///
-static void log_command(const RAD_Command_t *command)
+__attribute__((format(printf, 3, 4)))
+static void append_text(char *out, size_t size, const char *format, ...)
 {
-    // Sequenznummer und Absender zusammen: die Nummer allein benennt kein
-    // Kommando, sie zaehlt je Benutzer (siehe command.h).
-    printf("<- #%" PRIu64 " von 0x%" PRIx64 " ",
-           command->header.sequence,
-           command->header.user);
+    const size_t used = strlen(out);
+    if(used + 1 >= size)
+    {
+        return;
+    }
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(out + used, size - used, format, arguments);
+    va_end(arguments);
+}
 
+///
+/// Beschreibt ein gelesenes Kommando fuer das Log: seine Art und deren Felder,
+/// nach "out" (wird ueberschrieben). Die Namen stehen hier und nicht im Codec:
+/// dort gibt es Wire-Nummern, weil die auf die Strecke gehen -- ein Name zum Lesen
+/// ist etwas anderes und wird ausser hier von niemandem gebraucht.
+///
+static void describe_command(const RAD_Command_t *command, char *out, size_t size)
+{
+    out[0] = '\0';
     switch(command->header.type)
     {
         case RAD_COMMAND_TYPE_DEPLOY_UNIT:
-            printf("deploy_unit   id=%d auf (%d,%d)\n",
-                   command->command.deploy_unit.unit,
-                   command->command.deploy_unit.x,
-                   command->command.deploy_unit.y);
+            append_text(out, size, "deploy_unit   id=%d auf (%d,%d)",
+                        command->command.deploy_unit.unit,
+                        command->command.deploy_unit.x,
+                        command->command.deploy_unit.y);
             break;
 
         // Der Weg und nicht sein Ziel: wo die Figur aufsetzt, steht erst am Ende --
         // was dazwischen liegt, entscheidet, ob der Zug ueberhaupt so geht.
         case RAD_COMMAND_TYPE_MOVE_UNIT:
-            printf("move_entity   id=%d ",
-                   command->command.move_unit.unit);
-            log_unit_path(&command->command.move_unit.path);
+            append_text(out, size, "move_entity   id=%d ", command->command.move_unit.unit);
+            describe_unit_path(&command->command.move_unit.path, out, size);
             break;
 
         case RAD_COMMAND_TYPE_REMOVE_UNIT:
-            printf("remove_entity id=%d\n", command->command.remove_unit.unit);
+            append_text(out, size, "remove_entity id=%d", command->command.remove_unit.unit);
             break;
 
         case RAD_COMMAND_TYPE_CREATE_TILE:
-            printf("create_tile   typ=%d auf (%d,%d) z=%d\n",
-                   (int)command->command.create_tile.tile_type,
-                   command->command.create_tile.x,
-                   command->command.create_tile.y,
-                   command->command.create_tile.z);
+            append_text(out, size, "create_tile   typ=%d auf (%d,%d) z=%d",
+                        (int)command->command.create_tile.tile_type,
+                        command->command.create_tile.x,
+                        command->command.create_tile.y,
+                        command->command.create_tile.z);
             break;
 
         case RAD_COMMAND_TYPE_REMOVE_TILE:
-            printf("remove_tile   auf (%d,%d)\n",
-                   command->command.remove_tile.x,
-                   command->command.remove_tile.y);
+            append_text(out, size, "remove_tile   auf (%d,%d)",
+                        command->command.remove_tile.x,
+                        command->command.remove_tile.y);
             break;
 
         // Ohne Nutzlast: was zu sagen war, steht schon im Kopf.
         case RAD_COMMAND_TYPE_END_TURN:
-            printf("end_turn\n");
+            append_text(out, size, "end_turn");
             break;
 
         case RAD_COMMAND_TYPE_ATTACK:
-            printf("attack        id=%d auf (%d,%d)\n",
-                   command->command.attack.unit,
-                   command->command.attack.x,
-                   command->command.attack.y);
+            append_text(out, size, "attack        id=%d auf (%d,%d)",
+                        command->command.attack.unit,
+                        command->command.attack.x,
+                        command->command.attack.y);
             break;
 
         case RAD_COMMAND_TYPE_USE:
-            printf("use           id=%d auf (%d,%d)\n",
-                   command->command.use.unit,
-                   command->command.use.x,
-                   command->command.use.y);
+            append_text(out, size, "use           id=%d auf (%d,%d)",
+                        command->command.use.unit,
+                        command->command.use.x,
+                        command->command.use.y);
             break;
 
         // Unerreichbar: ein Kommando ohne Art kommt aus dem Codec nicht heraus.
         case RAD_COMMAND_TYPE_NONE:
         default:
-            printf("ohne Art\n");
+            append_text(out, size, "ohne Art");
             break;
     }
 }
 
 ///
-/// Die Felder eines Weges, in ihrer Reihenfolge, und schliesst die Zeile ab.
+/// Schreibt ein gelesenes Kommando ins Log, eine Zeile auf DEBUG: Sequenznummer
+/// und Absender zusammen -- die Nummer allein benennt kein Kommando, sie zaehlt je
+/// Benutzer (siehe command.h) --, dann die Art mit ihren Feldern.
 ///
-/// Ein eigener Helfer, weil ein Pfad eine Schleife braucht und printf keine hat.
-/// Die Felder stehen absolut da, so wie im Kommando (model/path/path.h), und das
-/// erste ist das, auf dem die Figur schon steht -- deshalb "von" und dann der Rest.
+static void log_command(const RAD_Command_t *command)
+{
+    char description[RAD_LOG_LINE_LENGTH];
+    describe_command(command, description, sizeof(description));
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- #%" PRIu64 " von 0x%" PRIx64 " %s",
+                 command->header.sequence,
+                 command->header.user,
+                 description);
+}
+
+///
+/// Haengt die Felder eines Weges an "out" an, in ihrer Reihenfolge.
+///
+/// Ein eigener Helfer, weil ein Pfad eine Schleife braucht und ein Format keine
+/// hat. Die Felder stehen absolut da, so wie im Kommando (model/path/path.h), und
+/// das erste ist das, auf dem die Figur schon steht -- deshalb "von" und dann der
+/// Rest.
 ///
 /// **Geloggt werden Schritte, gezaehlt sind Felder.** number_of_steps zaehlt seit
 /// dem Startfeld Felder; ein Weg aus n Feldern ist n-1 Schritte weit. Hier steht
@@ -365,60 +416,32 @@ static void log_command(const RAD_Command_t *command)
 /// Zeile zu schreiben, wo drei Schritte gemeint sind.
 ///
 /// Ein Pfad mit weniger als zwei Feldern kommt aus dem Codec nicht heraus. Er wird
-/// hier trotzdem abgefangen, weil diese Zeile sonst "von" ohne ein Feld dahinter
+/// hier trotzdem abgefangen, weil die Zeile sonst "von" ohne ein Feld dahinter
 /// schriebe -- und ein Log soll auch dann lesbar bleiben, wenn die Annahme faellt.
 ///
-static void log_unit_path(const RAD_Path_t *path)
+static void describe_unit_path(const RAD_Path_t *path, char *out, size_t size)
 {
     if(path->number_of_steps < 2)
     {
-        printf("ohne Weg (%d Feld%s)\n",
-               (int)path->number_of_steps,
-               (path->number_of_steps == 1) ? "" : "er");
+        append_text(out, size, "ohne Weg (%d Feld%s)",
+                    (int)path->number_of_steps,
+                    (path->number_of_steps == 1) ? "" : "er");
         return;
     }
 
     const int32_t steps = (int32_t)path->number_of_steps - 1;
 
-    printf("von (%d,%d) in %d Schritt%s nach",
-           (int)path->steps_to[0].x, (int)path->steps_to[0].y,
-           steps,
-           (steps == 1) ? "" : "en");
+    append_text(out, size, "von (%d,%d) in %d Schritt%s nach",
+                (int)path->steps_to[0].x, (int)path->steps_to[0].y,
+                steps,
+                (steps == 1) ? "" : "en");
 
     for(int32_t i = 1; i < (int32_t)path->number_of_steps; ++i)
     {
-        printf(" (%d,%d)", (int)path->steps_to[i].x, (int)path->steps_to[i].y);
+        append_text(out, size, " (%d,%d)", (int)path->steps_to[i].x, (int)path->steps_to[i].y);
     }
-
-    printf("\n");
 }
 
-///
-/// Nimmt eine Nachricht vom Client entgegen: lesen, loggen, ausfuehren lassen,
-/// antworten.
-///
-/// "data" ist die reine Nutzlast -- das 8-Byte-Codefeld, das der Client vor jedes
-/// Paket setzt, wertet zucchini_server selbst aus (Whitelist) und schneidet es ab,
-/// bevor es in den Ringpuffer geht.
-///
-/// Auf eine Nachricht, die kein Kommando ist, geht nichts zurueck. Eine Antwort
-/// traegt Art und Sequenznummer ihres Kommandos -- beides gibt es nicht, wenn sich
-/// die Nachricht nicht lesen liess, und eine Antwort mit erfundenem Kopf waere
-/// schlimmer als keine: der Absender wuerde sie einem fremden Kommando zuordnen.
-/// Sie wird deshalb nur geloggt und fallen gelassen. Was ein Absender stattdessen
-/// erfahren sollte, ist eine Frage des Protokolls und noch offen (siehe
-/// response.h).
-///
-/// Was dazwischen liegt, macht diese Datei nicht selbst: aus den Bytes wird ein
-/// Kommando in interface/, entschieden und beantwortet wird es in control/. Hier
-/// bleibt die Verkettung der Schritte und das Log -- die Ausgabe ist Sache des
-/// Programms, nicht der Module.
-///
-///
-/// Schickt eine fertig gepackte Nachricht ab und loggt, was es war. "label" ist
-/// nur fuers Log. Geht beim Packen etwas schief, steht der Grund im Log, und es
-/// geht nichts hinaus.
-///
 ///
 /// Legt eine Nachricht in den Sendepuffer und wartet, solange er voll ist
 /// (RAD_SERVER_SEND_RETRY_LIMIT). false erst, wenn er auch danach voll ist --
@@ -461,25 +484,30 @@ static bool send_message(ZUC_Api_t api, uint64_t target, const uint8_t *message,
     return false;
 }
 
+///
+/// Schickt eine fertig gepackte Nachricht ab und loggt, was es war. "label" ist
+/// nur fuers Log. Geht beim Packen etwas schief, steht der Grund im Log, und es
+/// geht nichts hinaus.
+///
 static void send_packed(ZUC_Api_t api, uint64_t target, RAD_NetCodecResult_t result,
                         const uint8_t *message, uint16_t message_size, const char *label)
 {
     if(result != RAD_NET_CODEC_OK)
     {
-        printf("%s nicht gepackt: %s\n", label, RAD_NetCodecResultText(result));
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "-> %s nicht gepackt: %s", label, RAD_NetCodecResultText(result));
         return;
     }
 
     if(!send_message(api, target, message, message_size))
     {
-        printf("%s nicht abgeschickt -- Ringpuffer voll?\n", label);
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "-> %s nicht abgeschickt -- Ringpuffer voll?", label);
         return;
     }
 
     // Nur ob an alle oder an einen, nicht an wen: der Code ist das Geheimnis, mit
     // dem das Backend Nachrichten durch zucchini_server bringt (message.h), und
     // gehoert nicht ins Log.
-    printf("-> %s%s, %u Bytes\n", label, (target == ZUC_MESSAGE_BROADCAST) ? "" : " (an einen)", message_size);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> %s%s, %u Bytes", label, (target == ZUC_MESSAGE_BROADCAST) ? "" : " (an einen)", message_size);
 }
 
 ///
@@ -540,14 +568,14 @@ static void send_discover_tiles(RAD_Control_t control, ZUC_Api_t api, uint64_t t
                 RAD_SerializeTilesEventToMessage(&tile, 1, message, (uint16_t)sizeof(message), &message_size);
             if(result != RAD_NET_CODEC_OK)
             {
-                printf("Feld (%" PRIu64 ",%" PRIu64 ") nicht gepackt: %s\n", x, y, RAD_NetCodecResultText(result));
+                RAD_LogWarning(RAD_SERVER_LOG_NAME, "-> Feld (%" PRIu64 ",%" PRIu64 ") nicht gepackt: %s", x, y, RAD_NetCodecResultText(result));
                 failed++;
                 continue;
             }
 
             if(!send_message(api, target, message, message_size))
             {
-                printf("Feld (%" PRIu64 ",%" PRIu64 ") nicht abgeschickt -- Ringpuffer voll, Rest der Antwort entfaellt\n", x, y);
+                RAD_LogWarning(RAD_SERVER_LOG_NAME, "-> Feld (%" PRIu64 ",%" PRIu64 ") nicht abgeschickt -- Ringpuffer voll, Rest der Antwort entfaellt", x, y);
                 stalled = true;
                 continue;
             }
@@ -565,13 +593,13 @@ static void send_discover_tiles(RAD_Control_t control, ZUC_Api_t api, uint64_t t
 
     // Eine Zeile fuer alle Felder statt einer je Nachricht: bei einer ganzen Welt
     // waeren es sonst so viele Zeilen wie Felder.
-    printf("-> tiles, %d Felder (x %" PRIu64 "..%" PRIu64 ", y %" PRIu64 "..%" PRIu64 ")",
-           sent, x_begin, x_end, y_begin, y_end);
+    char not_sent[48] = "";
     if(failed > 0)
     {
-        printf(", %d nicht verschickt", failed);
+        snprintf(not_sent, sizeof(not_sent), ", %d nicht verschickt", failed);
     }
-    printf("\n");
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> tiles, %d Felder (x %" PRIu64 "..%" PRIu64 ", y %" PRIu64 "..%" PRIu64 ")%s",
+                 sent, x_begin, x_end, y_begin, y_end, not_sent);
 }
 
 ///
@@ -698,7 +726,7 @@ static void send_reserve_units(RAD_Control_t control, ZUC_Api_t api, uint64_t ta
         sent++;
     }
 
-    printf("-> Reserve: %" PRId32 " Einheiten\n", sent);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> Reserve: %" PRId32 " Einheiten", sent);
 }
 
 ///
@@ -730,7 +758,7 @@ static void send_units(RAD_Control_t control, ZUC_Api_t api, uint64_t target, RA
         sent++;
     }
 
-    printf("-> Einheiten: %" PRId32 "\n", sent);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> Einheiten: %" PRId32, sent);
 }
 
 ///
@@ -807,13 +835,13 @@ static void send_unit_at(RAD_Control_t control, ZUC_Api_t api, int32_t x, int32_
 static void log_unit_deployed(void *user_argument, const RAD_Unit_t *unit, int32_t x, int32_t y)
 {
     (void)user_argument;
-    printf("Einheit %d steht auf (%d,%d)\n", (int)unit->id, (int)x, (int)y);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d steht auf (%d,%d)", (int)unit->id, (int)x, (int)y);
 }
 
 static void log_unit_destroyed(void *user_argument, const RAD_Unit_t *unit, int32_t x, int32_t y)
 {
     (void)user_argument;
-    printf("Einheit %d auf (%d,%d) zerstoert\n", (int)unit->id, (int)x, (int)y);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d auf (%d,%d) zerstoert", (int)unit->id, (int)x, (int)y);
 }
 
 static void log_unit_moved(void *user_argument, const RAD_Unit_t *unit, const RAD_Path_t *path, int32_t result)
@@ -821,40 +849,42 @@ static void log_unit_moved(void *user_argument, const RAD_Unit_t *unit, const RA
     (void)user_argument;
     if((unit == NULL) || (path == NULL) || (path->number_of_steps < 2))
     {
-        printf("Zug ohne Bewegung (%d)\n", (int)result);
+        RAD_LogDebug(RAD_SERVER_LOG_NAME, "Zug ohne Bewegung (%d)", (int)result);
         return;
     }
-    printf("Einheit %d gezogen, %d Felder\n", (int)unit->id, (int)path->number_of_steps);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d gezogen, %d Felder", (int)unit->id, (int)path->number_of_steps);
 }
 
 static void log_unit_attacked(void *user_argument, const RAD_AttackResult_t *result)
 {
     (void)user_argument;
-    printf("Einheit %d greift (%d,%d) an: %d Schuesse, %d Treffer, %d durch, %d Schaden, %d gefallen%s\n",
-           (int)result->attacker, (int)result->x, (int)result->y,
-           (int)result->shots, (int)result->hits, (int)result->penetrations,
-           (int)result->wounds, (int)result->members_killed,
-           result->target_destroyed ? ", Ziel zerstoert" : "");
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d greift (%d,%d) an: %d Schuesse, %d Treffer, %d durch, %d Schaden, %d gefallen%s",
+                 (int)result->attacker, (int)result->x, (int)result->y,
+                 (int)result->shots, (int)result->hits, (int)result->penetrations,
+                 (int)result->wounds, (int)result->members_killed,
+                 result->target_destroyed ? ", Ziel zerstoert" : "");
     for(int32_t i = 0; (i < result->number_of_weapons) && (i < RAD_ATTACK_MAX_WEAPONS); ++i)
     {
         const RAD_AttackWeaponResult_t *counts = &result->weapons[i];
-        printf("  Mitglied %d, Waffe %d: %d Schuesse, %d Treffer, %d durch, %d Schaden, %d gefallen\n",
-               (int)counts->member, (int)counts->weapon,
-               (int)counts->shots, (int)counts->hits, (int)counts->penetrations,
-               (int)counts->wounds, (int)counts->members_killed);
+        // Eine Zeile je Waffe, jede mit Angreifer und Ziel: sie steht fuer sich.
+        RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d greift (%d,%d) an, Mitglied %d, Waffe %d: %d Schuesse, %d Treffer, %d durch, %d Schaden, %d gefallen",
+                     (int)result->attacker, (int)result->x, (int)result->y,
+                     (int)counts->member, (int)counts->weapon,
+                     (int)counts->shots, (int)counts->hits, (int)counts->penetrations,
+                     (int)counts->wounds, (int)counts->members_killed);
     }
 }
 
 static void log_unit_sighted(void *user_argument, const RAD_Unit_t *unit, int32_t x, int32_t y)
 {
     (void)user_argument;
-    printf("Einheit %d auf (%d,%d) kommt in Sicht\n", (int)unit->id, (int)x, (int)y);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d auf (%d,%d) kommt in Sicht", (int)unit->id, (int)x, (int)y);
 }
 
 static void log_unit_lost(void *user_argument, RAD_UnitId_t unit, int32_t x, int32_t y)
 {
     (void)user_argument;
-    printf("Einheit %d, zuletzt auf (%d,%d), aus der Sicht\n", (int)unit, (int)x, (int)y);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "Einheit %d, zuletzt auf (%d,%d), aus der Sicht", (int)unit, (int)x, (int)y);
 }
 
 ///
@@ -979,7 +1009,7 @@ static void connect_player(RAD_EventManager_t *events, ZUC_Api_t api, RAD_UserId
 
     if(free_slot == NULL)
     {
-        printf("   0x%" PRIx64 " nicht verbunden -- schon %d Spieler\n", user, RAD_SERVER_MAX_CONNECTIONS);
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spieler 0x%" PRIx64 " nicht verbunden -- schon %d Spieler", user, RAD_SERVER_MAX_CONNECTIONS);
         return;
     }
 
@@ -994,11 +1024,11 @@ static void connect_player(RAD_EventManager_t *events, ZUC_Api_t api, RAD_UserId
         .lost = player_unit_lost
     }))
     {
-        printf("   0x%" PRIx64 " nicht abonniert\n", user);
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spieler 0x%" PRIx64 " nicht verbunden -- Ereignisse nicht abonniert", user);
         *free_slot = (RAD_ServerConnection_t){ .user = RAD_USER_NONE };
         return;
     }
-    printf("   0x%" PRIx64 " verbunden\n", user);
+    RAD_LogInfo(RAD_SERVER_LOG_NAME, "Spieler 0x%" PRIx64 " verbunden", user);
 }
 
 ///
@@ -1038,13 +1068,13 @@ static void forget_connections(void)
 static void on_game_finished(void *user_argument, RAD_UserId_t winner, RAD_GameEndReason_t reason)
 {
     const RAD_ServerTurnTarget_t *target = (const RAD_ServerTurnTarget_t *)user_argument;
-    printf("Spiel vorbei: Sieger 0x%" PRIx64 ", Grund %d\n", winner, (int)reason);
+    RAD_LogInfo(RAD_SERVER_LOG_NAME, "Spiel vorbei: Sieger 0x%" PRIx64 ", Grund %d", winner, (int)reason);
 
     const ZUC_Api_t api = *target->api;
     const RAD_Control_t control = *target->control;
     if(control == NULL)
     {
-        printf("   keine Steuerung, nicht gemeldet\n");
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spielende nicht gemeldet -- keine Steuerung");
         return;
     }
 
@@ -1054,7 +1084,7 @@ static void on_game_finished(void *user_argument, RAD_UserId_t winner, RAD_GameE
     }
     else
     {
-        printf("   noch keine Verbindung, nicht an die Clients gemeldet\n");
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spielende nicht an die Clients gemeldet -- noch keine Verbindung");
     }
 
     report_game_finished(control, winner, target->game_finished_command);
@@ -1070,8 +1100,8 @@ static void report_game_finished(RAD_Control_t control, RAD_UserId_t winner, con
 {
     if(command == NULL)
     {
-        printf("   %s nicht gesetzt -- Spielende nicht ans Backend gemeldet\n",
-               RAD_SERVER_GAME_FINISHED_COMMAND_VARIABLE);
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spielende nicht ans Backend gemeldet -- %s nicht gesetzt",
+                       RAD_SERVER_GAME_FINISHED_COMMAND_VARIABLE);
         return;
     }
 
@@ -1085,7 +1115,7 @@ static void report_game_finished(RAD_Control_t control, RAD_UserId_t winner, con
     RAD_GameReport_t report;
     if(!RAD_GameReportFromResult(winner, players, number_of_players, &report))
     {
-        printf("   Spielende nicht ans Backend gemeldet: keine zwei Mitspieler mit Kennung\n");
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Spielende nicht ans Backend gemeldet -- keine zwei Mitspieler mit Kennung");
         return;
     }
     RAD_ReportGameFinished(command, &report);
@@ -1110,7 +1140,7 @@ static void send_game_finished(RAD_Control_t control, ZUC_Api_t api, uint64_t ta
     {
         players[i] = RAD_ControlPlayerAt(control, i);
         scores[i] = RAD_ControlScore(control, players[i]);
-        printf("   0x%" PRIx64 ": %d Punkte\n", players[i], (int)scores[i]);
+        RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> finished: 0x%" PRIx64 " hat %d Punkte", players[i], (int)scores[i]);
     }
 
     uint8_t message[RAD_SERVER_MESSAGE_SIZE];
@@ -1127,7 +1157,7 @@ static void on_turn_changed(void *user_argument, RAD_UserId_t current_user)
     const ZUC_Api_t api = *target->api;
     if(api == NULL)
     {
-        printf("Zugwechsel auf 0x%" PRIx64 " -- noch keine Verbindung, nicht gemeldet\n", current_user);
+        RAD_LogInfo(RAD_SERVER_LOG_NAME, "Zugwechsel auf 0x%" PRIx64 " nicht gemeldet -- noch keine Verbindung", current_user);
         return;
     }
 
@@ -1153,26 +1183,18 @@ static void on_turn_changed(void *user_argument, RAD_UserId_t current_user)
 }
 
 ///
-/// "source" ist der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive) --
-/// dorthin geht die Antwort, auf eine Discover-Anfrage wie auf ein Kommando. Wer
-/// der Absender im Spiel ist, sagt er nicht: das steht in den ersten 8 Byte der
-/// Nachricht (RAD_ParseSenderFromMessage).
+/// Bearbeitet eine Nachricht, deren Absender schon gelesen ist: als Discover-,
+/// Reserve- oder Einheiten-Anfrage, sonst als Kommando. "data" ist die
+/// NetUserRequest ohne den Kopf, den das Backend davorsetzt.
 ///
-static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
-                           uint64_t source, const uint8_t *raw, uint16_t raw_size)
+/// "source" ist der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive) --
+/// dorthin geht die Antwort, auf eine Discover-Anfrage wie auf ein Kommando.
+///
+/// Gerufen nur aus handle_message, die drumherum die Correlation-Id haelt.
+///
+static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
+                             uint64_t source, RAD_UserId_t sender, const uint8_t *data, uint16_t size)
 {
-    // Zuerst der Absender: die ersten 8 Byte setzt das Backend, nicht der Client
-    // (RAD_ParseSenderFromMessage). Was danach kommt, ist die NetUserRequest.
-    RAD_UserId_t sender = RAD_USER_NONE;
-    const uint8_t *data = NULL;
-    uint16_t size = 0;
-    const RAD_NetCodecResult_t sender_result = RAD_ParseSenderFromMessage(raw, raw_size, &sender, &data, &size);
-    if(sender_result != RAD_NET_CODEC_OK)
-    {
-        printf("<- %u Bytes verworfen: %s\n", raw_size, RAD_NetCodecResultText(sender_result));
-        return;
-    }
-
     // Wer schreibt, ist unter "source" zu erreichen -- mit jeder Nachricht neu,
     // auch einer Discover-Anfrage, die meist die erste ist (connect_player).
     connect_player(events, api, sender, source);
@@ -1185,8 +1207,8 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
     const RAD_NetCodecResult_t discover_result = RAD_ParseDiscoverFromMessage(data, size, &discover);
     if(discover_result == RAD_NET_CODEC_OK)
     {
-        printf("<- discover      (%" PRIu32 ",%" PRIu32 ") %" PRIu32 "x%" PRIu32 "\n",
-               discover.x, discover.y, discover.w, discover.h);
+        RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover von 0x%" PRIx64 " (%" PRIu32 ",%" PRIu32 ") %" PRIu32 "x%" PRIu32,
+                     sender, discover.x, discover.y, discover.w, discover.h);
         send_discover_events(control, api, source, sender, &discover);
         return;
     }
@@ -1195,7 +1217,7 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
     // Nachricht weiter zum Kommando.
     if(RAD_ParseDiscoverReserveFromMessage(data, size) == RAD_NET_CODEC_OK)
     {
-        printf("<- discover_reserve\n");
+        RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover_reserve von 0x%" PRIx64, sender);
         send_reserve_units(control, api, source);
         return;
     }
@@ -1203,7 +1225,7 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
     // Dann als Einheiten-Anfrage, nach demselben Muster.
     if(RAD_ParseDiscoverUnitsFromMessage(data, size) == RAD_NET_CODEC_OK)
     {
-        printf("<- discover_units\n");
+        RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover_units von 0x%" PRIx64, sender);
         send_units(control, api, source, sender);
         return;
     }
@@ -1213,7 +1235,7 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
 
     if(parse_result != RAD_NET_CODEC_OK)
     {
-        printf("<- %u Bytes verworfen: %s\n", size, RAD_NetCodecResultText(parse_result));
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "<- %u Bytes von 0x%" PRIx64 " verworfen: %s", size, sender, RAD_NetCodecResultText(parse_result));
         return;
     }
 
@@ -1235,7 +1257,8 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
     const RAD_ControlResult_t joined = RAD_ControlAddUser(control, command.header.user);
     if(joined != RAD_CONTROL_OK)
     {
-        printf("   nicht aufgenommen: %s\n", RAD_ControlResultText(joined));
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "#%" PRIu64 " von 0x%" PRIx64 ": nicht aufgenommen -- %s",
+                       command.header.sequence, command.header.user, RAD_ControlResultText(joined));
     }
 
     // Die Antwort kommt fertig aus control/ zurueck, "value" eingeschlossen: was
@@ -1251,7 +1274,8 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
     const bool success = (control_result == RAD_CONTROL_OK);
     const char *description = RAD_ControlResultText(control_result);
 
-    printf("   %s (%d Mitspieler)\n", description, RAD_ControlNumberOfPlayers(control));
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "#%" PRIu64 " von 0x%" PRIx64 ": %s (%d Mitspieler)",
+                 command.header.sequence, command.header.user, description, RAD_ControlNumberOfPlayers(control));
 
     // Hat eine Einheit gezogen oder angegriffen, geht ihr neuer Stand vor der
     // Antwort hinaus, wie beim Aufstellen (player_unit_deployed): wer sie kennen
@@ -1275,7 +1299,7 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
 
     if(serialize_result != RAD_NET_CODEC_OK)
     {
-        printf("Antwort nicht gepackt: %s\n", RAD_NetCodecResultText(serialize_result));
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "-> Antwort auf #%" PRIu64 " nicht gepackt: %s", response.header.sequence, RAD_NetCodecResultText(serialize_result));
         return;
     }
 
@@ -1284,11 +1308,62 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
     // ist vorher schon als Ereignis an alle gegangen.
     if(!send_message(api, source, message, message_size))
     {
-        printf("Antwort nicht abgeschickt -- Ringpuffer voll?\n");
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "-> Antwort auf #%" PRIu64 " nicht abgeschickt -- Ringpuffer voll?", response.header.sequence);
         return;
     }
 
-    printf("-> #%" PRIu64 " beantwortet, %u Bytes\n", response.header.sequence, message_size);
+    RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> #%" PRIu64 " beantwortet, %u Bytes", response.header.sequence, message_size);
+}
+
+///
+/// Nimmt eine Nachricht aus dem Ringpuffer entgegen und ist die **einzige**
+/// Stelle, die die Correlation-Id anfasst (utils/logging/logging.h): sie setzt
+/// sie, sobald der Kopf der Nachricht gelesen ist, und nimmt sie wieder weg,
+/// wenn die Nachricht bearbeitet ist. Alles dazwischen -- Kommando, Antworten,
+/// und was das Spiel dabei synchron meldet (Einheiten, Zugwechsel, Spielende) --
+/// traegt dieselbe Id. Damit es genau einen Weg hinaus gibt, steckt die
+/// Bearbeitung selbst in dispatch_message.
+///
+/// Zuerst der Absender: die ersten 8 Byte setzt das Backend, nicht der Client
+/// (RAD_ParseSenderFromMessage). Laesst sich dieser Kopf nicht lesen, gibt es
+/// auch keine Id -- die Zeile dazu steht mit "-".
+///
+/// **Die Id erzeugt vorerst der Server.** Spaeter kommt sie aus der Nachricht,
+/// aus demselben Kopf wie der Absender; bis dahin entsteht sie hier, damit die
+/// Zeilen einer Nachricht schon zusammenhaengen. Sie besteht aus zwei Haelften
+/// zu je 16 Hex-Zeichen: eine je Prozess, gezogen bei der ersten Nachricht aus
+/// Uhrzeit und PID -- damit kollidieren weder die Instanzen eines Containers
+/// noch zwei Starts nacheinander --, und ein Zaehler der Nachrichten.
+///
+static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
+                           uint64_t source, const uint8_t *raw, uint16_t raw_size)
+{
+    RAD_UserId_t sender = RAD_USER_NONE;
+    const uint8_t *data = NULL;
+    uint16_t size = 0;
+    const RAD_NetCodecResult_t sender_result = RAD_ParseSenderFromMessage(raw, raw_size, &sender, &data, &size);
+    if(sender_result != RAD_NET_CODEC_OK)
+    {
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "<- %u Bytes verworfen: %s", raw_size, RAD_NetCodecResultText(sender_result));
+        return;
+    }
+
+    static uint64_t process_part = 0;
+    static uint64_t message_counter = 0;
+    if(process_part == 0)
+    {
+        struct timespec now;
+        clock_gettime(CLOCK_REALTIME, &now);
+        process_part = ((uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec)
+                       ^ ((uint64_t)getpid() << 40);
+    }
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
+    snprintf(correlation_id, sizeof(correlation_id), "%016" PRIx64 "%016" PRIx64,
+             process_part, ++message_counter);
+
+    RAD_LogSetCorrelationId(correlation_id);
+    dispatch_message(control, api, events, source, sender, data, size);
+    RAD_LogClearCorrelationId();
 }
 
 int main(int argc, char **argv)
@@ -1303,10 +1378,21 @@ int main(int argc, char **argv)
 
     if((argc != 2) || (argv[1][0] == '\0'))
     {
-        printf("Aufruf: %s <zucchini-name>\n", argv[0]);
+        RAD_LogError(RAD_SERVER_LOG_NAME, "Aufruf: %s <zucchini-name>", argv[0]);
         return 1;
     }
     const char *interface_name = argv[1];
+
+    // Das Log so frueh wie moeglich, aber erst nach dem Aufruf: der Zucchini-Name
+    // ist die Instanz in jeder Zeile. Was davor kommt, geht ohnehin nach stdout.
+    // Laesst sich die Datei nicht oeffnen, laeuft der Server trotzdem -- das Log
+    // geht dann nach stdout, und dort steht auch, warum.
+    const char *log_path = path_from_environment(RAD_SERVER_LOG_PATH_VARIABLE);
+    if(!RAD_LogInitialize(log_path, interface_name, getenv(RAD_SERVER_LOG_LEVEL_VARIABLE)))
+    {
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "Log-Datei %s nicht geoeffnet -- %s. Das Log geht nach stdout.",
+                       log_path, strerror(errno));
+    }
 
     // Die Welt, mit der das Spiel beginnt, aus der Umgebung und nicht als zweites
     // Argument: sie ist eine Einstellung des Betriebs und keine des einzelnen
@@ -1369,7 +1455,8 @@ int main(int argc, char **argv)
     RAD_ControlGame_t loaded = RAD_ControlCreateGame(world_path, & event_callbacks);
     if(loaded.game == NULL)
     {
-        printf("Kein Spiel -- Abbruch.\n");
+        RAD_LogError(RAD_SERVER_LOG_NAME, "Kein Spiel -- Abbruch.");
+        RAD_LogClose();
         return 1;
     }
 
@@ -1379,17 +1466,19 @@ int main(int argc, char **argv)
     control = RAD_CreateControl(loaded.game);
     if(control == NULL)
     {
-        printf("Steuerung nicht angelegt -- kein Speicher.\n");
+        RAD_LogError(RAD_SERVER_LOG_NAME, "Steuerung nicht angelegt -- kein Speicher.");
         RAD_ControlDestroyGame(&loaded);
+        RAD_LogClose();
         return 1;
     }
 
     api = ZUC_CreateApi(interface_name);
     if(api == NULL)
     {
-        printf("Zucchini-Api '%s' nicht angelegt.\n", interface_name);
+        RAD_LogError(RAD_SERVER_LOG_NAME, "Zucchini-Api '%s' nicht angelegt.", interface_name);
         RAD_DestroyControl(&control);
         RAD_ControlDestroyGame(&loaded);
+        RAD_LogClose();
         return 1;
     }
 
@@ -1400,11 +1489,11 @@ int main(int argc, char **argv)
     const char *pid_path = path_from_environment(RAD_SERVER_PID_PATH_VARIABLE);
     if(pid_path != NULL && !write_pid_file(pid_path))
     {
-        printf("PID-Datei %s nicht geschrieben -- Spielstarts erreichen diesen Server nicht.\n", pid_path);
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "PID-Datei %s nicht geschrieben -- Spielstarts erreichen diesen Server nicht.", pid_path);
         pid_path = NULL;
     }
 
-    printf("An Zucchini-Instanz '%s' angebunden. Beenden mit SIGINT/SIGTERM.\n", interface_name);
+    RAD_LogInfo(RAD_SERVER_LOG_NAME, "An Zucchini-Instanz '%s' angebunden. Beenden mit SIGINT/SIGTERM.", interface_name);
 
     // Ungleich 0 nur, wenn der Server ohne Spiel dasteht (RAD_ControlResetGame) --
     // supervisord startet ihn dann neu.
@@ -1445,7 +1534,7 @@ int main(int argc, char **argv)
                 forget_connections();
                 if(!RAD_ControlResetGame(&loaded, &control, world_path, &event_callbacks))
                 {
-                    printf("Ohne Spiel geht es nicht weiter -- Abbruch.\n");
+                    RAD_LogError(RAD_SERVER_LOG_NAME, "Ohne Spiel geht es nicht weiter -- Abbruch.");
                     exit_code = 1;
                     break;
                 }
@@ -1453,7 +1542,7 @@ int main(int argc, char **argv)
             }
             else if(game_start_path != NULL)
             {
-                printf("Spielstart: keine Datei unter %s -- kein Spiel angesetzt.\n", game_start_path);
+                RAD_LogInfo(RAD_SERVER_LOG_NAME, "Spielstart: keine Datei unter %s -- kein Spiel angesetzt.", game_start_path);
             }
         }
 
@@ -1462,10 +1551,10 @@ int main(int argc, char **argv)
         // im Log.
         if(timing.count != measured_before)
         {
-            printf("Bearbeitung seit Start: %" PRIu64 " Nachrichten, max %.3f ms, avg %.3f ms\n",
-                   timing.count,
-                   (double)timing.max_ns / 1e6,
-                   (double)RAD_MessageTimingAverage(&timing) / 1e6);
+            RAD_LogDebug(RAD_SERVER_LOG_NAME, "Bearbeitung seit Start: %" PRIu64 " Nachrichten, max %.3f ms, avg %.3f ms",
+                         timing.count,
+                         (double)timing.max_ns / 1e6,
+                         (double)RAD_MessageTimingAverage(&timing) / 1e6);
         }
 
         // Ein Signal unterbricht das Warten (poll in ZUC_ApiWait) -- ein Spielstart
@@ -1473,7 +1562,7 @@ int main(int argc, char **argv)
         ZUC_ApiWait(api, RAD_SERVER_WAIT_TIMEOUT_MS);
     }
 
-    printf("\nEnde.\n");
+    RAD_LogInfo(RAD_SERVER_LOG_NAME, "Ende.");
 
     if(pid_path != NULL)
     {
@@ -1483,6 +1572,9 @@ int main(int argc, char **argv)
     ZUC_DestroyApi(&api);
     RAD_DestroyControl(&control);
     RAD_ControlDestroyGame(&loaded);
+
+    // Zuletzt: was beim Abbauen noch gemeldet wird, soll in der Datei landen.
+    RAD_LogClose();
 
     return exit_code;
 }

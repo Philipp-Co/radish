@@ -24,6 +24,8 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
 | `RADISH_GAME_START_PATH` | Spielstart-Datei, geschrieben vom Django der Instanz |
 | `RADISH_GAME_PID_PATH` | eigene PID, erst geschrieben, wenn der `SIGUSR1`-Handler steht |
 | `RADISH_GAME_FINISHED_COMMAND` | Programm, das das Spielende meldet (`register_instance.py`) |
+| `RADISH_LOG_PATH` | Datei des Logs, angehängt; ohne sie stdout. Lässt sie sich nicht öffnen, läuft der Server mit stdout weiter |
+| `RADISH_LOG_LEVEL` | `debug`, `info`, `warning` oder `error`; ohne sie (oder unbekannt) `info` |
 
 ## Aufbau
 
@@ -44,6 +46,12 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
   darf in diesem Zug noch ziehen/angreifen), dann `RAD_GameExecuteCommand`. `loader.c`
   legt das Spiel an bzw. neu an (`RAD_ControlCreateGame`, `RAD_ControlResetGame`) und
   besitzt dessen Event-Manager. Dazu `message_timing.c` und `events/tiles.c`.
+- **`src/utils/`** — unter allen Schichten, jede darf hierher greifen, `utils/` kennt
+  keine. `logging/` ist das Log: eine Zeile je Meldung,
+  `[zeitstempel][loglevel][correlation-id][instanz][name]: text`, ein `write` je Zeile.
+  `RAD_LogInitialize(path, instance, level)` öffnet die Datei (NULL: stdout),
+  `RAD_LogClose` schließt sie; geschrieben wird mit `RAD_LogDebug/Info/Warning/Error(name, …)`,
+  `name` ist das Modul, das meldet.
 
 Die Teilnehmerliste gehört dem Spiel; `RAD_ControlAddUser`, `RAD_ControlBindUserUnit`
 usw. reichen nur durch, bleiben aber der Weg von außen.
@@ -64,8 +72,8 @@ usw. reichen nur durch, bleiben aber der Weg von außen.
 
 ## Tests
 
-`test_server_control` (`test/control/`) und `test_server_interface` (`test/interface/`)
-übersetzen die Quellen, die sie prüfen, direkt mit — es gibt keine Bibliothek, und
+`test_server_control` (`test/control/`), `test_server_interface` (`test/interface/`) und
+`test_server_utils` (`test/utils/`) übersetzen die Quellen, die sie prüfen, direkt mit — es gibt keine Bibliothek, und
 `main.c` wird nicht getestet. Braucht ein Test eine neue Quelldatei, gehört sie in
 `test/CMakeLists.txt`. `RAD_SCHEMA_EXAMPLES_DIR` zeigt auf `radish/game/test/schema/`
 (die Spielstart-Beispiele). Unity-Muster, Stil und deutsche Testnamen wie in
