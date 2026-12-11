@@ -31,6 +31,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config import log_config
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -60,12 +62,18 @@ ALLOWED_HOSTS = os.environ.get("RADISH_ALLOWED_HOSTS", "game-server,localhost,12
 # Nur die Instanz-API (instances/), die das Backend aufruft -- kein Admin,
 # keine Benutzer, keine Sessions, keine Static-Files: game-server hat keine
 # eigenen Daten und keine Oberflaeche fuer den Browser.
+#
+# django_guid traegt die Correlation-Id einer Anfrage ins Log (siehe LOGGING unten).
 INSTALLED_APPS = [
     'rest_framework',
+    'django_guid',
     'instances',
 ]
 
+# guid_middleware zuerst, damit alles danach -- auch eine Meldung der
+# uebrigen Middleware -- die Correlation-Id der Anfrage traegt.
 MIDDLEWARE = [
+    'django_guid.middleware.guid_middleware',
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -124,6 +132,27 @@ USE_TZ = True
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "UNAUTHENTICATED_USER": None,
+}
+
+# Das Log: eine Zeile je Meldung im Format der C-Server desselben Containers,
+# Stufe aus RADISH_LOG_LEVEL -- Aufbau und Begruendung in config/log_config.py,
+# Ueberblick in docs/logging.md.
+LOGGING = log_config.LOGGING
+
+# Die Correlation-Id einer Anfrage (https://django-guid.readthedocs.io/):
+# kommt mit dem Header X-Correlation-Id, sonst wird eine erzeugt -- 32
+# Hexziffern, so lang wie in radish/logging (RAD_LOG_CORRELATION_ID_LENGTH).
+# Eine Id, die keine UUID ist, ersetzt django_guid durch eine neue und meldet
+# das als WARNING. Die Antwort traegt die Id im selben Header zurueck, damit
+# der Aufrufer (das Backend) sie seiner eigenen Zeile zuordnen kann. Den
+# CORS-Header zum Freigeben braucht es nicht: hier ruft kein Browser an.
+DJANGO_GUID = {
+    "GUID_HEADER_NAME": "X-Correlation-Id",
+    "VALIDATE_GUID": True,
+    "UUID_FORMAT": "hex",
+    "UUID_LENGTH": 32,
+    "RETURN_HEADER": True,
+    "EXPOSE_HEADER": False,
 }
 
 # Wo die Instanzen ihre Dateien austauschen: je Instanz ein Verzeichnis

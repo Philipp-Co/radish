@@ -3,6 +3,10 @@
 -r requirements-migrate.txt
 
 djangorestframework==3.18.1
+# Correlation-Id je HTTP-Anfrage fuers Log (DJANGO_GUID in config/settings.py);
+# packaging braucht django-guid.
+django-guid==3.6.1
+packaging==26.4
 requests==2.32.3
 djangorestframework-simplejwt[crypto]==5.3.1
 # Connection-Pool fuer psycopg (OPTIONS "pool" in config/settings.py).

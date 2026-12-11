@@ -15,6 +15,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config import log_config
 from config.database import database
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -83,11 +84,16 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'channels',
+    # Traegt die Correlation-Id einer HTTP-Anfrage ins Log (DJANGO_GUID unten).
+    'django_guid',
     'api',
     'web',
 ]
 
+# guid_middleware zuerst, damit alles danach -- auch eine Meldung der
+# uebrigen Middleware -- die Correlation-Id der Anfrage traegt.
 MIDDLEWARE = [
+    'django_guid.middleware.guid_middleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -221,42 +227,28 @@ RADISH_WASM_DIR = BASE_DIR.parent / 'web'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
-# Logging
-# https://docs.djangoproject.com/en/5.2/topics/logging/
-#
-# Django richtet von sich aus nur die "django.*"-Logger ein. Ohne den Block
-# hier landeten Meldungen der eigenen App (logging.getLogger(__name__) in
-# api/*) beim Fallback-Handler von Python, der nur WARNING und hoeher
-# ausgibt -- logger.info() waere still. Ausgabe auf stdout, damit sie unter
-# daphne in `docker logs` auftaucht (PYTHONUNBUFFERED=1 im Dockerfile).
-# Eigener Handler mit propagate=False statt eines Root-Handlers, sonst
-# kaemen die "django.*"-Meldungen im DEBUG-Modus doppelt.
+# Logging: eine Zeile je Meldung im Format von game-server und C-Servern,
+# Stufe aus RADISH_LOG_LEVEL -- Aufbau und Begruendung in config/log_config.py,
+# Ueberblick in docs/logging.md.
 #
 #   RADISH_LOG_LEVEL=DEBUG   auch die Meldungen pro UDP-Datagramm und
 #                            Client-Nachricht (api/interfaces/player/views/consumers.py)
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "default": {
-            "format": "{asctime} {levelname} {name}: {message}",
-            "style": "{",
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "stream": "ext://sys.stdout",
-            "formatter": "default",
-        },
-    },
-    "loggers": {
-        "api": {
-            "handlers": ["console"],
-            "level": os.environ.get("RADISH_LOG_LEVEL", "INFO").upper(),
-            "propagate": False,
-        },
-    },
+LOGGING = log_config.LOGGING
+
+# Die Correlation-Id einer HTTP-Anfrage (https://django-guid.readthedocs.io/):
+# kommt mit dem Header X-Correlation-Id, sonst wird eine erzeugt -- 32
+# Hexziffern, so lang wie in radish/logging. Eine Id, die keine UUID ist,
+# ersetzt django_guid durch eine neue und meldet das als WARNING. Die Antwort
+# traegt die Id im selben Header zurueck; an die Instanz-API des game-servers
+# geht sie weiter (api/domain/servers/instance_client.py). Den CORS-Header zum
+# Freigeben braucht es nicht: das Frontend kommt von derselben Origin.
+DJANGO_GUID = {
+    "GUID_HEADER_NAME": "X-Correlation-Id",
+    "VALIDATE_GUID": True,
+    "UUID_FORMAT": "hex",
+    "UUID_LENGTH": 32,
+    "RETURN_HEADER": True,
+    "EXPOSE_HEADER": False,
 }
 
 

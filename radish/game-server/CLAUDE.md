@@ -38,9 +38,18 @@ Alle vier müssen ohne Befund durchgehen (CI).
 - Der Body von `game/start/` folgt `radish/game/schema/spielstart.schema.json` und kommt
   vom Backend (`radish/backend/api/domain/servers/instance_client.py`). Wer die
   Instanz-API ändert, ändert beide Seiten.
+- **Log:** dasselbe Zeilenformat wie die C-Server im Container
+  (`[zeitstempel][loglevel][correlation-id][game-server][logger-name]: text`), gebaut aus
+  dem `logging`-Paket: `config/log_config.py` ist das `dictConfig`-Dict für Django
+  (`settings.LOGGING`) und gunicorn (`config/gunicorn_conf.py`). Die Correlation-Id setzt
+  die Middleware `django_guid` aus dem Header `X-Correlation-Id`; nicht selbst nachbauen.
+  Gemeldet wird mit `logging.getLogger(__name__)`, nie mit `print`. Stufe aus
+  `RADISH_LOG_LEVEL`. Überblick in `docs/logging.md`.
 - **Nicht hier:** `docker/game-server/register_instance.py` meldet die Instanzen beim
   Backend an und ab und meldet das Spielende — ein eigenständiges Skript, kein Teil dieser
-  App.
+  App. Es loggt über das Standard-`logging` im selben Zeilenformat, mit einer eigenen
+  Correlation-Id je Aufruf, die es im Header `X-Correlation-Id` an das Backend schickt
+  (`docs/logging.md`).
 
 ## Konventionen
 

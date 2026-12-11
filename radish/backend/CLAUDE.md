@@ -51,6 +51,14 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   der Instanz-API in `radish/game-server/`; das Startdokument folgt
   `radish/game/schema/spielstart.schema.json`. Änderungen an der Instanz-API betreffen
   beide Seiten.
+- **Log:** dasselbe Zeilenformat wie game-server und C-Server
+  (`[zeitstempel][loglevel][correlation-id][backend][logger-name]: text`), gebaut aus dem
+  `logging`-Paket in `config/log_config.py` — einer Kopie der Datei im game-server, beide
+  zusammen ändern. Die Correlation-Id setzt die Middleware `django_guid` aus dem Header
+  `X-Correlation-Id`; nicht selbst nachbauen. `instance_client.py` gibt sie an die
+  Instanz-API weiter. Gemeldet wird mit `logging.getLogger(__name__)`, nie mit `print`.
+  Stufe aus `RADISH_LOG_LEVEL`. Daphnes Zugriffszeilen bleiben in seinem Format; im
+  WebSocket-Consumer gibt es keine Id. Überblick in `docs/logging.md`.
 - `api/domain/{sprites,tiles,effects}/document.py` erzeugen die `sprite.json`,
   `tile.json`, `effect.json` für den Client nach `radish/client/schema/*.schema.json`;
   `web/interfaces/sprite_views.py` ergänzt damit das Asset-Manifest. Die Tests prüfen die

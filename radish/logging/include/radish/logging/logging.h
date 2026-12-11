@@ -18,9 +18,9 @@
 /// @code{.unparsed}
 /// [zeitstempel][loglevel][correlation-id][instanz][name]: text
 ///
-/// [2026-12-10T14:03:12.001Z][INFO   ][-][game-instance-1][main]: An Zucchini-Instanz angebunden.
-/// [2026-12-10T14:03:12.345Z][WARNING][3f2a9c0e5b7d41e8a6c4f1d2b9e07a53][game-instance-1][main]: Antwort nicht abgeschickt -- Ringpuffer voll?
-/// [2026-12-10T14:03:12.346Z][INFO   ][3f2a9c0e5b7d41e8a6c4f1d2b9e07a53][game-instance-1][interface/game_report]: Spielende wird gemeldet.
+/// [2026-12-10T14:03:12.001Z][INFO   ][-][game-instance-1][main]: Spielstart eingerichtet, Welt 12 x 12 Felder, 2 Mitspieler.
+/// [2026-12-10T14:03:12.345Z][DEBUG  ][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][game/control/move_unit]: Einheit 4 gibt es nicht
+/// [2026-12-10T14:03:12.346Z][WARNING][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][main]: -> unit nicht abgeschickt -- Ringpuffer voll?
 /// @endcode
 ///
 /// @par Die Felder.

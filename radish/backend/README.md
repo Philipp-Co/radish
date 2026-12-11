@@ -59,6 +59,23 @@ er ist unter `localhost:5433` erreichbar (siehe `config/database.py`):
 docker compose up -d backend-db
 ```
 
+## Log
+
+Das Backend schreibt dasselbe Zeilenformat wie der game-server und die C-Server, damit
+sich die Logs aller Dienste gleich lesen und filtern lassen:
+
+```
+[2026-12-11T07:36:47.493Z][WARNING][92b28e4cfbd54c2db3efaf8db7608a95][backend][django.request]: Unauthorized: /api/client/games/
+```
+
+Eingestellt wird es in [`config/log_config.py`](config/log_config.py) als
+`dictConfig`-Dict. Die Correlation-Id kommt von der Middleware
+[django-guid](https://django-guid.readthedocs.io/) aus dem Header `X-Correlation-Id`,
+geht in der Antwort zurück und beim Starten und Abbrechen eines Spiels an den
+game-server weiter. Die Stufe setzt `RADISH_LOG_LEVEL` (`debug`, `info`, `warning`,
+`error`; sonst `info`). Daphnes Zugriffszeilen bleiben in seinem eigenen Format. Mehr in
+[`docs/logging.md`](../../docs/logging.md).
+
 ## Tests
 
 ```bash

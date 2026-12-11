@@ -46,9 +46,10 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
   darf in diesem Zug noch ziehen/angreifen), dann `RAD_GameExecuteCommand`. `loader.c`
   legt das Spiel an bzw. neu an (`RAD_ControlCreateGame`, `RAD_ControlResetGame`) und
   besitzt dessen Event-Manager. Dazu `message_timing.c` und `events/tiles.c`.
-- **Log** — die Bibliothek `radish_logging` (`radish/logging/`, siehe dort). `main`
-  initialisiert sie nach der Argumentprüfung mit `RADISH_LOG_PATH`, dem Zucchini-Namen
-  als Instanz und `RADISH_LOG_LEVEL` und schließt sie auf jedem Ausgang. Die
+- **Log** — die Bibliothek `radish_logging` (`radish/logging/`, siehe dort und
+  `docs/logging.md`). `main` initialisiert sie nach der Argumentprüfung mit
+  `RADISH_LOG_PATH`, dem Zucchini-Namen als Instanz und `RADISH_LOG_LEVEL` und schließt
+  sie auf jedem Ausgang. Die
   Correlation-Id setzt und löscht nur `handle_message`, um `dispatch_message` herum.
   Jede Datei meldet unter ihrem Pfad als Name (`main`, `control/loader`,
   `interface/game_report`, …).

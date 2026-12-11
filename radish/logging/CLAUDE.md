@@ -17,7 +17,9 @@ ctest --test-dir build-host -R '^logging$' --output-on-failure
 ## Schnittstelle
 
 Ein Header, `include/radish/logging/logging.h`, eingebunden als
-`#include <radish/logging/logging.h>`. Die Begründungen stehen dort im Dateikopf.
+`#include <radish/logging/logging.h>`. Die Begründungen stehen dort im Dateikopf. Den
+Überblick über Format, Einstellen und Benutzung gibt `docs/logging.md` (Repo-Wurzel);
+ändert sich hier etwas daran, wird sie mitgezogen.
 
 - `RAD_LogInitialize(path, instance, level)` öffnet die Datei zum Anhängen (`NULL`:
   stdout). `level` ist Text (`debug`/`info`/`warning`/`error`, sonst `info` mit einer

@@ -94,7 +94,8 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 
 | Pfad | Inhalt |
 |---|---|
-| `radish/` | CMake-Dachprojekt über die C-Teile `game/`, `protobuf/`, `client/` und `game-server-core/`; daneben Backend, game-server und Frontend |
+| `radish/` | CMake-Dachprojekt über die C-Teile `logging/`, `game/`, `protobuf/`, `client/` und `game-server-core/`; daneben Backend, game-server und Frontend |
+| `radish/logging/` | Bibliothek `radish_logging` — das Log von Server und Spiellogik: eine Zeile je Meldung mit Zeit, Stufe, Correlation-Id, Instanz und Modul; Tests unter `test/` — siehe [docs/logging.md](docs/logging.md) |
 | `radish/game/` | Bibliothek `radish_game` — Spiellogik: Spiel, Welt, Tiles, Einheiten, Kommandos, Ereignisse, Spielstart und das Laden der Weltdefinition; Tests unter `test/`, JSON-Schemas unter `schema/` |
 | `radish/protobuf/` | Die Nachrichten zwischen Client und Server als `.proto`, übersetzt zur Bibliothek `radish_protobuf` |
 | `radish/client/` | Das Wasm-Programm: Verbindung, eigenes Abbild der Welt und die isometrische Darstellung mit SDL2; Tests der SDL-freien Teile unter `test/`, Schemas der Bilddateien unter `schema/` |
@@ -107,6 +108,7 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 | `radish/game-server/` | Django im game-server-Container: startet und bricht die Spiele seiner Instanzen ab — siehe [radish/game-server/README.md](radish/game-server/README.md) |
 | `docker/` | Dockerfiles der vier Images (`backend`, `backend-migrate`, `game-server`, `keycloak` für den Server), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
 | `deploy/` | Betrieb auf einem Server: Compose-Datei mit Caddy davor, `.env`-Generator — siehe [deploy/README.md](deploy/README.md) |
+| `docs/` | Beschreibungen, die über ein Unterprojekt hinausgehen: [logging.md](docs/logging.md) (Zeilenformat, Stufen, Einstellen über `RADISH_LOG_LEVEL`/`RADISH_LOG_PATH`, Correlation-Id, Melden im Code) |
 | `scripts/` | Abhängigkeiten holen (`fetch-deps.sh`), Seed-Dump schreiben, Hilfen für Tokens, Spiele und das Anmelden eines Servers |
 
 Nicht im Repository, aber zum Bauen nötig (siehe
@@ -115,12 +117,16 @@ Nicht im Repository, aber zum Bauen nötig (siehe
 
 ## Aufbau
 
-Der C-Teil unter `radish/` besteht aus zwei Bibliotheken und zwei Programmen, die
+Der C-Teil unter `radish/` besteht aus drei Bibliotheken und zwei Programmen, die
 in genau eine Richtung voneinander abhängen:
 
 ```
    radish_game  ◄────  server  ────►  radish_protobuf  ◄────  client
    (Spiellogik)    (Host-Programm)     (Nachrichten)      (Wasm-Programm)
+        │                │
+        ▼                │
+   radish_logging  ◄─────┘
+       (Log)
 ```
 
 Der Server hält das Spiel und benutzt dafür `radish_game`. Der Client kennt das
@@ -130,6 +136,11 @@ sind die Nachrichten in `radish/protobuf/*.proto`. Damit steht die
 Abhängigkeitsrichtung nicht nur in dieser Datei, sondern im Build: `radish_game`
 kennt weder Rendering noch Netz und kann es auch nicht versehentlich benutzen.
 
+Server und Spiellogik melden über `radish_logging`, eine Zeile je Meldung mit Zeit,
+Stufe, Correlation-Id, Instanz und Modul — siehe [docs/logging.md](docs/logging.md).
+Die Bibliothek hängt an nichts außer libc und POSIX und kennt keinen ihrer Nutzer;
+der Client benutzt sie nicht.
+
 Client und Server schließen sich im Build aus, weil ihre Umgebungen es tun: der
 Client hängt an Emscripten, der Server an POSIX (Shared Memory, `mkfifo`,
 `poll`). Welches der beiden gebaut wird, entscheidet allein die Toolchain —
@@ -137,9 +148,11 @@ siehe [Bauen](#bauen).
 
 ### `game/`
 
-`game/` ist die Spiellogik und hat **keine** Abhängigkeiten — kein SDL, kein
-Emscripten, kein POSIX. Die eine Ausnahme ist jsmn, ein Header-only-Parser ohne
-eigene Plattformannahmen, der `PRIVATE` bleibt. Ein Spiel besteht aus einer Welt,
+`game/` ist die Spiellogik und hängt nicht an ihrer Umgebung — kein SDL, kein
+Emscripten, kein Netz, und sie selbst ruft kein POSIX. Zwei Ausnahmen gibt es, beide
+`PRIVATE`: jsmn, ein Header-only-Parser ohne eigene Plattformannahmen, und das Log
+`radish_logging`, das für seine Datei `open` und `write` braucht. Gemeldet wird
+darüber, nicht mit `printf`. Ein Spiel besteht aus einer Welt,
 eine Welt aus einem 2D-Raster von Tiles und einem Pool von Einheiten. Es gilt:
 *pro Tile steht zu jedem Zeitpunkt höchstens eine Einheit.* Tile und Einheit kennen
 beide die Position, geschrieben wird sie aber ausschließlich von
@@ -242,6 +255,8 @@ Alles Weitere kommt aus der Umgebung:
 | `RADISH_GAME_START_PATH` | Die Spielstart-Datei, die das Django der Instanz schreibt |
 | `RADISH_GAME_PID_PATH` | Hierhin schreibt der Server seine PID, sobald sein Handler für `SIGUSR1` steht |
 | `RADISH_GAME_FINISHED_COMMAND` | Programm, mit dem das Ende eines Spiels gemeldet wird; fehlt es, wird nicht gemeldet |
+| `RADISH_LOG_PATH` | Datei, an die das Log angehängt wird; ohne sie stdout, im Container also `docker logs`. Lässt sie sich nicht öffnen, läuft der Server mit stdout weiter |
+| `RADISH_LOG_LEVEL` | Ab welcher Stufe gemeldet wird: `debug`, `info`, `warning` oder `error`; ohne sie oder bei unbekanntem Wert `info`. Mehr in [docs/logging.md](docs/logging.md) |
 
 Darunter zwei Module mit einer scharfen Grenze: in `interface/` geht es um Bytes,
 in `control/` um Bedeutung.
@@ -393,6 +408,7 @@ ctest --test-dir build-host
 
 | Test | prüft |
 |---|---|
+| `logging` | das Log: Zeilenformat, Stufen, Correlation-Id, Datei und Kürzen langer Zeilen |
 | `game` | die Fassade des Spielmoduls: Kommandos, Mitspieler, Zug, Ereignisse, Sieg |
 | `model` | Welt, Zug, Einheitenpool, Reserve und Spieler — den Spielzustand selbst |
 | `control_events` | den Event-Manager: abonnieren und veröffentlichen |

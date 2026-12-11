@@ -26,7 +26,7 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 
 | Pfad | Was |
 |---|---|
-| `radish/logging/` | `radish_logging`, statische C-Bibliothek: das Log (eine Zeile je Meldung, Datei oder stdout); libc und POSIX |
+| `radish/logging/` | `radish_logging`, statische C-Bibliothek: das Log (eine Zeile je Meldung, Datei oder stdout); libc und POSIX. Beschreibung in `docs/logging.md` |
 | `radish/game/` | `radish_game`, statische C-Bibliothek mit der Spiellogik, ohne Umgebungsabhängigkeiten außer `radish_logging` |
 | `radish/game-server-core/` | Host-Programm `server` (im Image `radish_server`): hält ein Spiel, hängt über die Zucchini-Api am Netz |
 | `radish/client/` | Wasm-Programm `client` (Emscripten + SDL2): isometrische Darstellung im Browser |
@@ -34,6 +34,7 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 | `radish/backend/` | Django + Channels: Matchmaking, Armeen, Katalog, Keycloak-Auth, WebSocket-Brücke; liefert Frontend (`/`) und Wasm-Client (`/wasm/`) aus |
 | `radish/game-server/` | Django-App `instances` im game-server-Container: setzt Spiele der lokalen Instanzen auf und bricht sie ab |
 | `radish/frontend/` | Angular 20 (zonenlos, Signals), wird vom Backend ausgeliefert |
+| `docs/` | Beschreibungen über die Unterprojekte hinweg: `logging.md` (Format, Stufen, Einstellen, Correlation-Id, Melden im Code). Ändert sich das Log oder wie es benutzt wird, wird sie mitgezogen |
 | `docker/` | Dockerfiles, Keycloak-Realm und Login-Theme, DB-Init-Skript |
 | `deploy/` | Betrieb auf einem Server: Compose mit Caddy (HTTPS), eine Postgres mit Schemas `radish` und `keycloak`, gehärtete Container (`x-gehaertet`), Images aus ghcr.io, `.env` aus `generate-env.sh`; Anleitung samt Benutzern, SSH, Firewall und Docker-Einstellungen in `deploy/README.md` |
 
@@ -79,6 +80,14 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   `radish/client/schema/{sprite,tile,effect}.schema.json` (Backend erzeugt aus der
   Datenbank, Client liest). Eine Formatänderung braucht Schema, Beispiele, Leser und
   Erzeuger zusammen.
+- **Log-Format:** C-Server, game-server und Backend schreiben dieselbe Zeile
+  `[zeitstempel][loglevel][correlation-id][instanz][name]: text`: C über `radish_logging`,
+  die beiden Django-Projekte über je eine Kopie von `config/log_config.py`,
+  `docker/game-server/register_instance.py` über `logging.basicConfig`. Eine Änderung am
+  Format betrifft alle vier und `docs/logging.md`. Das Backend gibt die Correlation-Id
+  im Header `X-Correlation-Id` an die Instanz-API des game-servers weiter (`django_guid`
+  auf beiden Seiten); `register_instance.py` erzeugt je Aufruf eine und schickt sie ans
+  Backend.
 - **Keycloak-Adresse:** Das Frontend hat keine im Build. Es lädt `/config.json` vom
   Backend (`backend/web/interfaces/config_view.py`, Issuer aus `RADISH_KEYCLOAK_BASE_URL`) und
   leitet nach Login und Logout an die eigene Origin zurück.
