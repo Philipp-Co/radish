@@ -11,15 +11,15 @@ void RAD_IoNetOnEndTurnResponse(void *user_argument, const RAD_NetEndTurnRespons
     // auf das zuletzt verschickte eigene Kommando ist.
     if(response->sequence == context->session->awaiting_sequence)
     {
-        printf("<- #%llu Abgeben von 0x%llx: %s (%.1f ms)\n",
-               (unsigned long long)response->sequence, (unsigned long long)response->user,
+        printf("<- #%llu Abgeben: %s (%.1f ms)\n",
+               (unsigned long long)response->sequence,
                response->success ? "ausgefuehrt" : "abgelehnt",
                emscripten_get_now() - context->session->last_send_time_ms);
     }
     else
     {
-        printf("<- #%llu Abgeben von 0x%llx: %s\n",
-               (unsigned long long)response->sequence, (unsigned long long)response->user,
+        printf("<- #%llu Abgeben: %s\n",
+               (unsigned long long)response->sequence,
                response->success ? "ausgefuehrt" : "abgelehnt");
     }
 

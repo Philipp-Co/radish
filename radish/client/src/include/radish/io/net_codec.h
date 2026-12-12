@@ -17,7 +17,7 @@
 /// net_codec.c.
 ///
 /// **Der Server spricht dasselbe Format.** game-server-core/src/interface/
-/// message.c ist das Gegenstueck: dieselben protobuf/*.proto, nur ueber
+/// (request.c, response.c, event.c) ist das Gegenstueck: dieselben protobuf/*.proto, nur ueber
 /// NetUserRequest gelesen und NetServerMessage geschrieben statt umgekehrt. Ein
 /// hier gepacktes Kommando laesst sich damit gegen den laufenden Server
 /// verschicken -- die Abschneidung der Sequenznummer auf 32 Bit unten bei
@@ -80,11 +80,10 @@ const char* RAD_NetCodecResultText(RAD_NetCodecResult_t result);
 /// geschriebene Laenge -- "buffer"/"out_length" werden nur bei RAD_NET_CODEC_OK
 /// beschrieben.
 ///
-/// request->sequence geht in NetCommandRequest.id, request->user in
-/// NetMoveCommand.user_id. Die Sequenznummer ist im .proto uint32, im Client
-/// uint64 -- sie wird auf 32 Bit abgeschnitten, und der Server erweitert sie beim
-/// Empfang wieder. Der Absender geht ungekuerzt als uint64: er ist die gepackte
-/// Spieler-Kennung und braucht alle 64 Bit.
+/// request->sequence geht in NetCommandRequest.id. Die Sequenznummer ist im .proto
+/// uint32, im Client uint64 -- sie wird auf 32 Bit abgeschnitten, und der Server
+/// erweitert sie beim Empfang wieder. Einen Absender traegt das Kommando nicht: ihn
+/// setzt das Backend vor die Nachricht.
 ///
 /// Liefert RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT bei einer Schrittzahl
 /// ausserhalb von [2, RAD_NET_PATH_MAX_STEPS] und

@@ -6,7 +6,6 @@ bool RAD_ControlAttackUnit(RAD_IoNetSession_t *session, RAD_NetEntityId_t unit, 
 {
     const RAD_NetAttackRequest_t request = {
         .sequence = session->next_sequence++,
-        .user = session->own_player_id,
         .entity = unit,
         .target = { .x = x, .y = y }
     };

@@ -6,7 +6,10 @@ find_package(Threads REQUIRED)
 
 add_executable(server
     src/main.c
-    src/interface/message.c
+    src/interface/codec.c
+    src/interface/event.c
+    src/interface/request.c
+    src/interface/response.c
     src/interface/game_report.c
     src/control/events/tiles.c
     src/control/execute.c
@@ -17,7 +20,7 @@ add_executable(server
 # Fuer die eigenen Module des Servers, damit sie sich beim Namen ihres Moduls
 # einbinden lassen und nicht ueber relative Pfade:
 #
-#     #include <radish/server/interface/message.h>
+#     #include <radish/server/interface/request.h>
 #
 # Dieselbe Form wie bei den Bibliotheken und beim Client: die oeffentlichen
 # Header liegen unter include/radish/<projekt>/ und werden ueberall gleich

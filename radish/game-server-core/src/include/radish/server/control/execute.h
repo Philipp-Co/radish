@@ -172,7 +172,7 @@ typedef enum
 
 ///
 /// Macht daraus einen Text zum Loggen, wie RAD_NetCodecResultText
-/// (interface/message.h). Immer ein gueltiger Zeiger, auch bei einem Wert
+/// (interface/codec.h). Immer ein gueltiger Zeiger, auch bei einem Wert
 /// ausserhalb der Aufzaehlung.
 ///
 const char* RAD_ControlResultText(RAD_ControlResult_t result);

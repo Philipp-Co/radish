@@ -98,7 +98,6 @@ typedef struct
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     RAD_NetEntityId_t entity;
     RAD_NetPath_t path;
 } RAD_NetMoveRequest_t;
@@ -111,7 +110,6 @@ typedef struct
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     RAD_NetEntityId_t entity;
     RAD_NetPosition_t position;
 } RAD_NetDeployRequest_t;
@@ -124,7 +122,6 @@ typedef struct
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     RAD_NetEntityId_t entity;
     RAD_NetPosition_t target;
 } RAD_NetAttackRequest_t;
@@ -136,7 +133,6 @@ typedef struct
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
 } RAD_NetEndTurnRequest_t;
 
 ///
@@ -400,7 +396,6 @@ typedef struct
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     bool success;
     RAD_NetEntityId_t entity;
     RAD_NetPath_t path;
@@ -410,13 +405,11 @@ typedef struct
 /// Die Antwort des Servers auf ein Deployment (command.proto NetCommandResponse
 /// mit NetDeployCommand), wie RAD_NetCommandResponse_t fuer einen Zug: der
 /// Server wiederholt darin das Kommando, "success" sagt, ob er die Einheit
-/// "entity" auf "position" gestellt hat. Er schickt sie jedem Client, nicht nur
-/// dem, der deployt hat -- "user" nennt den.
+/// "entity" auf "position" gestellt hat. Er schickt sie nur dem, der deployt hat.
 ///
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     bool success;
     RAD_NetEntityId_t entity;
     RAD_NetPosition_t position;
@@ -431,14 +424,13 @@ typedef struct
 
 ///
 /// Die Antwort des Servers auf einen Angriff (command.proto NetCommandResponse
-/// mit NetAttackCommand), wie RAD_NetDeployResponse_t: an jeden Client, "user"
-/// nennt den, der angegriffen hat; "success" sagt, ob der Server den Angriff
-/// angenommen hat, "description" sonst den Grund.
+/// mit NetAttackCommand), wie RAD_NetDeployResponse_t nur an den, der angegriffen
+/// hat; "success" sagt, ob der Server den Angriff angenommen hat, "description"
+/// sonst den Grund.
 ///
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     bool success;
     RAD_NetEntityId_t entity;
     RAD_NetPosition_t target;
@@ -447,14 +439,13 @@ typedef struct
 
 ///
 /// Die Antwort des Servers auf ein Abgeben (command.proto NetCommandResponse
-/// mit NetEndTurnCommand), wie RAD_NetDeployResponse_t: an jeden Client, "user"
-/// nennt den, der abgegeben hat. Wer danach dran ist, steht nicht darin -- das
+/// mit NetEndTurnCommand), wie RAD_NetDeployResponse_t nur an den, der abgegeben
+/// hat. Wer danach dran ist, steht nicht darin -- das
 /// kommt vorher als eigenes Ereignis (game.proto NetCurrentPlayerEvent).
 ///
 typedef struct
 {
     RAD_NetSequence_t sequence;
-    RAD_NetUserId_t user;
     bool success;
 } RAD_NetEndTurnResponse_t;
 

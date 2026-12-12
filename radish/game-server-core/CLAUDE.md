@@ -31,16 +31,20 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
 
 - **`src/main.c`** — die Schleife: Ringpuffer leeren (`ZUC_ApiReceive`), dann warten
   (`ZUC_ApiWait`); ein Wakeup heißt „es liegt etwas an“, nicht „eine Nachricht“.
-  `handle_message` liest zuerst den Absender (8 Byte, vom Backend gesetzt), dann der Reihe
-  nach Discover-, Reserve- und Einheiten-Anfrage, sonst ein Kommando. Wer ein Kommando
+  `handle_message` liest zuerst den Absender (8 Byte, vom Backend gesetzt), dann entpackt
+  `dispatch_message` die Anfrage einmal (`RAD_ParseRequestFromMessage`) und verteilt nach
+  ihrem Zweig: Discover-, Reserve-, Einheiten-Anfrage oder Kommando. Wer ein Kommando
   schickt, wird mit `RAD_ControlAddUser` aufgenommen (einen Beitritt gibt es im Protokoll
   nicht). `SIGUSR1` setzt das Spiel zurück und richtet es aus der Spielstart-Datei neu ein.
   Die Abonnenten der Spielereignisse stehen ebenfalls hier und machen daraus Nachrichten
   je Spieler.
-- **`src/interface/`** — nur Bytes: `message.c` übersetzt Protobuf ↔ `RAD_Command_t` /
-  `RAD_CommandResponse_t` und ist die einzige Datei mit protobuf-c-Symbolen.
-  `game_report.c` meldet das Spielende über `RADISH_GAME_FINISHED_COMMAND`. Ändert nie
-  einen Spielzustand, kennt Zucchini nicht.
+- **`src/interface/`** — nur Bytes: `request.c` liest Absender, Anfragen und Kommandos,
+  `response.c` schreibt die Antwort auf ein Kommando, `event.c` die Spielereignisse;
+  `codec.h` hat das gemeinsame Ergebnis `RAD_NetCodecResult_t`, der private
+  `src/interface/codec_internal.h` die gemeinsamen Hilfen (Packen, Schrittgrenze).
+  protobuf-c sehen nur die `.c`-Dateien dort und dieser Header, kein Header unter
+  `src/include/`. `game_report.c` meldet das Spielende über
+  `RADISH_GAME_FINISHED_COMMAND`. Ändert nie einen Spielzustand, kennt Zucchini nicht.
 - **`src/control/`** — Bedeutung: `execute.c` ist die **einzige** Stelle, die entscheidet,
   ob ein Kommando gilt — erst darf-er-das (spielt mit, ist am Zug, Figur gehört ihm, Einheit
   darf in diesem Zug noch ziehen/angreifen), dann `RAD_GameExecuteCommand`. `loader.c`

@@ -13,8 +13,8 @@
 ///
 /// **Das Vokabular.** Ids und Aufzaehlungen, die ein Kommando ueber die Strecke
 /// traegt (control/command/command.h) und die auf dem Wire wiederkehren --
-/// client/src/io/net_codec.c und game-server-core/src/interface/message.c
-/// uebersetzen sie in beide Richtungen. Sie sind Protokoll und nicht Zustand:
+/// client/src/io/net_codec.c und game-server-core/src/interface/ (request.c,
+/// response.c, event.c) uebersetzen sie in beide Richtungen. Sie sind Protokoll und nicht Zustand:
 /// wer ein Kommando baut, muss sie hinschreiben koennen, ohne eine Welt zu
 /// haben.
 ///

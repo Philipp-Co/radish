@@ -5,8 +5,7 @@
 bool RAD_ControlEndTurn(RAD_IoNetSession_t *session)
 {
     const RAD_NetEndTurnRequest_t request = {
-        .sequence = session->next_sequence++,
-        .user = session->own_player_id
+        .sequence = session->next_sequence++
     };
 
     return RAD_IoNetRequestEndTurn(session, &request);

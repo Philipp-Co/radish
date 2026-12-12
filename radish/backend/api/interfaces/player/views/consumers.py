@@ -190,7 +190,7 @@ class EchoConsumer(AsyncWebsocketConsumer):
         await self.accept()
 
         # Die eigene, oeffentliche Spieler-Id (access.py) -- damit der Client
-        # in Antworten und Ereignissen erkennt, was seins ist. Der Zucchini-Code
+        # in den Ereignissen erkennt, was seins ist. Der Zucchini-Code
         # geht nicht mit: den kennt nur das Backend.
         await self.send(
             text_data=dumps({"type": "identity", "data": {"player_id": self.player.identifier}})

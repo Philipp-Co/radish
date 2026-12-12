@@ -6,7 +6,6 @@ bool RAD_ControlDeployUnit(RAD_IoNetSession_t *session, RAD_NetEntityId_t unit, 
 {
     const RAD_NetDeployRequest_t request = {
         .sequence = session->next_sequence++,
-        .user = session->own_player_id,
         .entity = unit,
         .position = { .x = x, .y = y }
     };

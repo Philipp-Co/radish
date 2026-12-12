@@ -41,8 +41,8 @@ typedef struct
     ///
     /// **Nur zum Erkennen, nicht zum Ausweisen.** Mit ihr unterscheidet der
     /// Client, was ihm gehoert und was dem Gegner -- wer ein Kommando geschickt
-    /// hat, setzt das Backend vor die Nachricht, und ein user_id, das der Client
-    /// hineinschreibt, liest der Server nicht (protobuf/command.proto). Den
+    /// hat, setzt das Backend vor die Nachricht; das Kommando selbst nennt keinen
+    /// Absender (protobuf/command.proto). Den
     /// geheimen Zucchini-Code, der vor jeder Nachricht steht, kennt der Client
     /// gar nicht: auch den setzt das Backend (radish/backend/api/domain/servers/access.py).
     ///

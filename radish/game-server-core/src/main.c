@@ -1,6 +1,9 @@
 #include <radish/game/game.h>
 
-#include <radish/server/interface/message.h>
+#include <radish/server/interface/codec.h>
+#include <radish/server/interface/event.h>
+#include <radish/server/interface/request.h>
+#include <radish/server/interface/response.h>
 #include <radish/server/interface/game_report.h>
 #include <radish/server/control/execute.h>
 #include <radish/server/control/loader.h>
@@ -1185,64 +1188,15 @@ static void on_turn_changed(void *user_argument, RAD_UserId_t current_user)
 }
 
 ///
-/// Bearbeitet eine Nachricht, deren Absender schon gelesen ist: als Discover-,
-/// Reserve- oder Einheiten-Anfrage, sonst als Kommando. "data" ist die
-/// NetUserRequest ohne den Kopf, den das Backend davorsetzt.
+/// Fuehrt ein gelesenes Kommando aus und beantwortet es. "source" ist der
+/// Zucchini-Code des Absenders, "sender" seine Spieler-Id aus dem Kopf der
+/// Nachricht. Gerufen nur aus dispatch_message.
 ///
-/// "source" ist der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive) --
-/// dorthin geht die Antwort, auf eine Discover-Anfrage wie auf ein Kommando.
-///
-/// Gerufen nur aus handle_message, die drumherum die Correlation-Id haelt.
-///
-static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
-                             uint64_t source, RAD_UserId_t sender, const uint8_t *data, uint16_t size)
+static void handle_command(RAD_Control_t control, ZUC_Api_t api, uint64_t source, RAD_UserId_t sender,
+                           RAD_Command_t command)
 {
-    // Wer schreibt, ist unter "source" zu erreichen -- mit jeder Nachricht neu,
-    // auch einer Discover-Anfrage, die meist die erste ist (connect_player).
-    connect_player(events, api, sender, source);
-
-    // Erst als Discover-Anfrage lesen, dann als Kommando: eine Nachricht, die
-    // keine Discover-Anfrage ist, liefert UNEXPECTED_MESSAGE und geht den
-    // bisherigen Weg. Beantwortet wird sie mit drei Spiel-Ereignissen und den
-    // Feldern des Ausschnitts (send_discover_events).
-    RAD_DiscoverRequest_t discover;
-    const RAD_NetCodecResult_t discover_result = RAD_ParseDiscoverFromMessage(data, size, &discover);
-    if(discover_result == RAD_NET_CODEC_OK)
-    {
-        RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover von 0x%" PRIx64 " (%" PRIu32 ",%" PRIu32 ") %" PRIu32 "x%" PRIu32,
-                     sender, discover.x, discover.y, discover.w, discover.h);
-        send_discover_events(control, api, source, sender, &discover);
-        return;
-    }
-
-    // Dann als Reserve-Anfrage, nach demselben Muster: ist sie es nicht, geht die
-    // Nachricht weiter zum Kommando.
-    if(RAD_ParseDiscoverReserveFromMessage(data, size) == RAD_NET_CODEC_OK)
-    {
-        RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover_reserve von 0x%" PRIx64, sender);
-        send_reserve_units(control, api, source);
-        return;
-    }
-
-    // Dann als Einheiten-Anfrage, nach demselben Muster.
-    if(RAD_ParseDiscoverUnitsFromMessage(data, size) == RAD_NET_CODEC_OK)
-    {
-        RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover_units von 0x%" PRIx64, sender);
-        send_units(control, api, source, sender);
-        return;
-    }
-
-    RAD_Command_t command;
-    const RAD_NetCodecResult_t parse_result = RAD_ParseCommandFromMessage(data, size, &command);
-
-    if(parse_result != RAD_NET_CODEC_OK)
-    {
-        RAD_LogWarning(RAD_SERVER_LOG_NAME, "<- %u Bytes von 0x%" PRIx64 " verworfen: %s", size, sender, RAD_NetCodecResultText(parse_result));
-        return;
-    }
-
-    // Der Absender ist der aus dem Kopf der Nachricht, gleich was im Kommando steht:
-    // ein user_id dort hat der Client geschrieben (message.h).
+    // Der Absender ist der aus dem Kopf der Nachricht: das Kommando selbst nennt
+    // keinen (request.h).
     command.header.user = sender;
 
     log_command(&command);
@@ -1268,7 +1222,7 @@ static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventMana
     // geprueft und ausgefuehrt hat.
     const RAD_CommandResponse_t response = RAD_ControlExecuteCommand(control, &command);
 
-    // "success"/"description" statt "value": interface/message.h kennt
+    // "success"/"description" statt "value": interface/response.h kennt
     // RAD_ControlResult_t nicht (die Schnittstelle deutet kein Kommando), also
     // wird hier gedeutet, nicht dort -- dieselbe Stelle, die "value" bisher
     // schon fuers Log in Text uebersetzt hat.
@@ -1315,6 +1269,58 @@ static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventMana
     }
 
     RAD_LogDebug(RAD_SERVER_LOG_NAME, "-> #%" PRIu64 " beantwortet, %u Bytes", response.header.sequence, message_size);
+}
+
+
+///
+/// Bearbeitet eine Nachricht, deren Absender schon gelesen ist: als Discover-,
+/// Reserve- oder Einheiten-Anfrage, sonst als Kommando. "data" ist die
+/// NetUserRequest ohne den Kopf, den das Backend davorsetzt.
+///
+/// "source" ist der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive) --
+/// dorthin geht die Antwort, auf eine Discover-Anfrage wie auf ein Kommando.
+///
+/// Gerufen nur aus handle_message, die drumherum die Correlation-Id haelt.
+///
+static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
+                             uint64_t source, RAD_UserId_t sender, const uint8_t *data, uint16_t size)
+{
+    // Wer schreibt, ist unter "source" zu erreichen -- mit jeder Nachricht neu,
+    // auch einer Discover-Anfrage, die meist die erste ist (connect_player).
+    connect_player(events, api, sender, source);
+
+    RAD_Request_t request;
+    const RAD_NetCodecResult_t parse_result = RAD_ParseRequestFromMessage(data, size, &request);
+    if(parse_result != RAD_NET_CODEC_OK)
+    {
+        RAD_LogWarning(RAD_SERVER_LOG_NAME, "<- %u Bytes von 0x%" PRIx64 " verworfen: %s", size, sender, RAD_NetCodecResultText(parse_result));
+        return;
+    }
+
+    switch(request.kind)
+    {
+        case RAD_REQUEST_DISCOVER:
+            // Beantwortet mit drei Spiel-Ereignissen und den Feldern des
+            // Ausschnitts (send_discover_events).
+            RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover von 0x%" PRIx64 " (%" PRIu32 ",%" PRIu32 ") %" PRIu32 "x%" PRIu32,
+                         sender, request.discover.x, request.discover.y, request.discover.w, request.discover.h);
+            send_discover_events(control, api, source, sender, &request.discover);
+            break;
+
+        case RAD_REQUEST_DISCOVER_RESERVE:
+            RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover_reserve von 0x%" PRIx64, sender);
+            send_reserve_units(control, api, source);
+            break;
+
+        case RAD_REQUEST_DISCOVER_UNITS:
+            RAD_LogDebug(RAD_SERVER_LOG_NAME, "<- discover_units von 0x%" PRIx64, sender);
+            send_units(control, api, source, sender);
+            break;
+
+        case RAD_REQUEST_COMMAND:
+            handle_command(control, api, source, sender, request.command);
+            break;
+    }
 }
 
 ///
