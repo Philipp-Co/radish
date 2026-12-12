@@ -36,7 +36,7 @@ Beispiel aus einem Container mit vier Instanzen:
 
 ```
 [2026-12-10T14:03:12.001Z][INFO   ][-][game-instance-1][main]: Spielstart eingerichtet, Welt 12 x 12 Felder, 2 Mitspieler.
-[2026-12-10T14:03:12.345Z][DEBUG  ][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][game/control/move_unit]: Einheit 4 gibt es nicht
+[2026-12-10T14:03:12.345Z][INFO   ][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][game/control/move_unit]: Einheit 4 zieht nicht: die Einheit gibt es nicht
 [2026-12-10T14:03:12.346Z][WARNING][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][main]: -> unit nicht abgeschickt -- Ringpuffer voll?
 ```
 
@@ -65,8 +65,8 @@ Eine Meldung erscheint, wenn ihre Stufe mindestens die eingestellte Schwelle ist
 
 | Stufe | Im Server |
 |---|---|
-| `DEBUG` | Jede Nachricht, jedes Kommando, jedes Ereignis, Zeitmessungen, abgelehnte Spielzüge aus `radish_game`. Zum Nachvollziehen eines Spiels. |
-| `INFO` | Start, Ende, Spielstart, Spieler verbunden, Spielende. |
+| `DEBUG` | Jede Nachricht, jedes Kommando, jedes Ereignis, Zeitmessungen. Zum Nachvollziehen eines Spiels bis ins Einzelne. |
+| `INFO` | Start, Ende, Spielstart, Spieler verbunden, Spielende; aus `radish_game` das Ergebnis jedes Spielzugs (aufstellen, ziehen, angreifen, Zug abgeben), angenommen wie abgelehnt, dazu Wertung und Sieg. |
 | `WARNING` | Etwas ging nicht, der Server läuft weiter: verworfene Nachricht, Ringpuffer voll, Spielende nicht gemeldet, Log-Datei nicht geöffnet. |
 | `ERROR` | Der Server kann nicht weiter oder steht ohne Spiel da. |
 
@@ -206,11 +206,35 @@ Ein Modul ruft nur die vier Meldefunktionen.
   z.B. `log_command`) und dann einmal gemeldet, nicht über mehrere Aufrufe verteilt.
 - **Jede Zeile steht für sich.** Sie muss ohne die Zeile davor verständlich sein.
 - **Deutsch**, wie der Rest des Projekts.
-- **Stufe nach der Tabelle oben.** Abgelehnte Spielzüge sind `DEBUG`: Sie sind kein Fehler
-  des Servers, und ihr Grund geht ohnehin als Ergebnis an den Server zurück.
+- **Stufe nach der Tabelle oben.** Das Ergebnis eines Spielzugs ist `INFO`, ob er gelingt
+  oder abgelehnt wird: Eine Ablehnung ist kein Fehler des Servers, also keine `WARNING`.
+  Gemeldet wird im Handler des Kommandos (`RAD_GameHandle…Command`), eine Zeile je Zug, mit
+  dem Grund aus `RAD_GameResultText`.
 - **Nicht aus einem Signal-Handler.** Formatieren und Schreiben sind nicht
   async-signal-safe. Der Handler setzt ein Flag, gemeldet wird in der Schleife.
 - **Ein Thread.** Das Modul sperrt nichts.
+
+### Was `radish_game` meldet
+
+Je Spielzug eine `INFO`-Zeile mit dem Ergebnis, Benutzer als `0x…` wie im Server:
+
+```
+[…][INFO   ][…][game-instance-1][game/control/deploy_unit]: Spieler 0x4711: Einheit 0 auf (3,4) aufgestellt
+[…][INFO   ][…][game-instance-1][game/control/deploy_unit]: Spieler 0x4711: Einheit 0 nicht auf (4,0) aufgestellt: Feld liegt ausserhalb der Aufstellzone
+[…][INFO   ][…][game-instance-1][game/control/move_unit]: Einheit 0 zieht von (2,2) nach (3,2), 1 Feld, danach war der Weg besetzt
+[…][INFO   ][…][game-instance-1][game/control/move_unit]: Einheit 0 zieht nicht: Weg ist weiter als die Bewegung der Einheit
+[…][INFO   ][…][game-instance-1][game/control/attack_unit]: Einheit 0 greift Einheit 1 auf (4,2) an: 5 Schuesse, 3 Treffer, 3 durch, 0 Schaden, 0 gefallen
+[…][INFO   ][…][game-instance-1][game/control/attack_unit]: Einheit 0 greift (4,2) nicht an: Ziel liegt ausserhalb der Reichweite
+[…][INFO   ][…][game-instance-1][game/control/end_turn]: Spieler 0x10 gibt den Zug ab, dran ist 0x20, Runde 1 von 10
+[…][INFO   ][…][game-instance-1][game/control/end_turn]: Spieler 0x20 gibt den Zug nicht ab: ein anderer ist dran
+[…][INFO   ][…][game-instance-1][game/control/victory]: Wertung: Spieler 0x4711 hat 25 Punkte
+[…][INFO   ][…][game-instance-1][game/control/victory]: Spiel vorbei: Spieler 0x4711 gewinnt (Wertung nach der letzten Runde)
+[…][INFO   ][…][game-instance-1][game/control/victory]: Spiel vorbei ohne Sieger (ein Spieler hat keine Einheit mehr)
+```
+
+Beim Sieg ist „ohne Sieger“ der Fehlschlag: Gleichstand nach der letzten Runde, oder
+keiner bleibt übrig. Fällt der letzte Bestand eines Spielers, steht davor
+`Spieler 0x… hat keine Einheit mehr`.
 
 ### Wer heute meldet
 
@@ -223,6 +247,8 @@ Ein Modul ruft nur die vier Meldefunktionen.
 | `game/control/deploy_unit` | `radish/game/src/control/deploy_unit.c` |
 | `game/control/move_unit` | `radish/game/src/control/move_unit.c` |
 | `game/control/attack_unit` | `radish/game/src/control/attack_unit.c` |
+| `game/control/end_turn` | `radish/game/src/control/end_turn.c` |
+| `game/control/victory` | `radish/game/src/control/victory.c` |
 | `logging` | `radish/logging/src/logging.c` (meldet einen unbekannten Wert in `RADISH_LOG_LEVEL`) |
 
 ## game-server (Django)

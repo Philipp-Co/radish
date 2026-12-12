@@ -2,6 +2,11 @@
 #include <radish/game/model/game.h>
 #include <radish/game/control/commands.h>
 #include <radish/game/control/unit_turn.h>
+#include <radish/logging/logging.h>
+#include <inttypes.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_END_TURN_LOG_NAME "game/control/end_turn"
 
 ///
 /// Das Abgeben des Zuges (RAD_COMMAND_TYPE_END_TURN): die Ausfuehrung und ihr
@@ -52,6 +57,23 @@ RAD_GameResult_t RAD_GameEndTurn(RAD_Game_t *game, RAD_UserId_t user)
 
 void RAD_GameHandleEndTurnCommand(RAD_Game_t *game, RAD_UserId_t user)
 {
-    // Wie ein Zug, der nicht geht: wer nicht dran ist, gibt still nichts ab.
-    RAD_GameEndTurn(game, user);
+    // Wie ein Zug, der nicht geht: wer nicht dran ist, gibt still nichts ab --
+    // ohne Ereignis, nur mit einer Zeile im Log. Gemeldet wird hier und nicht in
+    // RAD_GameEndTurn, wie bei den anderen Kommandos im Handler.
+    const RAD_GameResult_t result = RAD_GameEndTurn(game, user);
+    if(result != RAD_GAME_OK)
+    {
+        RAD_LogInfo(RAD_END_TURN_LOG_NAME, "Spieler 0x%" PRIx64 " gibt den Zug nicht ab: %s",
+                    user, RAD_GameResultText(result));
+        return;
+    }
+    // Endete damit die letzte Runde, beginnt kein Zug mehr; das Ende meldet
+    // control/victory.c.
+    if(game->finished)
+    {
+        RAD_LogInfo(RAD_END_TURN_LOG_NAME, "Spieler 0x%" PRIx64 " gibt den Zug ab, die letzte Runde ist vorbei", user);
+        return;
+    }
+    RAD_LogInfo(RAD_END_TURN_LOG_NAME, "Spieler 0x%" PRIx64 " gibt den Zug ab, dran ist 0x%" PRIx64 ", Runde %d von %d",
+                user, RAD_TurnCurrentUser(&game->turn), (int)RAD_GameRound(game), (int)RAD_GameNumberOfRounds(game));
 }

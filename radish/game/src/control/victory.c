@@ -2,7 +2,12 @@
 #include <radish/game/model/game.h>
 #include <radish/game/game_definitions.h>
 #include <radish/game/control/visibility.h>
+#include <radish/logging/logging.h>
+#include <inttypes.h>
 #include <stddef.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_VICTORY_LOG_NAME "game/control/victory"
 
 ///
 /// Die Siegbedingungen (game.h): die Wertung nach Punkten am Ende der letzten
@@ -14,6 +19,7 @@
 static void RAD_GameFinish(RAD_Game_t *game, RAD_UserId_t winner, RAD_GameEndReason_t reason);
 static bool RAD_GameUnitScores(const RAD_Game_t *game, RAD_UnitId_t id, RAD_UserId_t user);
 static bool RAD_GamePlayerHasUnits(const RAD_Player_t *player);
+static const char* RAD_GameEndReasonText(RAD_GameEndReason_t reason);
 
 int32_t RAD_GameRound(const RAD_Game_t *game)
 {
@@ -104,6 +110,7 @@ bool RAD_GameFinishAfterLastRound(RAD_Game_t *game)
     {
         const RAD_UserId_t user = RAD_GamePlayerAt(game, i);
         const int32_t score = RAD_GameScore(game, user);
+        RAD_LogInfo(RAD_VICTORY_LOG_NAME, "Wertung: Spieler 0x%" PRIx64 " hat %d Punkte", user, (int)score);
         if(score > best)
         {
             best = score;
@@ -146,6 +153,8 @@ void RAD_GameDestroyUnit(RAD_Game_t *game, RAD_UnitId_t unit)
         return;
     }
 
+    RAD_LogInfo(RAD_VICTORY_LOG_NAME, "Spieler 0x%" PRIx64 " hat keine Einheit mehr", owner);
+
     // Gewonnen hat der andere; bleibt keiner, niemand.
     RAD_UserId_t winner = RAD_USER_NONE;
     for(int32_t i = 0; i < RAD_GameNumberOfPlayers(game); ++i)
@@ -161,14 +170,51 @@ void RAD_GameDestroyUnit(RAD_Game_t *game, RAD_UnitId_t unit)
 }
 
 ///
-/// Setzt den Endzustand und meldet ihn -- einmal.
+/// @brief Setzt den Endzustand und meldet ihn -- einmal.
+///
+/// Ins Log geht das Ergebnis mit INFO: mit Sieger, oder ohne, wenn zwei gleich
+/// viele Punkte haben oder keiner uebrig bleibt.
+///
+/// @param[in,out] game   Das Spiel; danach beendet.
+/// @param[in]     winner Der Sieger, RAD_USER_NONE bei keinem.
+/// @param[in]     reason Warum es endet.
 ///
 static void RAD_GameFinish(RAD_Game_t *game, RAD_UserId_t winner, RAD_GameEndReason_t reason)
 {
     game->finished = true;
     game->winner = winner;
     game->end_reason = reason;
+    if(winner == RAD_USER_NONE)
+    {
+        RAD_LogInfo(RAD_VICTORY_LOG_NAME, "Spiel vorbei ohne Sieger (%s)", RAD_GameEndReasonText(reason));
+    }
+    else
+    {
+        RAD_LogInfo(RAD_VICTORY_LOG_NAME, "Spiel vorbei: Spieler 0x%" PRIx64 " gewinnt (%s)",
+                    winner, RAD_GameEndReasonText(reason));
+    }
     RAD_EventManagerPublishGameFinished(game->event_manager, winner, reason);
+}
+
+///
+/// @brief Macht aus dem Grund eines Spielendes einen Text fuers Log.
+///
+/// @param[in] reason Der Grund, auch ein Wert ausserhalb der Aufzaehlung.
+///
+/// @return Immer ein gueltiger, statischer Text.
+///
+static const char* RAD_GameEndReasonText(RAD_GameEndReason_t reason)
+{
+    switch(reason)
+    {
+        case RAD_GAME_END_ROUNDS:
+            return "Wertung nach der letzten Runde";
+        case RAD_GAME_END_ELIMINATED:
+            return "ein Spieler hat keine Einheit mehr";
+        case RAD_GAME_END_NONE:
+        default:
+            return "kein Grund";
+    }
 }
 
 ///

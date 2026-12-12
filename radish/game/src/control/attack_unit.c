@@ -95,6 +95,7 @@ static void RAD_GameFireShot(RAD_Game_t *game, const RAD_UnitMember_t *shooter, 
                              RAD_Unit_t *target, RAD_AttackWeaponResult_t *counts);
 static void RAD_GameAddWeaponResult(RAD_AttackResult_t *result, const RAD_AttackWeaponResult_t *counts);
 static void RAD_GameRemoveMember(RAD_Unit_t *unit, int32_t member);
+static void RAD_GameLogAttacked(const RAD_AttackResult_t *result);
 
 bool RAD_GameAttack(RAD_Game_t *game, RAD_UnitId_t id, int16_t x, int16_t y, RAD_Command_t *output)
 {
@@ -165,7 +166,8 @@ bool RAD_GameUnitCanAttack(const RAD_Game_t *game, RAD_UnitId_t unit)
 
 ///
 /// Eine Einheit greift ein Feld an. Die Regel steht in RAD_GameCheckAttack und
-/// gilt hier noch einmal, wie beim Aufstellen. Abgelehnt wird still.
+/// gilt hier noch einmal, wie beim Aufstellen. Abgelehnt wird still -- ohne
+/// Ereignis, nur mit einer Zeile im Log, wie auch das Ergebnis eines Angriffs.
 ///
 /// Angenommen zaehlt der Angriff, bevor geschossen wird (RAD_Unit_t.turn), und
 /// gemeldet wird er danach, mit dem, was er bewirkt hat (RAD_AttackResult_t).
@@ -175,7 +177,8 @@ void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *at
     const RAD_GameResult_t allowed = RAD_GameCheckAttack(game, attack->unit, attack->x, attack->y);
     if(allowed != RAD_GAME_OK)
     {
-        RAD_LogDebug(RAD_ATTACK_UNIT_LOG_NAME, "Einheit %d greift nicht an: %s", attack->unit, RAD_GameResultText(allowed));
+        RAD_LogInfo(RAD_ATTACK_UNIT_LOG_NAME, "Einheit %d greift (%d,%d) nicht an: %s",
+                    (int)attack->unit, (int)attack->x, (int)attack->y, RAD_GameResultText(allowed));
         return;
     }
 
@@ -278,6 +281,32 @@ void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *at
         without_attacker.number_of_weapons = 0;
         RAD_WorldNotifyUnitAttacked(&game->world, &without_attacker, &anonymous);
     }
+
+    RAD_GameLogAttacked(&result);
+}
+
+///
+/// @brief Meldet das Ergebnis eines Angriffs mit INFO ins Log.
+///
+/// Die Zaehler ueber alle Waffen (RAD_AttackResult_t), dazu, ob das Ziel faellt.
+/// Ein Angriff auf ein leeres Feld ist angenommen und verbraucht, trifft aber
+/// niemanden; er steht als solcher da.
+///
+/// @param[in] result Das ganze Ergebnis, mit Schuetzen.
+///
+static void RAD_GameLogAttacked(const RAD_AttackResult_t *result)
+{
+    if(result->target == RAD_UNIT_NONE)
+    {
+        RAD_LogInfo(RAD_ATTACK_UNIT_LOG_NAME, "Einheit %d greift das leere Feld (%d,%d) an",
+                    (int)result->attacker, (int)result->x, (int)result->y);
+        return;
+    }
+    RAD_LogInfo(RAD_ATTACK_UNIT_LOG_NAME,
+                "Einheit %d greift Einheit %d auf (%d,%d) an: %d Schuesse, %d Treffer, %d durch, %d Schaden, %d gefallen%s",
+                (int)result->attacker, (int)result->target, (int)result->x, (int)result->y,
+                (int)result->shots, (int)result->hits, (int)result->penetrations, (int)result->wounds,
+                (int)result->members_killed, result->target_destroyed ? ", Ziel zerstoert" : "");
 }
 
 ///

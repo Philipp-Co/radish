@@ -1068,7 +1068,9 @@ static void forget_connections(void)
 static void on_game_finished(void *user_argument, RAD_UserId_t winner, RAD_GameEndReason_t reason)
 {
     const RAD_ServerTurnTarget_t *target = (const RAD_ServerTurnTarget_t *)user_argument;
-    RAD_LogInfo(RAD_SERVER_LOG_NAME, "Spiel vorbei: Sieger 0x%" PRIx64 ", Grund %d", winner, (int)reason);
+    // Sieger und Grund stehen schon im Log: das Spiel meldet sein Ende selbst
+    // (game/control/victory). Hier geht es nur noch um das Weitermelden.
+    (void)reason;
 
     const ZUC_Api_t api = *target->api;
     const RAD_Control_t control = *target->control;

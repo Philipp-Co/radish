@@ -19,7 +19,7 @@
 /// [zeitstempel][loglevel][correlation-id][instanz][name]: text
 ///
 /// [2026-12-10T14:03:12.001Z][INFO   ][-][game-instance-1][main]: Spielstart eingerichtet, Welt 12 x 12 Felder, 2 Mitspieler.
-/// [2026-12-10T14:03:12.345Z][DEBUG  ][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][game/control/move_unit]: Einheit 4 gibt es nicht
+/// [2026-12-10T14:03:12.345Z][INFO   ][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][game/control/move_unit]: Einheit 4 zieht nicht: die Einheit gibt es nicht
 /// [2026-12-10T14:03:12.346Z][WARNING][3f2a9c0e5b7d41e800000000000002a1][game-instance-1][main]: -> unit nicht abgeschickt -- Ringpuffer voll?
 /// @endcode
 ///
