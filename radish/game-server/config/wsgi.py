@@ -11,6 +11,11 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
+from config.log_config import warn_unknown_log_level
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 
 application = get_wsgi_application()
+
+# Erst jetzt ist das Log eingerichtet (settings.LOGGING).
+warn_unknown_log_level()

@@ -20,8 +20,9 @@ Testprogramme: `game`, `model`, `control_events`, `control_move_unit`,
 
 ## Harte Regeln
 
-- **Keine Umgebungsabhängigkeit:** kein SDL, kein Emscripten, kein POSIX, nur libc und
-  jsmn (`PRIVATE`). Auch kein `rand()`: gewürfelt wird mit PCG32 und eigenem Seed
+- **Keine Umgebungsabhängigkeit:** kein SDL, kein Emscripten, kein POSIX, nur libc,
+  jsmn (`PRIVATE`) und das Log `radish_logging` (`PRIVATE`, siehe `radish/logging/`).
+  Das Log ist die einzige Ausnahme und bleibt es: gemeldet wird damit, nicht mit `printf`. Auch kein `rand()`: gewürfelt wird mit PCG32 und eigenem Seed
   (`src/control/dice.c`), damit derselbe Seed auf Host und Wasm dieselbe Folge gibt und
   Tests feste Würfe erwarten können.
 - **Kapselung:** öffentlich ist nur `include/radish/game/` (Fassade `game.h`,

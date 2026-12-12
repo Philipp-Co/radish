@@ -2,6 +2,8 @@ import json
 import unittest
 from unittest import mock
 
+from django_guid import clear_guid, set_guid
+
 from api.domain.maps.saving import create_map
 from api.domain.maps.world import world_document
 from api.domain.servers import instance_client
@@ -182,6 +184,33 @@ class InstanceClientTests(GameTestCase):
         deep: instance_client.TerrainDocument = find_by(terrain, typ="water_deep")
         self.assertTrue(deep["unbegehbar"])
         self.assertFalse(deep["sichtblockierend"])
+
+    @mock.patch("api.domain.servers.instance_client.requests.post")
+    def test_start_passes_correlation_id_on(self, post: mock.MagicMock) -> None:
+        post.return_value = mock.Mock(status_code=200)
+        set_guid("3f2a9c0e5b7d41e800000000000002a1")
+        try:
+            instance_client.start_game(self.game, self.game_map)
+        finally:
+            clear_guid()
+        self.assertEqual(post.call_args.kwargs["headers"], {"X-Correlation-Id": "3f2a9c0e5b7d41e800000000000002a1"})
+
+    @mock.patch("api.domain.servers.instance_client.requests.post")
+    def test_start_without_request_sends_no_correlation_id(self, post: mock.MagicMock) -> None:
+        post.return_value = mock.Mock(status_code=200)
+        clear_guid()
+        instance_client.start_game(self.game, self.game_map)
+        self.assertEqual(post.call_args.kwargs["headers"], {})
+
+    @mock.patch("api.domain.servers.instance_client.requests.post")
+    def test_cancel_passes_correlation_id_on(self, post: mock.MagicMock) -> None:
+        post.return_value = mock.Mock(ok=True)
+        set_guid("3f2a9c0e5b7d41e800000000000002a1")
+        try:
+            instance_client.cancel_game(self.server)
+        finally:
+            clear_guid()
+        self.assertEqual(post.call_args.kwargs["headers"], {"X-Correlation-Id": "3f2a9c0e5b7d41e800000000000002a1"})
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
     def test_start_without_terrain_type_fails(self, post: mock.MagicMock) -> None:

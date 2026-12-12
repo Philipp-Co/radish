@@ -32,10 +32,10 @@ target_include_directories(server PRIVATE
     src/include
 )
 
-# radish_game ist der Spielzustand, radish_protobuf das Ein-/Auspacken der
-# Nachrichten, zucchini_api die Verbindung nach draussen. Alle drei tragen
-# ihre Include-Verzeichnisse PUBLIC, es braucht hier also keine weiteren
-# Suchpfade.
+# radish_game ist der Spielzustand, radish_logging das Log (radish/logging/),
+# radish_protobuf das Ein-/Auspacken der Nachrichten, zucchini_api die Verbindung
+# nach draussen. Alle vier tragen ihre Include-Verzeichnisse PUBLIC, es braucht
+# hier also keine weiteren Suchpfade.
 #
 # Das Einlesen der Weltdefinition steckt in radish_game und ist deshalb keine
 # eigene Zeile. Der Server sieht davon nur RAD_LoadWorldFromFile aus game.h: kein
@@ -48,6 +48,7 @@ target_include_directories(server PRIVATE
 # mit ihm gegangen.
 target_link_libraries(server PRIVATE
     radish_game
+    radish_logging
     radish_protobuf
     zucchini_api
     Threads::Threads

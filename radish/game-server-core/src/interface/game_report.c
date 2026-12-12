@@ -1,12 +1,15 @@
 #include <radish/server/interface/game_report.h>
+#include <radish/logging/logging.h>
 
 #include <spawn.h>
-#include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
 extern char **environ;
+
+/// Unter diesem Namen meldet die Datei ins Log (Feld name).
+#define RAD_REPORT_LOG_NAME "interface/game_report"
 
 bool RAD_GameReportFromResult(RAD_UserId_t winner,
                               const RAD_UserId_t *players,
@@ -72,17 +75,17 @@ bool RAD_ReportGameFinished(const char *command, const RAD_GameReport_t *report)
     const int result = posix_spawn(&pid, command, NULL, NULL, argv, environ);
     if(result != 0)
     {
-        printf("Spielende nicht gemeldet: %s laesst sich nicht starten -- %s\n", command, strerror(result));
+        RAD_LogWarning(RAD_REPORT_LOG_NAME, "Spielende nicht gemeldet: %s laesst sich nicht starten -- %s", command, strerror(result));
         return false;
     }
 
     if(draw)
     {
-        printf("Spielende wird gemeldet (PID %d): unentschieden\n", (int)pid);
+        RAD_LogInfo(RAD_REPORT_LOG_NAME, "Spielende wird gemeldet (PID %d): unentschieden", (int)pid);
     }
     else
     {
-        printf("Spielende wird gemeldet (PID %d): %s gewinnt gegen %s\n", (int)pid, report->winner, report->loser);
+        RAD_LogInfo(RAD_REPORT_LOG_NAME, "Spielende wird gemeldet (PID %d): %s gewinnt gegen %s", (int)pid, report->winner, report->loser);
     }
     return true;
 }
@@ -106,17 +109,17 @@ int32_t RAD_ReportCollectFinished(void)
         collected++;
         if(WIFEXITED(wait_status) && (WEXITSTATUS(wait_status) == 0))
         {
-            printf("Spielende gemeldet (PID %d).\n", (int)pid);
+            RAD_LogInfo(RAD_REPORT_LOG_NAME, "Spielende gemeldet (PID %d).", (int)pid);
         }
         else if(WIFEXITED(wait_status))
         {
-            printf("Spielende nicht gemeldet (PID %d): Exit-Code %d -- siehe Ausgabe davor.\n",
-                   (int)pid, WEXITSTATUS(wait_status));
+            RAD_LogWarning(RAD_REPORT_LOG_NAME, "Spielende nicht gemeldet (PID %d): Exit-Code %d -- siehe Ausgabe davor.",
+                           (int)pid, WEXITSTATUS(wait_status));
         }
         else if(WIFSIGNALED(wait_status))
         {
-            printf("Spielende nicht gemeldet (PID %d): beendet durch Signal %d.\n",
-                   (int)pid, WTERMSIG(wait_status));
+            RAD_LogWarning(RAD_REPORT_LOG_NAME, "Spielende nicht gemeldet (PID %d): beendet durch Signal %d.",
+                           (int)pid, WTERMSIG(wait_status));
         }
     }
     return collected;

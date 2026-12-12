@@ -30,7 +30,11 @@ django_asgi_app = get_asgi_application()
 # pylint: disable=wrong-import-position
 from api.interfaces.auth.middleware import KeycloakTokenAuthMiddleware  # noqa: E402
 from api.interfaces.routing import websocket_urlpatterns  # noqa: E402
+from config.log_config import warn_unknown_log_level  # noqa: E402
 # pylint: enable=wrong-import-position
+
+# Erst jetzt ist das Log eingerichtet (settings.LOGGING).
+warn_unknown_log_level()
 
 application = ProtocolTypeRouter({
     'http': django_asgi_app,

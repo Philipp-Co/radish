@@ -1,8 +1,8 @@
 #include <radish/server/control/loader.h>
 
 #include <radish/game/control/events/event_manager.h>
+#include <radish/logging/logging.h>
 
-#include <stdio.h>
 #include <stddef.h>
 
 ///
@@ -29,7 +29,7 @@
 /// stellt keinen Speicher mehr fuer fremde Strukturen, und sie koennte es auch
 /// nicht: wie gross ein Event-Manager ist, steht nicht mehr in seinem Header.
 ///
-/// Diese Datei loggt, anders als die uebrigen Module des Servers. Sie ist die
+/// Diese Datei loggt (radish/logging/logging.h, als "control/loader"). Sie ist die
 /// einzige, die eine Datei des Spiels anfasst -- ob die Welt zustande kam, ist eine
 /// Frage des Betriebs und gehoert ins Log. Angefasst wird sie mit einem
 /// Funktionsaufruf: die Datei selbst, ihr Format und ihr Inhalt sind Sache des
@@ -38,13 +38,16 @@
 
 static RAD_ControlGame_t RAD_ControlCreateEmptyGame(RAD_EventCallbacks_t *callbacks);
 
+/// Unter diesem Namen meldet die Datei ins Log (Feld name).
+#define RAD_LOADER_LOG_NAME "control/loader"
+
 
 RAD_ControlGame_t RAD_ControlCreateGame(const char *world_path, RAD_EventCallbacks_t *callbacks)
 {
     RAD_ControlGame_t created = RAD_ControlCreateEmptyGame(callbacks);
     if(created.game == NULL)
     {
-        printf("Spiel nicht angelegt -- kein Speicher.\n");
+        RAD_LogError(RAD_LOADER_LOG_NAME, "Spiel nicht angelegt -- kein Speicher.");
         return created;
     }
 
@@ -59,7 +62,7 @@ RAD_ControlGame_t RAD_ControlCreateGame(const char *world_path, RAD_EventCallbac
     const RAD_GameLoadResult_t result = RAD_LoadWorldFromFile(created.game, world_path);
     if(result != RAD_GAME_LOAD_OK)
     {
-        printf("Welt '%s' nicht geladen: %s\n", world_path, RAD_GameLoadResultText(result));
+        RAD_LogError(RAD_LOADER_LOG_NAME, "Welt '%s' nicht geladen: %s", world_path, RAD_GameLoadResultText(result));
 
         // Baut beides ab und setzt beide Zeiger auf NULL -- damit ist "created"
         // genau das, was der Aufrufer als "kein Spiel" liest, und muss nicht eigens
@@ -68,8 +71,8 @@ RAD_ControlGame_t RAD_ControlCreateGame(const char *world_path, RAD_EventCallbac
         return created;
     }
 
-    printf("Welt '%s' geladen, %d x %d Felder.\n",
-        world_path, RAD_GameWorldWidth(created.game), RAD_GameWorldHeight(created.game));
+    RAD_LogInfo(RAD_LOADER_LOG_NAME, "Welt '%s' geladen, %d x %d Felder.",
+                world_path, RAD_GameWorldWidth(created.game), RAD_GameWorldHeight(created.game));
 
     return created;
 }
@@ -87,19 +90,19 @@ bool RAD_ControlResetGame(RAD_ControlGame_t *game,
     *game = RAD_ControlCreateGame(world_path, callbacks);
     if(game->game == NULL)
     {
-        printf("Spiel nicht zurueckgesetzt -- kein neues angelegt.\n");
+        RAD_LogError(RAD_LOADER_LOG_NAME, "Spiel nicht zurueckgesetzt -- kein neues angelegt.");
         return false;
     }
 
     *control = RAD_CreateControl(game->game);
     if(*control == NULL)
     {
-        printf("Spiel nicht zurueckgesetzt -- Steuerung nicht angelegt, kein Speicher.\n");
+        RAD_LogError(RAD_LOADER_LOG_NAME, "Spiel nicht zurueckgesetzt -- Steuerung nicht angelegt, kein Speicher.");
         RAD_ControlDestroyGame(game);
         return false;
     }
 
-    printf("Spiel zurueckgesetzt.\n");
+    RAD_LogInfo(RAD_LOADER_LOG_NAME, "Spiel zurueckgesetzt.");
     return true;
 }
 

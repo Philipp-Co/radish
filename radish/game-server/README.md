@@ -111,6 +111,22 @@ Tests:
 python manage.py test instances
 ```
 
+## Log
+
+Django schreibt dasselbe Zeilenformat wie die C-Server im Container, damit sich
+`docker logs` einheitlich lesen und filtern laesst:
+
+```
+[2026-12-11T07:01:56.272Z][INFO   ][3f2a9c0e5b7d41e800000000000002a1][game-server][gunicorn.access]: 127.0.0.1 "POST /api/instances/game-instance-1/game/cancel/ HTTP/1.1" 204 0 731ms
+```
+
+Eingestellt wird es in [`config/log_config.py`](config/log_config.py) als
+`dictConfig`-Dict, das Django und gunicorn ([`config/gunicorn_conf.py`](config/gunicorn_conf.py))
+beide anwenden. Die Correlation-Id kommt von der Middleware
+[django-guid](https://django-guid.readthedocs.io/) aus dem Header `X-Correlation-Id`
+und geht in der Antwort zurueck. Die Stufe setzt `RADISH_LOG_LEVEL` (`debug`, `info`,
+`warning`, `error`; sonst `info`). Mehr in [`docs/logging.md`](../../docs/logging.md).
+
 ## Ueber Docker
 
 ```bash

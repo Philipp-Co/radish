@@ -36,6 +36,10 @@ endif()
 # braucht jsmn::jsmn beim Konfigurieren seines Ziels.
 include(cmake/jsmn.cmake)
 
+# Das Log vor game/: radish_game linkt es, und beide Zweige unten brauchen es --
+# der Server direkt, der Client-Build zumindest beim Konfigurieren von game/.
+add_subdirectory(logging)
+
 add_subdirectory(game)
 
 # radish_protobuf wird von beiden ausfuehrbaren Zielen gebraucht: der Client
@@ -77,6 +81,7 @@ else()
         include(cmake/unity.cmake)
         enable_testing()
 
+        add_subdirectory(logging/test)
         add_subdirectory(game/test)
         add_subdirectory(game-server-core/test)
         # Was vom Client ohne SDL auskommt, laeuft ebenfalls auf dem Host.

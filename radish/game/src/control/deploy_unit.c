@@ -2,8 +2,12 @@
 #include <radish/game/model/game.h>
 #include <radish/game/control/commands.h>
 #include <radish/game/control/visibility.h>
+#include <radish/logging/logging.h>
+#include <inttypes.h>
 #include <stddef.h>
-#include <stdio.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_DEPLOY_UNIT_LOG_NAME "game/control/deploy_unit"
 
 ///
 /// Das Aufstellen einer Einheit aus der Reserve (RAD_COMMAND_TYPE_DEPLOY_UNIT):
@@ -100,15 +104,17 @@ RAD_GameResult_t RAD_GameCheckDeployUnit(const RAD_Game_t *game, RAD_UserId_t us
 /// Kommando kann auch an der Vorpruefung vorbei hier ankommen.
 ///
 /// Abgelehnt wird still, wie ein Zug, der nicht geht: die Welt bleibt, wie sie war,
-/// und es gibt kein Ereignis. Gelingt es, meldet die Welt die Einheit wie einen
-/// Spawn (RAD_WorldDeployUnit).
+/// und es gibt kein Ereignis -- nur eine Zeile im Log. Gelingt es, meldet die Welt
+/// die Einheit wie einen Spawn (RAD_WorldDeployUnit), und das Log bekommt das
+/// Ergebnis ebenfalls.
 ///
 void RAD_GameHandleDeployCommand(RAD_Game_t *game, RAD_UserId_t user, const RAD_CommandDeployUnit_t *deploy)
 {
     const RAD_GameResult_t allowed = RAD_GameCheckDeployUnit(game, user, deploy->unit, deploy->x, deploy->y);
     if(allowed != RAD_GAME_OK)
     {
-        printf("Unit with Id %i not deployed: %s\n", deploy->unit, RAD_GameResultText(allowed));
+        RAD_LogInfo(RAD_DEPLOY_UNIT_LOG_NAME, "Spieler 0x%" PRIx64 ": Einheit %d nicht auf (%d,%d) aufgestellt: %s",
+                    user, (int)deploy->unit, (int)deploy->x, (int)deploy->y, RAD_GameResultText(allowed));
         return;
     }
 
@@ -129,6 +135,8 @@ void RAD_GameHandleDeployCommand(RAD_Game_t *game, RAD_UserId_t user, const RAD_
     if(!RAD_WorldDeployUnit(&game->world, deploy->unit, deploy->x, deploy->y, &recipients))
     {
         unit->turn.deployed = 0;
+        RAD_LogInfo(RAD_DEPLOY_UNIT_LOG_NAME, "Spieler 0x%" PRIx64 ": Einheit %d nicht auf (%d,%d) aufgestellt: die Welt lehnt ab",
+                    user, (int)deploy->unit, (int)deploy->x, (int)deploy->y);
         return;
     }
 
@@ -136,4 +144,7 @@ void RAD_GameHandleDeployCommand(RAD_Game_t *game, RAD_UserId_t user, const RAD_
     // sichergestellt, dass sie "user" gehoert und er mitspielt.
     RAD_Player_t *player = RAD_GameFindPlayer(game, user);
     RAD_ReserveRemoveUnit(RAD_PlayerReserve(player), unit);
+
+    RAD_LogInfo(RAD_DEPLOY_UNIT_LOG_NAME, "Spieler 0x%" PRIx64 ": Einheit %d auf (%d,%d) aufgestellt",
+                user, (int)deploy->unit, (int)deploy->x, (int)deploy->y);
 }

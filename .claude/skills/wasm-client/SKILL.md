@@ -177,7 +177,8 @@ dann kurz.
 
 **Docstrings an jeder öffentlichen Funktion**, im Header, mit `///`, auf Deutsch: was
 sie tut, was sie zurückgibt, was sie meldet und wann sie ablehnt. `static`-Funktionen
-brauchen keinen, wenn ihr Name reicht.
+brauchen keinen, wenn ihr Name reicht. Form und Doxygen-Befehle stehen im Skill
+`c-doxygen`.
 
 ## Tests
 

@@ -25,7 +25,7 @@ add_executable(test_server_control
     ${RAD_SERVER_SOURCE_DIR}/control/message_timing.c
 )
 target_include_directories(test_server_control PRIVATE ${RAD_SERVER_SOURCE_DIR}/include)
-target_link_libraries(test_server_control PRIVATE radish_game unity::framework)
+target_link_libraries(test_server_control PRIVATE radish_game radish_logging unity::framework)
 
 # Die Beispiele der Schema-Tests, fuer den Test, der den Spielstart aus der Datei
 # einrichtet -- dieselbe Datei, die check-jsonschema prueft (game/test/CMakeLists.txt).
@@ -45,6 +45,6 @@ add_executable(test_server_interface
     ${RAD_SERVER_SOURCE_DIR}/interface/game_report.c
 )
 target_include_directories(test_server_interface PRIVATE ${RAD_SERVER_SOURCE_DIR}/include)
-target_link_libraries(test_server_interface PRIVATE radish_game radish_protobuf unity::framework)
+target_link_libraries(test_server_interface PRIVATE radish_game radish_logging radish_protobuf unity::framework)
 
 add_test(NAME server_interface COMMAND test_server_interface)

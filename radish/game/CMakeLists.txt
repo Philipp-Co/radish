@@ -89,3 +89,10 @@ target_include_directories(radish_game
 target_link_libraries(radish_game PRIVATE
     jsmn::jsmn
 )
+
+# Das Log (radish/logging/), PRIVATE: kein oeffentlicher Header des Spiels nennt
+# es. Gemeldet wird nur, was ein Kommando ablehnt -- als DEBUG, denn der Grund
+# geht ohnehin als Ergebnis an den Aufrufer zurueck.
+target_link_libraries(radish_game PRIVATE
+    radish_logging
+)

@@ -3,8 +3,11 @@
 #include <radish/game/control/commands.h>
 #include <radish/game/control/unit_turn.h>
 #include <radish/game/control/visibility.h>
+#include <radish/logging/logging.h>
 #include <stddef.h>
-#include <stdio.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_MOVE_UNIT_LOG_NAME "game/control/move_unit"
 
 ///
 /// Der Zug einer Einheit ueber einen Weg (RAD_COMMAND_TYPE_MOVE_UNIT): die
@@ -170,9 +173,34 @@ static void RAD_GameNotifyObservers(RAD_Game_t *game, const RAD_Unit_t *unit, co
     }
 }
 
+///
+/// @brief Meldet einen Zug, der gelang, mit INFO ins Log.
+///
+/// Von wo nach wo und wie weit. Kam die Einheit nicht bis ans Ende von @p move,
+/// steht dabei, dass der Weg danach besetzt war -- auch das ist ein Erfolg, wenn
+/// auch ein kuerzerer (RAD_GameHandleMoveCommand()).
+///
+/// @param[in] move       Das Kommando, wie es hereinkam.
+/// @param[in] valid_path Der gelaufene Weg, mindestens zwei Felder.
+///
+static void RAD_GameLogMoved(const RAD_CommandMoveUnit_t *move, const RAD_Path_t *valid_path)
+{
+    const int32_t last = valid_path->number_of_steps - 1;
+    const bool shortened = valid_path->number_of_steps < move->path.number_of_steps;
+    RAD_LogInfo(RAD_MOVE_UNIT_LOG_NAME, "Einheit %d zieht von (%d,%d) nach (%d,%d), %d Feld%s%s",
+                (int)move->unit,
+                (int)valid_path->steps_to[0].x, (int)valid_path->steps_to[0].y,
+                (int)valid_path->steps_to[last].x, (int)valid_path->steps_to[last].y,
+                (int)last, (last == 1) ? "" : "er",
+                shortened ? ", danach war der Weg besetzt" : "");
+}
+
 void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
 {
     int32_t result = -1;
+    // Warum der Zug nicht ging, fuers Log. Jeder Weg nach "end" setzt ihn; dort
+    // wird er gemeldet, einmal und auf einer Zeile.
+    const char *refusal = "unbekannt";
     //
     // Der valide Pfad ist zum Beginn leer. Er fuellt sich mit jedem
     // Schleifendurchlauf um ein weiteres Feld -- und faengt mit dem an, auf dem die
@@ -192,7 +220,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     RAD_Recipients_t recipients = {0};
     if(NULL == unit)
     {
-        printf("Entity with Id %i does not exist!\n", move->unit);
+        refusal = "die Einheit gibt es nicht";
         goto end;
     }
     RAD_RecipientsAdd(&recipients, unit->owner);
@@ -206,7 +234,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     const RAD_GameResult_t allowed = RAD_GameCheckMovePath(game, move->unit, &move->path);
     if(RAD_GAME_OK != allowed)
     {
-        printf("Unit with Id %i does not move: %s\n", move->unit, RAD_GameResultText(allowed));
+        refusal = RAD_GameResultText(allowed);
         goto end;
     }
     //
@@ -245,6 +273,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
         if(NULL == tile)
         {
             valid_path.number_of_steps = 0;
+            refusal = "der Weg verlaesst die Welt";
             goto end;
         }
         else if(RAD_UNIT_NONE != tile->unit)
@@ -271,6 +300,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     if(valid_path.number_of_steps < 2)
     {
         valid_path.number_of_steps = 0;
+        refusal = "das erste Feld des Weges ist besetzt";
     }
 
     //
@@ -289,6 +319,7 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
         if(RAD_WorldMoveUnitAlong(&game->world, unit->id, &valid_path, &recipients))
         {
             RAD_GameNotifyObservers(game, unit, &valid_path);
+            RAD_GameLogMoved(move, &valid_path);
             return;
         }
         // Die Welt lehnt nur ab, was oben schon geprueft ist -- kommt es doch
@@ -297,9 +328,11 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
         unit->turn.moved = 0;
         unit->conditions.prepared = was_prepared;
         valid_path.number_of_steps = 0;
+        refusal = "die Welt lehnt ab";
     }
 
 end:
+    RAD_LogInfo(RAD_MOVE_UNIT_LOG_NAME, "Einheit %d zieht nicht: %s", (int)move->unit, refusal);
     //
     // Nichts geschrieben, aber gemeldet: ein Absender wartet auf Antwort, und ein
     // abgewiesener Zug soll von einem verlorenen nicht zu unterscheiden sein.

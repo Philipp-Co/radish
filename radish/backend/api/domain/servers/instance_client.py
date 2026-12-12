@@ -11,12 +11,18 @@ Der Start ist synchron: die Instanz setzt das Spiel noch im Aufruf auf
 (eine Datei schreiben, den C-Prozess benachrichtigen) und antwortet erst
 danach -- 200 heisst, das Spiel ist bereit. Noch ohne Auth, wie die
 Instanz-API selbst.
+
+Jeder Aufruf traegt die Correlation-Id der Anfrage, in der er geschieht, im
+Header X-Correlation-Id (siehe DJANGO_GUID in config/settings.py). Der
+game-server uebernimmt sie in seine Log-Zeilen; so laesst sich ein Spielstart
+in beiden Logs unter derselben Id finden.
 """
 
 import logging
 from typing import TypedDict
 
 import requests
+from django_guid import get_guid
 
 from api.domain.army_queries import armies_with_costs
 from api.domain.equipment_modifiers import ProfileValues, WeaponValues, modified_profile, modified_weapon
@@ -141,6 +147,12 @@ def _url(server: GameServer, action: str) -> str:
     # instance_name, nicht name: die Instanz-API kennt ihre Instanzen nur unter
     # dem Namen im Container (siehe models.GameServer.instance_name).
     return f"{server.control_url.rstrip('/')}/api/instances/{server.instance_name}/game/{action}/"
+
+
+def _headers() -> dict[str, str]:
+    """Der Header mit der Correlation-Id der laufenden Anfrage; ausserhalb einer Anfrage keiner."""
+    correlation_id: str | None = get_guid()
+    return {"X-Correlation-Id": correlation_id} if correlation_id else {}
 
 
 def _reachable(server: GameServer) -> bool:
@@ -296,7 +308,10 @@ def start_game(game: Game, game_map: GameMap) -> None:
 
     try:
         response: requests.Response = requests.post(
-            _url(server, "start"), json=game_start_request(game, game_map), timeout=TIMEOUT_SECONDS
+            _url(server, "start"),
+            json=game_start_request(game, game_map),
+            headers=_headers(),
+            timeout=TIMEOUT_SECONDS,
         )
     except requests.RequestException as exc:
         raise InstanceError(f"Instanz '{server.name}' nicht erreichbar: {exc}") from exc
@@ -315,7 +330,9 @@ def cancel_game(server: GameServer) -> None:
     if not _reachable(server):
         return
     try:
-        response: requests.Response = requests.post(_url(server, "cancel"), timeout=TIMEOUT_SECONDS)
+        response: requests.Response = requests.post(
+            _url(server, "cancel"), headers=_headers(), timeout=TIMEOUT_SECONDS
+        )
     except requests.RequestException as exc:
         logger.warning("Abbruch auf Instanz '%s' fehlgeschlagen: %s", server.name, exc)
         return
