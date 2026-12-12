@@ -8,6 +8,10 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ISO_MAP_VIEW_LOG_NAME "view/iso_map_view"
 
 
 ///
@@ -17,6 +21,12 @@
 /// (RAD_IsoUnitStepMs, RAD_IsoUnitTurnMs).
 ///
 #define RAD_ISO_MAP_VIEW_MOVE_STEPS_MAX 16
+
+///
+/// Platz fuer die Felder eines Zuges in seiner Logzeile samt Null; was nicht
+/// passt, faellt weg (RAD_IsoMapViewPathText).
+///
+#define RAD_ISO_MAP_VIEW_PATH_TEXT_SIZE 256
 
 ///
 /// Wie lange das letzte Bild einer zerstoerten Figur stehen bleibt, bevor sie
@@ -201,12 +211,12 @@ void RAD_IsoMapViewHandleMouseMotion(RAD_IsoMapView_t *iso_map_view, const SDL_M
 
         if(focus_object == NULL)
         {
-            printf("[IsoMapView] Maus ueber keinem Feld\n");
+            RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Maus ueber keinem Feld");
         }
         else
         {
             iso_map_view->focus->tile = &iso_map_view->world->tiles[focus_object->y][focus_object->x];
-            printf("[IsoMapView] Maus ueber Feld (%d, %d)\n", (int)focus_object->x, (int)focus_object->y);
+            RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Maus ueber Feld (%d, %d)", (int)focus_object->x, (int)focus_object->y);
         }
     }
 
@@ -242,7 +252,7 @@ static void RAD_IsoMapViewClearFocus(RAD_IsoMapView_t *iso_map_view)
 static void RAD_IsoMapViewOnTileChanged(void *user_argument, const RAD_ClientTile_t *tile)
 {
     RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
-    printf("[IsoMapView] Feld (%d, %d) geaendert, Typ=%s\n", (int)tile->x, (int)tile->y, RAD_ClientTileTypeText(tile->type));
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Feld (%d, %d) geaendert, Typ=%s", (int)tile->x, (int)tile->y, RAD_ClientTileTypeText(tile->type));
 
     RAD_IsoMapViewApplyTile(iso_map_view, tile);
     RAD_IsoMapViewFaceEnemy(iso_map_view, tile);
@@ -251,7 +261,7 @@ static void RAD_IsoMapViewOnTileChanged(void *user_argument, const RAD_ClientTil
 static void RAD_IsoMapViewOnTileRemoved(void *user_argument, const RAD_ClientTile_t *tile)
 {
     RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
-    printf("[IsoMapView] Feld (%d, %d) verworfen\n", (int)tile->x, (int)tile->y);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Feld (%d, %d) verworfen", (int)tile->x, (int)tile->y);
 
     if(iso_map_view->focus->tile == tile)
     {
@@ -265,7 +275,7 @@ static void RAD_IsoMapViewOnTileCreated(void *user_argument, const RAD_ClientWor
 {
     (void)world;
     RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
-    printf("[IsoMapView] Feld (%d, %d) neu, Typ=%s\n", (int)tile->x, (int)tile->y, RAD_ClientTileTypeText(tile->type));
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Feld (%d, %d) neu, Typ=%s", (int)tile->x, (int)tile->y, RAD_ClientTileTypeText(tile->type));
 
     RAD_IsoMapViewApplyTile(iso_map_view, tile);
     RAD_IsoMapViewFaceEnemy(iso_map_view, tile);
@@ -278,7 +288,7 @@ static void RAD_IsoMapViewOnTileCreated(void *user_argument, const RAD_ClientWor
         .removed = RAD_IsoMapViewOnTileRemoved
     }))
     {
-        printf("[IsoMapView] Feld (%d, %d) nicht beobachtbar\n", (int)tile->x, (int)tile->y);
+        RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Feld (%d, %d) nicht beobachtbar", (int)tile->x, (int)tile->y);
     }
 }
 
@@ -293,22 +303,22 @@ static const char* RAD_IsoMapViewUnitName(const RAD_IsoMapView_t *iso_map_view, 
 
 static void RAD_IsoMapViewOnReserveUnitAdded(void *user_argument, const RAD_ClientReserve_t *reserve, RAD_ClientUnitId_t id)
 {
-    printf("[IsoMapView] Reserve 0x%llx: Einheit %d \"%s\" neu (%u Einheiten)\n",
-           (unsigned long long)reserve->owner, (int)id, RAD_IsoMapViewUnitName(user_argument, id),
-           (unsigned)RAD_ClientReserveNumberOfUnits(reserve));
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Reserve 0x%llx: Einheit %d \"%s\" neu (%u Einheiten)",
+                 (unsigned long long)reserve->owner, (int)id, RAD_IsoMapViewUnitName(user_argument, id),
+                 (unsigned)RAD_ClientReserveNumberOfUnits(reserve));
 }
 
 static void RAD_IsoMapViewOnReserveUnitRemoved(void *user_argument, const RAD_ClientReserve_t *reserve, RAD_ClientUnitId_t id)
 {
-    printf("[IsoMapView] Reserve 0x%llx: Einheit %d \"%s\" entfernt (%u Einheiten)\n",
-           (unsigned long long)reserve->owner, (int)id, RAD_IsoMapViewUnitName(user_argument, id),
-           (unsigned)RAD_ClientReserveNumberOfUnits(reserve));
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Reserve 0x%llx: Einheit %d \"%s\" entfernt (%u Einheiten)",
+                 (unsigned long long)reserve->owner, (int)id, RAD_IsoMapViewUnitName(user_argument, id),
+                 (unsigned)RAD_ClientReserveNumberOfUnits(reserve));
 }
 
 static void RAD_IsoMapViewOnReserveCreated(void *user_argument, const RAD_ClientWorld_t *world, const RAD_ClientReserve_t *reserve)
 {
     (void)world;
-    printf("[IsoMapView] Reserve fuer 0x%llx neu\n", (unsigned long long)reserve->owner);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Reserve fuer 0x%llx neu", (unsigned long long)reserve->owner);
 
     if(!RAD_ClientReserveSubscribe(reserve, (RAD_ClientReserveObserver_t){
         .user_argument = user_argument,
@@ -316,7 +326,7 @@ static void RAD_IsoMapViewOnReserveCreated(void *user_argument, const RAD_Client
         .unit_removed = RAD_IsoMapViewOnReserveUnitRemoved
     }))
     {
-        printf("[IsoMapView] Reserve fuer 0x%llx nicht beobachtbar\n", (unsigned long long)reserve->owner);
+        RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Reserve fuer 0x%llx nicht beobachtbar", (unsigned long long)reserve->owner);
     }
 }
 
@@ -327,7 +337,7 @@ static void RAD_IsoMapViewOnReserveCreated(void *user_argument, const RAD_Client
 static void RAD_IsoMapViewOnPlayersChanged(void *user_argument, const RAD_ClientWorld_t *world)
 {
     RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
-    printf("[IsoMapView] Mitspieler geaendert (%d)\n", (int)world->number_of_players);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Mitspieler geaendert (%d)", (int)world->number_of_players);
 
     for(int32_t y = 0; y < RAD_ISO_MAP_SIZE; ++y)
     {
@@ -356,7 +366,7 @@ static void RAD_IsoMapViewOnPlayersChanged(void *user_argument, const RAD_Client
 static void RAD_IsoMapViewOnWorldSizeChanged(void *user_argument, const RAD_ClientWorld_t *world)
 {
     (void)user_argument;
-    printf("[IsoMapView] Weltgroesse %u x %u\n", (unsigned)world->width, (unsigned)world->height);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Weltgroesse %u x %u", (unsigned)world->width, (unsigned)world->height);
 }
 
 ///
@@ -367,7 +377,7 @@ static void RAD_IsoMapViewOnDeployZoneChanged(void *user_argument, const RAD_Cli
                                               const RAD_ClientDeployZone_t *zone)
 {
     RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
-    printf("[IsoMapView] Aufstellzone fuer 0x%llx\n", (unsigned long long)zone->owner);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Aufstellzone fuer 0x%llx", (unsigned long long)zone->owner);
 
     RAD_AddHomeEdge(iso_map_view->map, world, zone->owner);
 }
@@ -401,13 +411,13 @@ static void RAD_IsoMapViewExplode(RAD_IsoMapView_t *iso_map_view, RAD_IsoEffectS
 
     if(!RAD_IsoMapStartEffect(iso_map_view->map, sprite, facing, (float)target_x, (float)target_y, start_ms))
     {
-        printf("[IsoMapView] Kein Platz fuer eine Explosion auf (%d, %d)\n", (int)target_x, (int)target_y);
+        RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Kein Platz fuer eine Explosion auf (%d, %d)", (int)target_x, (int)target_y);
     }
 }
 
 void RAD_IsoMapViewAim(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit, int32_t target_x, int32_t target_y)
 {
-    printf("[IsoMapView] Einheit %d zielt auf (%d, %d)\n", (int)unit, (int)target_x, (int)target_y);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d zielt auf (%d, %d)", (int)unit, (int)target_x, (int)target_y);
 
     RAD_IsoEntity_t *entity = RAD_IsoMapEntityOf(iso_map_view->map, unit);
     if(entity != NULL)
@@ -421,8 +431,8 @@ void RAD_IsoMapViewAim(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit, 
 void RAD_IsoMapViewFire(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit, int32_t target_x, int32_t target_y,
                         bool explode)
 {
-    printf("[IsoMapView] Einheit %d feuert auf (%d, %d)%s\n", (int)unit, (int)target_x, (int)target_y,
-           explode ? "" : " ohne Treffer");
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d feuert auf (%d, %d)%s", (int)unit, (int)target_x, (int)target_y,
+                 explode ? "" : " ohne Treffer");
 
     // Wo sie steht, bevor der Turm sich dreht: ein Zug, der noch laeuft, endet
     // dort, wo sie feuert (RAD_IsoEntityRestingPlace).
@@ -456,7 +466,7 @@ void RAD_IsoMapViewFire(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit,
 
 void RAD_IsoMapViewReleaseAim(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit)
 {
-    printf("[IsoMapView] Einheit %d nimmt den Turm zurueck\n", (int)unit);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d nimmt den Turm zurueck", (int)unit);
 
     RAD_IsoEntity_t *entity = RAD_IsoMapEntityOf(iso_map_view->map, unit);
     if(entity != NULL)
@@ -492,19 +502,19 @@ static void RAD_IsoMapViewOnUnitAttacked(void *user_argument, const RAD_ClientWo
 ///
 static void RAD_IsoMapViewLogAttackResult(const RAD_ClientAttackResult_t *result)
 {
-    printf("[IsoMapView] Angriff von Einheit %d auf (%d, %d), Ziel %d: %u Schuesse, %u Treffer, %u durch, "
-           "%u Lebenspunkte, %u gefallen%s\n",
-           (int)result->attacker, (int)result->target.x, (int)result->target.y, (int)result->victim,
-           (unsigned)result->shots, (unsigned)result->hits, (unsigned)result->penetrations,
-           (unsigned)result->wounds, (unsigned)result->members_killed,
-           result->victim_destroyed ? ", Ziel zerstoert" : "");
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Angriff von Einheit %d auf (%d, %d), Ziel %d: %u Schuesse, %u Treffer, %u durch, "
+                 "%u Lebenspunkte, %u gefallen%s",
+                 (int)result->attacker, (int)result->target.x, (int)result->target.y, (int)result->victim,
+                 (unsigned)result->shots, (unsigned)result->hits, (unsigned)result->penetrations,
+                 (unsigned)result->wounds, (unsigned)result->members_killed,
+                 result->victim_destroyed ? ", Ziel zerstoert" : "");
     for(uint32_t i = 0; i < result->number_of_weapons; ++i)
     {
         const RAD_ClientAttackWeapon_t *weapon = &result->weapons[i];
-        printf("[IsoMapView]    Mitglied %u, Waffe %u: %u Schuesse, %u Treffer, %u durch, %u Lebenspunkte, %u gefallen\n",
-               (unsigned)weapon->member, (unsigned)weapon->weapon,
-               (unsigned)weapon->shots, (unsigned)weapon->hits, (unsigned)weapon->penetrations,
-               (unsigned)weapon->wounds, (unsigned)weapon->members_killed);
+        RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Angriff von Einheit %d, Mitglied %u, Waffe %u: %u Schuesse, %u Treffer, %u durch, %u Lebenspunkte, %u gefallen",
+                     (int)result->attacker, (unsigned)weapon->member, (unsigned)weapon->weapon,
+                     (unsigned)weapon->shots, (unsigned)weapon->hits, (unsigned)weapon->penetrations,
+                     (unsigned)weapon->wounds, (unsigned)weapon->members_killed);
     }
 }
 
@@ -516,6 +526,24 @@ static void RAD_IsoMapViewOnAttackRejected(void *user_argument, const RAD_Client
 {
     (void)world;
     RAD_IsoMapViewReleaseAim((RAD_IsoMapView_t*)user_argument, unit);
+}
+
+///
+/// Die Felder eines Zuges fuer seine Logzeile, je " (x, y)", so viele, wie in
+/// "out" passen. Gibt "out" zurueck.
+///
+static const char *RAD_IsoMapViewPathText(const RAD_ClientPosition_t *steps, size_t count,
+                                          char out[RAD_ISO_MAP_VIEW_PATH_TEXT_SIZE])
+{
+    size_t length = 0;
+    out[0] = '\0';
+    for(size_t i = 0; (i < count) && (length + 1 < RAD_ISO_MAP_VIEW_PATH_TEXT_SIZE); ++i)
+    {
+        const int written = snprintf(out + length, RAD_ISO_MAP_VIEW_PATH_TEXT_SIZE - length,
+                                     " (%d, %d)", (int)steps[i].x, (int)steps[i].y);
+        length += (written > 0) ? (size_t)written : 0;
+    }
+    return out;
 }
 
 ///
@@ -544,17 +572,14 @@ static void RAD_IsoMapViewOnUnitMoved(void *user_argument, const RAD_ClientWorld
     (void)world;
     RAD_IsoMapView_t *iso_map_view = (RAD_IsoMapView_t*)user_argument;
 
-    printf("[IsoMapView] Einheit %d \"%s\" zieht, %u Felder:",
-           (int)unit, RAD_IsoMapViewUnitName(iso_map_view, unit), (unsigned)count);
-    for(size_t i = 0; i < count; ++i)
-    {
-        printf(" (%d, %d)", (int)steps[i].x, (int)steps[i].y);
-    }
-    printf("\n");
+    char path[RAD_ISO_MAP_VIEW_PATH_TEXT_SIZE];
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d \"%s\" zieht, %u Felder:%s",
+                 (int)unit, RAD_IsoMapViewUnitName(iso_map_view, unit), (unsigned)count,
+                 RAD_IsoMapViewPathText(steps, count, path));
 
     if(count > RAD_ISO_MAP_VIEW_MOVE_STEPS_MAX)
     {
-        printf("[IsoMapView] Weg zu lang fuer eine Animation\n");
+        RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Weg zu lang fuer eine Animation");
         return;
     }
 
@@ -566,7 +591,7 @@ static void RAD_IsoMapViewOnUnitMoved(void *user_argument, const RAD_ClientWorld
     RAD_IsoEntity_t *entity = RAD_IsoMapEntityOf(iso_map_view->map, unit);
     if(entity == NULL)
     {
-        printf("[IsoMapView] Keine Figur fuer Einheit %d, die zieht\n", (int)unit);
+        RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Keine Figur fuer Einheit %d, die zieht", (int)unit);
         return;
     }
 
@@ -582,7 +607,7 @@ static void RAD_IsoMapViewOnUnitMoved(void *user_argument, const RAD_ClientWorld
     {
         // Ohne Animation steht sie gleich am Ziel -- wie ein Zug, der schon
         // abgelaufen ist.
-        printf("[IsoMapView] Animation fuer Einheit %d nicht angelegt\n", (int)unit);
+        RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Animation fuer Einheit %d nicht angelegt", (int)unit);
         RAD_IsoMapViewFinishActivity(iso_map_view, entity, RAD_ISO_ENTITY_MOVING);
     }
 }
@@ -680,7 +705,7 @@ static bool RAD_IsoMapViewFinishActivity(RAD_IsoMapView_t *iso_map_view, RAD_Iso
     const RAD_IsoObject_t *goal = &iso_map_view->map->data[to_y][to_x];
 
     const bool arrived = (tile != NULL) && (tile->unit != NULL) && (tile->unit->id == unit) && goal->present;
-    printf("[IsoMapView] Einheit %d am Ziel (%d, %d)\n", (int)unit, (int)to_x, (int)to_y);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d am Ziel (%d, %d)", (int)unit, (int)to_x, (int)to_y);
 
     if(arrived)
     {
@@ -750,7 +775,7 @@ static void RAD_IsoMapViewOnUnitDestroyed(void *user_argument, const RAD_ClientW
                          + RAD_IsoUnitSequenceMsOf(entity->sprite, RAD_ISO_UNIT_ANIMATION_DESTROYED, entity->facing)
                          + RAD_ISO_MAP_VIEW_WRECK_HOLD_MS;
     RAD_IsoEntityDestroy(entity, start_ms, end_ms);
-    printf("[IsoMapView] Einheit %d wird zerstoert auf (%d, %d)\n", (int)unit, (int)position.x, (int)position.y);
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d wird zerstoert auf (%d, %d)", (int)unit, (int)position.x, (int)position.y);
 }
 
 ///
@@ -775,7 +800,7 @@ static void RAD_IsoMapViewOnUnitPrepared(void *user_argument, const RAD_ClientWo
         return;
     }
 
-    printf("[IsoMapView] Einheit %d %s\n", (int)unit, prepared ? "baut auf" : "baut ab");
+    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d %s", (int)unit, prepared ? "baut auf" : "baut ab");
     if(prepared)
     {
         RAD_IsoEntityPrepare(entity, RAD_IsoMapViewNow());

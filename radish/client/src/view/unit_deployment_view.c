@@ -1,8 +1,11 @@
 #include <radish/view/unit_deployment_view.h>
 #include <radish/view/text_view.h>
 #include <radish/view/theme.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_UNIT_DEPLOYMENT_VIEW_LOG_NAME "view/unit_deployment_view"
 
 
 ///
@@ -373,7 +376,7 @@ static void RAD_UnitDeploymentViewReadReserve(RAD_UnitDeploymentView_t *unit_dep
         const RAD_ClientUnit_t *unit = RAD_ClientUnitRepositoryFindConst(unit_deployment_view->units, RAD_ClientReserveUnitAt(reserve, i));
         if(unit != NULL && !RAD_UnitDeploymentViewAddEntry(unit_deployment_view, unit))
         {
-            printf("[UnitDeploymentView] Kein Speicher fuer Zeile %u\n", (unsigned)i);
+            RAD_LogWarning(RAD_UNIT_DEPLOYMENT_VIEW_LOG_NAME, "Kein Speicher fuer Zeile %u", (unsigned)i);
             return;
         }
     }

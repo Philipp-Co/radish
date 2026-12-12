@@ -1,8 +1,11 @@
 #include <radish/view/context_menu/context_menu_item.h>
 #include <radish/view/theme.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_CONTEXT_MENU_ITEM_LOG_NAME "view/context_menu/context_menu_item"
 
 
 ///
@@ -164,8 +167,8 @@ void RAD_ContextMenuItemHandleMouseMotion(RAD_ContextMenuItem_t *item, const SDL
     }
 
     item->hovered = hovered;
-    printf("[ContextMenuItem] Maus %s Eintrag bei %.0f Grad\n",
-           hovered ? "ueber" : "verlaesst", (double)item->angle);
+    RAD_LogDebug(RAD_CONTEXT_MENU_ITEM_LOG_NAME, "Maus %s Eintrag bei %.0f Grad",
+                 hovered ? "ueber" : "verlaesst", (double)item->angle);
 }
 
 bool RAD_ContextMenuItemHandleMouseButton(RAD_ContextMenuItem_t *item, const SDL_MouseButtonEvent *button)
@@ -175,8 +178,8 @@ bool RAD_ContextMenuItemHandleMouseButton(RAD_ContextMenuItem_t *item, const SDL
         return false;
     }
 
-    printf("[ContextMenuItem] Maustaste %d %s auf Eintrag bei %.0f Grad\n",
-           (int)button->button, (button->state == SDL_PRESSED) ? "gedrueckt" : "losgelassen", (double)item->angle);
+    RAD_LogDebug(RAD_CONTEXT_MENU_ITEM_LOG_NAME, "Maustaste %d %s auf Eintrag bei %.0f Grad",
+                 (int)button->button, (button->state == SDL_PRESSED) ? "gedrueckt" : "losgelassen", (double)item->angle);
     return true;
 }
 

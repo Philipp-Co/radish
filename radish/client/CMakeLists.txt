@@ -141,6 +141,9 @@ target_include_directories(client PRIVATE
 # anderen, damit <SDL2/SDL_image.h> nie eine Port-Kopie im Sysroot trifft.
 target_link_libraries(client PRIVATE
     radish_protobuf
+    # Das Log (radish/logging/), dieselbe Zeile wie im Server. Ohne Datei: jede
+    # Zeile geht nach stdout, im Browser also in die Konsole (Module.print).
+    radish_logging
     # Header-only; die Implementierung uebersetzt src/io/jsmn_impl.c. Fuer die
     # sprite.json der Einheitenbilder (rendering/iso_unit_sprite.c).
     jsmn::jsmn

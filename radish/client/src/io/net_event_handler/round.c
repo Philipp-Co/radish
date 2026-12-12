@@ -1,6 +1,9 @@
 #include "common.h"
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ROUND_LOG_NAME "io/net_event_handler/round"
 
 void RAD_IoNetOnRound(void *user_argument, uint32_t round, uint32_t rounds)
 {
@@ -13,5 +16,5 @@ void RAD_IoNetOnRound(void *user_argument, uint32_t round, uint32_t rounds)
 
     // Ohne den Discover-Vorspann, wie beim Zug: das Ereignis kommt auch nach jedem
     // Abgeben, ohne dass jemand gefragt hat.
-    printf("<- Runde %u/%u\n", (unsigned)round, (unsigned)rounds);
+    RAD_LogInfo(RAD_ROUND_LOG_NAME, "<- Runde %u/%u", (unsigned)round, (unsigned)rounds);
 }

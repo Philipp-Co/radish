@@ -4,7 +4,10 @@
 #include <radish/io/net_request.h>
 #include <radish/io/net_transport.h>
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_DISCOVER_UNITS_LOG_NAME "io/net_request/discover_units"
 
 void RAD_IoNetRequestDiscoverUnits(void)
 {
@@ -14,10 +17,10 @@ void RAD_IoNetRequestDiscoverUnits(void)
     const RAD_NetCodecResult_t result = RAD_NetEncodeDiscoverUnits(message, sizeof(message), &payload_length);
     if(result != RAD_NET_CODEC_OK)
     {
-        printf("Einheiten-Anfrage nicht verschickt: %s\n", RAD_NetCodecResultText(result));
+        RAD_LogWarning(RAD_DISCOVER_UNITS_LOG_NAME, "Einheiten-Anfrage nicht verschickt: %s", RAD_NetCodecResultText(result));
         return;
     }
 
     RAD_IoNetTransmit(message, payload_length);
-    printf("-> Einheiten-Anfrage\n");
+    RAD_LogDebug(RAD_DISCOVER_UNITS_LOG_NAME, "-> Einheiten-Anfrage");
 }

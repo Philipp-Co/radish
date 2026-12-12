@@ -1,6 +1,9 @@
 #include "common.h"
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_UNIT_DEPLOYED_LOG_NAME "io/net_event_handler/unit_deployed"
 
 static bool RAD_IoNetIsInReserve(const RAD_ClientWorld_t *world, RAD_NetUserId_t owner, RAD_NetEntityId_t id);
 
@@ -22,13 +25,13 @@ void RAD_IoNetOnUnitDeployed(void *user_argument, const RAD_NetUnitDeployed_t *d
 
     const RAD_NetUnit_t *unit = &deployed->unit;
 
-    printf("<- Einheit %d \"%s\" (%u Mitglieder) von 0x%llx aufgestellt auf (%d, %d)\n",
-           (int)unit->unit,
-           unit->name,
-           (unsigned)unit->number_of_members,
-           (unsigned long long)unit->owner,
-           (int)deployed->position.x,
-           (int)deployed->position.y);
+    RAD_LogDebug(RAD_UNIT_DEPLOYED_LOG_NAME, "<- Einheit %d \"%s\" (%u Mitglieder) von 0x%llx aufgestellt auf (%d, %d)",
+                 (int)unit->unit,
+                 unit->name,
+                 (unsigned)unit->number_of_members,
+                 (unsigned long long)unit->owner,
+                 (int)deployed->position.x,
+                 (int)deployed->position.y);
 
     RAD_ClientUnit_t client_unit;
     RAD_IoNetUnitToClient(unit, &client_unit);
@@ -41,15 +44,15 @@ void RAD_IoNetOnUnitDeployed(void *user_argument, const RAD_NetUnitDeployed_t *d
     }
     else if(!RAD_ClientWorldAddReserveUnit(context->world, &client_unit))
     {
-        printf("   Einheit %d passt in keine Reserve -- nicht aufgestellt\n", (int)unit->unit);
+        RAD_LogWarning(RAD_UNIT_DEPLOYED_LOG_NAME, "Einheit %d passt in keine Reserve -- nicht aufgestellt", (int)unit->unit);
         return;
     }
 
     const RAD_ClientPosition_t position = { .x = deployed->position.x, .y = deployed->position.y };
     if(!RAD_ClientWorldDeployUnit(context->world, unit->unit, position))
     {
-        printf("   Einheit %d nicht aufgestellt: Feld unbekannt oder belegt, oder kein Platz mehr\n",
-               (int)unit->unit);
+        RAD_LogWarning(RAD_UNIT_DEPLOYED_LOG_NAME, "Einheit %d nicht aufgestellt: Feld unbekannt oder belegt, oder kein Platz mehr",
+                       (int)unit->unit);
     }
 }
 

@@ -4,8 +4,11 @@
 #include <radish/view/context_menu/context_menu_item.h>
 #include <radish/view/rendering/shapes.h>
 #include <radish/view/unit_deployment_view.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_DEPLOYMENT_VIEW_LOG_NAME "view/deployment_view"
 
 ///
 /// Abstand zwischen Knopf und Liste, in Pixeln.
@@ -68,7 +71,7 @@ static void RAD_DeploymentViewSetOpen(RAD_DeploymentView_t *deployment_view, boo
     RAD_UnitDeploymentViewSetVisible(deployment_view->list, open);
     RAD_ContextMenuItemSetHighlighted(deployment_view->button, open);
     deployment_view->open = open;
-    printf("[DeploymentView] %s\n", open ? "geoeffnet" : "geschlossen");
+    RAD_LogDebug(RAD_DEPLOYMENT_VIEW_LOG_NAME, "%s", open ? "geoeffnet" : "geschlossen");
 }
 
 ///
@@ -195,7 +198,7 @@ void RAD_DeploymentViewOnTileSelected(RAD_DeploymentView_t *deployment_view, con
     const RAD_ClientUnit_t *unit = RAD_DeploymentViewChosenUnit(deployment_view);
     if(unit == NULL)
     {
-        printf("[DeploymentView] Erst eine Einheit waehlen, dann ein Feld\n");
+        RAD_LogDebug(RAD_DEPLOYMENT_VIEW_LOG_NAME, "Erst eine Einheit waehlen, dann ein Feld");
         return;
     }
     if(tile == NULL)
@@ -207,11 +210,11 @@ void RAD_DeploymentViewOnTileSelected(RAD_DeploymentView_t *deployment_view, con
                                                       tile->x, tile->y);
     if(rejected != NULL)
     {
-        printf("[DeploymentView] %s nicht auf (%d, %d): %s\n", unit->name, (int)tile->x, (int)tile->y, rejected);
+        RAD_LogDebug(RAD_DEPLOYMENT_VIEW_LOG_NAME, "%s nicht auf (%d, %d): %s", unit->name, (int)tile->x, (int)tile->y, rejected);
         return;
     }
 
-    printf("[DeploymentView] %s (Id %d) auf (%d, %d)\n", unit->name, (int)unit->id, (int)tile->x, (int)tile->y);
+    RAD_LogDebug(RAD_DEPLOYMENT_VIEW_LOG_NAME, "%s (Id %d) auf (%d, %d)", unit->name, (int)unit->id, (int)tile->x, (int)tile->y);
     RAD_ControlDeployUnit(deployment_view->session, (RAD_NetEntityId_t)unit->id, (int16_t)tile->x, (int16_t)tile->y);
     RAD_DeploymentViewSetOpen(deployment_view, false);
 }

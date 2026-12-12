@@ -4,7 +4,10 @@
 #include <radish/io/net_request.h>
 #include <radish/io/net_transport.h>
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_DISCOVER_RESERVE_LOG_NAME "io/net_request/discover_reserve"
 
 void RAD_IoNetRequestDiscoverReserve(void)
 {
@@ -14,10 +17,10 @@ void RAD_IoNetRequestDiscoverReserve(void)
     const RAD_NetCodecResult_t result = RAD_NetEncodeDiscoverReserve(message, sizeof(message), &payload_length);
     if(result != RAD_NET_CODEC_OK)
     {
-        printf("Reserve-Anfrage nicht verschickt: %s\n", RAD_NetCodecResultText(result));
+        RAD_LogWarning(RAD_DISCOVER_RESERVE_LOG_NAME, "Reserve-Anfrage nicht verschickt: %s", RAD_NetCodecResultText(result));
         return;
     }
 
     RAD_IoNetTransmit(message, payload_length);
-    printf("-> Reserve-Anfrage\n");
+    RAD_LogDebug(RAD_DISCOVER_RESERVE_LOG_NAME, "-> Reserve-Anfrage");
 }

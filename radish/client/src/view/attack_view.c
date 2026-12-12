@@ -3,8 +3,11 @@
 #include <radish/control/attack_unit.h>
 #include <radish/view/rendering/shapes.h>
 #include <radish/view/unit_cancel_button.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ATTACK_VIEW_LOG_NAME "view/attack_view"
 
 ///
 /// Farben der Markierung: die Felder, die die Einheit treffen kann,
@@ -70,12 +73,12 @@ static void RAD_AttackViewFire(RAD_AttackView_t *attack_view, const RAD_ClientTi
                                                           &attack_view->ranges, attack_view->from, target);
     if(rejected != NULL)
     {
-        printf("[AttackView] Feld (%d, %d) kein Ziel: %s\n", (int)tile->x, (int)tile->y, rejected);
+        RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "Feld (%d, %d) kein Ziel: %s", (int)tile->x, (int)tile->y, rejected);
         return;
     }
 
-    printf("[AttackView] Einheit %d greift Einheit %d auf (%d, %d) an\n",
-           (int)attack_view->unit, (int)tile->unit->id, (int)tile->x, (int)tile->y);
+    RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "Einheit %d greift Einheit %d auf (%d, %d) an",
+                 (int)attack_view->unit, (int)tile->unit->id, (int)tile->x, (int)tile->y);
     RAD_ControlAttackUnit(attack_view->session, (RAD_NetEntityId_t)attack_view->unit, (int16_t)tile->x, (int16_t)tile->y);
     RAD_AttackViewReset(attack_view);
 }
@@ -85,7 +88,7 @@ static void RAD_AttackViewDropIfStale(RAD_AttackView_t *attack_view)
     if(RAD_AttackViewIsActive(attack_view)
        && !RAD_ControlMayAttack(attack_view->world, RAD_AttackViewOwnPlayer(attack_view), RAD_AttackViewSelectedUnit(attack_view)))
     {
-        printf("[AttackView] Einheit %d darf nicht mehr angreifen, Auswahl verworfen\n", (int)attack_view->unit);
+        RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "Einheit %d darf nicht mehr angreifen, Auswahl verworfen", (int)attack_view->unit);
         RAD_AttackViewReset(attack_view);
     }
 }
@@ -180,8 +183,8 @@ bool RAD_AttackViewStart(RAD_AttackView_t *attack_view, const RAD_ClientTile_t *
     attack_view->from = (RAD_ClientPosition_t){ .x = tile->x, .y = tile->y };
     RAD_ControlReadAttackRanges(tile->unit, &attack_view->ranges);
     RAD_UnitCancelButtonShowAt(attack_view->cancel_button, tile->x, tile->y);
-    printf("[AttackView] %s (Id %d) auf (%d, %d) ausgewaehlt, %d Waffen\n",
-           tile->unit->name, (int)tile->unit->id, (int)tile->x, (int)tile->y, (int)attack_view->ranges.count);
+    RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "%s (Id %d) auf (%d, %d) ausgewaehlt, %d Waffen",
+                 tile->unit->name, (int)tile->unit->id, (int)tile->x, (int)tile->y, (int)attack_view->ranges.count);
     return true;
 }
 
@@ -189,7 +192,7 @@ void RAD_AttackViewCancel(RAD_AttackView_t *attack_view)
 {
     if(RAD_AttackViewIsActive(attack_view))
     {
-        printf("[AttackView] Angriff von Einheit %d abgebrochen\n", (int)attack_view->unit);
+        RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "Angriff von Einheit %d abgebrochen", (int)attack_view->unit);
     }
     RAD_AttackViewReset(attack_view);
 }

@@ -16,13 +16,15 @@ keinen ihrer Nutzer. Es benutzen sie:
 
 - der Server (`radish/game-server-core/`, Programm `server`, im Image `radish_server`);
 - die Spielbibliothek `radish_game` (`radish/game/`), als einzige Ausnahme von ihrer
-  Regel „nur libc und jsmn“.
+  Regel „nur libc und jsmn“;
+- der Wasm-Client (`radish/client/`, Programm `client`), im Browser, siehe
+  [Wasm-Client](#wasm-client).
 
 Der game-server (Django im selben Container wie die Server) und das Backend schreiben
 dasselbe Format über das `logging`-Paket von Python, siehe
 [game-server (Django)](#game-server-django) und [Backend (Django)](#backend-django),
 ebenso das Skript, mit dem sich die Instanzen beim Backend melden
-([register_instance.py](#register_instancepy)). Der Wasm-Client loggt nicht darüber.
+([register_instance.py](#register_instancepy)).
 
 ## Zeilenformat
 
@@ -172,8 +174,8 @@ Server, nicht als Nachricht.
 
 ### Ein Modul anbinden
 
-1. **Linken.** Das Ziel braucht `radish_logging` in `target_link_libraries`. `server` und
-   `radish_game` haben es schon (`radish_game` als `PRIVATE`).
+1. **Linken.** Das Ziel braucht `radish_logging` in `target_link_libraries`. `server`,
+   `radish_game` und `client` haben es schon (`radish_game` und `client` als `PRIVATE`).
 2. **Einbinden.**
 
    ```c
@@ -181,7 +183,8 @@ Server, nicht als Nachricht.
    ```
 
 3. **Namen festlegen.** Jede Datei legt ihren Namen einmal oben fest. Er ist der Pfad
-   unter `src/` ohne Endung; in `radish_game` mit `game/` davor:
+   unter `src/` ohne Endung; in `radish_game` mit `game/` davor, im Client ohne Vorsilbe
+   (dort sagt die Instanz `client`, woher die Zeile kommt):
 
    ```c
    /// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
@@ -195,13 +198,15 @@ Server, nicht als Nachricht.
                 move->unit, RAD_GameResultText(allowed));
    ```
 
-Initialisieren, Schließen, Instanz und Correlation-Id sind Sache von `main` im Server.
+Initialisieren, Schließen, Instanz und Correlation-Id sind Sache von `main` im Server
+bzw. im Client.
 Ein Modul ruft nur die vier Meldefunktionen.
 
 ### Regeln
 
 - **Kein `printf`** (auch kein `fprintf`, `puts` oder `perror`) in `radish/game/src`,
-  `radish/game-server-core/src` und `radish/logging/src`. Gemeldet wird über das Log.
+  `radish/game-server-core/src`, `radish/client/src` und `radish/logging/src`. Gemeldet
+  wird über das Log.
 - **Eine Meldung, eine Zeile.** Was zusammengehört, wird vorher zusammengebaut (im Server
   z.B. `log_command`) und dann einmal gemeldet, nicht über mehrere Aufrufe verteilt.
 - **Jede Zeile steht für sich.** Sie muss ohne die Zeile davor verständlich sein.
@@ -250,6 +255,42 @@ keiner bleibt übrig. Fällt der letzte Bestand eines Spielers, steht davor
 | `game/control/end_turn` | `radish/game/src/control/end_turn.c` |
 | `game/control/victory` | `radish/game/src/control/victory.c` |
 | `logging` | `radish/logging/src/logging.c` (meldet einen unbekannten Wert in `RADISH_LOG_LEVEL`) |
+| `main`, `io/net_request/move`, `view/iso_map_view` … | jede Datei unter `radish/client/src/`, die meldet, Instanz `client` ([Wasm-Client](#wasm-client)) |
+
+## Wasm-Client
+
+Der Client im Browser schreibt mit derselben Bibliothek dieselbe Zeile. `main` in
+[`radish/client/src/main.c`](../radish/client/src/main.c) ruft als Erstes
+`RAD_LogInitialize(NULL, "client", "debug")`:
+
+- **Ohne Datei.** Jede Zeile geht nach stdout. Emscripten reicht stdout an
+  `Module.print` weiter, und das Frontend setzt das auf `console.log`
+  (`radish/frontend/src/app/shared/game-canvas/game-canvas.component.ts`). In der
+  Browserkonsole erscheint deshalb jede Zeile als `console.log`, auch eine `ERROR`; die
+  Stufe steht nur im Text. Suchen lässt sie sich im Filter der Konsole, etwa mit
+  `[WARNING]` oder `[ERROR`.
+- **Instanz `client`.** So unterscheidet sich eine Zeile des Clients von einer des
+  Servers, wenn beide nebeneinander liegen.
+- **Schwelle fest `DEBUG`.** Im Browser gibt es keine Umgebung, aus der
+  `RADISH_LOG_LEVEL` käme. Eine andere Schwelle braucht einen neuen Build.
+- **Keine Correlation-Id.** Die Ids des Servers reisen nicht mit den Nachrichten; das
+  Feld bleibt `-`.
+
+```
+[2026-12-12T15:10:02.114Z][INFO   ][-][client][main]: Verbindung offen
+[2026-12-12T15:10:02.120Z][DEBUG  ][-][client][io/net_event_handler/world_size]: <- Discover-Antwort auf x=0 y=0 w=4294967295 h=4294967295: Spielfeld = 12 x 12 Felder
+[2026-12-12T15:10:09.871Z][INFO   ][-][client][io/net_request/move]: -> #7 move
+[2026-12-12T15:10:09.903Z][INFO   ][-][client][io/net_event_handler/command_response]: <- #7 Antwort: ausgefuehrt (32.0 ms)
+```
+
+Die Stufen im Client:
+
+| Stufe | Im Client |
+|---|---|
+| `DEBUG` | Jedes Ereignis vom Server und jede Discover-Anfrage, dazu was die Views tun (Maus, Auswahl, Animationen). |
+| `INFO` | Start und Ende, Verbindung, eigene Spieler-Id, Spiel erstellt und beendet, Runde, wer am Zug ist, jedes eigene Kommando und die Antwort darauf. |
+| `WARNING` | Etwas ging nicht, der Client läuft weiter: Nachricht verworfen, Kommando nicht verschickt, ein Ereignis passt nicht zum Modell, ein Bild fehlt. |
+| `ERROR` | Der Client kann nicht starten: SDL, Schrift oder eine View fehlen. |
 
 ## game-server (Django)
 

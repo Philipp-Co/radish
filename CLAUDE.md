@@ -40,7 +40,7 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 
 Abhängigkeitsrichtung im C-Teil: `server` → `radish_game` + `radish_logging` +
 `radish_protobuf` + `zucchini_api`; `radish_game` → `radish_logging`; `client` →
-`radish_protobuf`, **nicht** `radish_game`. `radish_logging` hängt an nichts. Client
+`radish_protobuf` + `radish_logging`, **nicht** `radish_game`. `radish_logging` hängt an nichts. Client
 (Emscripten) und Server (POSIX) schließen sich im Build aus; welcher gebaut wird,
 entscheidet allein die Toolchain.
 
@@ -80,8 +80,9 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   `radish/client/schema/{sprite,tile,effect}.schema.json` (Backend erzeugt aus der
   Datenbank, Client liest). Eine Formatänderung braucht Schema, Beispiele, Leser und
   Erzeuger zusammen.
-- **Log-Format:** C-Server, game-server und Backend schreiben dieselbe Zeile
-  `[zeitstempel][loglevel][correlation-id][instanz][name]: text`: C über `radish_logging`,
+- **Log-Format:** C-Server, Wasm-Client (in die Browserkonsole), game-server und Backend
+  schreiben dieselbe Zeile `[zeitstempel][loglevel][correlation-id][instanz][name]: text`:
+  Server und Client über `radish_logging`,
   die beiden Django-Projekte über je eine Kopie von `config/log_config.py`,
   `docker/game-server/register_instance.py` über `logging.basicConfig`. Eine Änderung am
   Format betrifft alle vier und `docs/logging.md`. Das Backend gibt die Correlation-Id

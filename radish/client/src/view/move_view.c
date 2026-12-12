@@ -3,8 +3,11 @@
 #include <radish/control/movement_reach.h>
 #include <radish/view/rendering/shapes.h>
 #include <radish/view/unit_cancel_button.h>
-#include <stdio.h>
 #include <stdlib.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_MOVE_VIEW_LOG_NAME "view/move_view"
 
 ///
 /// Farben der Markierung: der Weg durchscheinend gelb, sein Ende kraeftiger, die
@@ -93,8 +96,8 @@ static void RAD_MoveViewSelect(RAD_MoveView_t *move_view, const RAD_ClientTile_t
     move_view->budget = tile->unit->movement;
     move_view->spent = 0;
     RAD_UnitCancelButtonShowAt(move_view->cancel_button, tile->x, tile->y);
-    printf("[MoveView] %s (Id %d) auf (%d, %d) ausgewaehlt, Reichweite %d\n",
-           tile->unit->name, (int)tile->unit->id, (int)tile->x, (int)tile->y, (int)move_view->budget);
+    RAD_LogDebug(RAD_MOVE_VIEW_LOG_NAME, "%s (Id %d) auf (%d, %d) ausgewaehlt, Reichweite %d",
+                 tile->unit->name, (int)tile->unit->id, (int)tile->x, (int)tile->y, (int)move_view->budget);
 }
 
 static void RAD_MoveViewExtend(RAD_MoveView_t *move_view, const RAD_ClientTile_t *tile)
@@ -103,22 +106,22 @@ static void RAD_MoveViewExtend(RAD_MoveView_t *move_view, const RAD_ClientTile_t
     if(!RAD_ControlMovementExtendTo(move_view->world, &move_view->path, move_view->budget - move_view->spent,
                                     tile->x, tile->y, &cost))
     {
-        printf("[MoveView] Feld (%d, %d) nicht erreichbar, verbraucht %d von %d\n",
-               (int)tile->x, (int)tile->y, (int)move_view->spent, (int)move_view->budget);
+        RAD_LogDebug(RAD_MOVE_VIEW_LOG_NAME, "Feld (%d, %d) nicht erreichbar, verbraucht %d von %d",
+                     (int)tile->x, (int)tile->y, (int)move_view->spent, (int)move_view->budget);
         return;
     }
 
     move_view->spent += cost;
-    printf("[MoveView] Weg bis (%d, %d), %d Schritte, verbraucht %d von %d\n",
-           (int)tile->x, (int)tile->y, (int)move_view->path.number_of_steps - 1,
-           (int)move_view->spent, (int)move_view->budget);
+    RAD_LogDebug(RAD_MOVE_VIEW_LOG_NAME, "Weg bis (%d, %d), %d Schritte, verbraucht %d von %d",
+                 (int)tile->x, (int)tile->y, (int)move_view->path.number_of_steps - 1,
+                 (int)move_view->spent, (int)move_view->budget);
 }
 
 static void RAD_MoveViewConfirm(RAD_MoveView_t *move_view)
 {
     const RAD_NetPosition_t end = move_view->path.steps_to[move_view->path.number_of_steps - 1];
-    printf("[MoveView] Einheit %d zieht nach (%d, %d), %d Schritte\n",
-           (int)move_view->unit, (int)end.x, (int)end.y, (int)move_view->path.number_of_steps - 1);
+    RAD_LogDebug(RAD_MOVE_VIEW_LOG_NAME, "Einheit %d zieht nach (%d, %d), %d Schritte",
+                 (int)move_view->unit, (int)end.x, (int)end.y, (int)move_view->path.number_of_steps - 1);
     RAD_ControlMoveUnit(move_view->session, (RAD_NetEntityId_t)move_view->unit, &move_view->path);
     RAD_MoveViewReset(move_view);
 }
@@ -147,7 +150,7 @@ static void RAD_MoveViewDropIfStale(RAD_MoveView_t *move_view)
     if(RAD_MoveViewIsActive(move_view)
        && !RAD_ControlMayMove(move_view->world, RAD_MoveViewOwnPlayer(move_view), RAD_MoveViewSelectedUnit(move_view)))
     {
-        printf("[MoveView] Einheit %d darf nicht mehr ziehen, Auswahl verworfen\n", (int)move_view->unit);
+        RAD_LogDebug(RAD_MOVE_VIEW_LOG_NAME, "Einheit %d darf nicht mehr ziehen, Auswahl verworfen", (int)move_view->unit);
         RAD_MoveViewReset(move_view);
     }
 }
@@ -233,7 +236,7 @@ void RAD_MoveViewCancel(RAD_MoveView_t *move_view)
 {
     if(RAD_MoveViewIsActive(move_view))
     {
-        printf("[MoveView] Zug von Einheit %d abgebrochen\n", (int)move_view->unit);
+        RAD_LogDebug(RAD_MOVE_VIEW_LOG_NAME, "Zug von Einheit %d abgebrochen", (int)move_view->unit);
     }
     RAD_MoveViewReset(move_view);
 }

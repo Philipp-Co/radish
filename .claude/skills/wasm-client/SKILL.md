@@ -120,7 +120,7 @@ if(!RAD_ClientTileSubscribe(tile, (RAD_ClientTileObserver_t){
     .removed = RAD_IsoMapViewOnTileRemoved
 }))
 {
-    printf("[IsoMapView] Feld (%d, %d) nicht beobachtbar\n", (int)tile->x, (int)tile->y);
+    RAD_LogWarning(RAD_ISO_MAP_VIEW_LOG_NAME, "Feld (%d, %d) nicht beobachtbar", (int)tile->x, (int)tile->y);
 }
 ```
 

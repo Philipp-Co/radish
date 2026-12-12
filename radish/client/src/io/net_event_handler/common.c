@@ -1,27 +1,30 @@
 #include "common.h"
 
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-void RAD_IoNetPrintDiscoverAnswerPrefix(const RAD_IoNetEventHandlerContext_t *context)
+const char *RAD_IoNetDiscoverAnswerText(const RAD_IoNetEventHandlerContext_t *context,
+                                        char out[RAD_IO_NET_DISCOVER_ANSWER_TEXT_SIZE])
 {
     const RAD_IoNetDiscoverRequest_t *request = &context->session->last_discover_request;
 
     if(!request->sent)
     {
-        printf("<- Discover-Antwort (ohne eigene Anfrage): ");
-        return;
+        snprintf(out, RAD_IO_NET_DISCOVER_ANSWER_TEXT_SIZE, "<- Discover-Antwort (ohne eigene Anfrage)");
+        return out;
     }
 
-    printf("<- Discover-Antwort auf x=%u y=%u w=%u h=%u: ",
+    snprintf(out, RAD_IO_NET_DISCOVER_ANSWER_TEXT_SIZE, "<- Discover-Antwort auf x=%u y=%u w=%u h=%u",
         (unsigned)request->x, (unsigned)request->y,
         (unsigned)request->w, (unsigned)request->h);
+    return out;
 }
 
-void RAD_IoNetPrintTile(const RAD_NetTile_t *tile)
+const char *RAD_IoNetTileText(const RAD_NetTile_t *tile, char out[RAD_IO_NET_TILE_TEXT_SIZE])
 {
-    printf("Feld (%u, %u) Typ=%s z=%u MV=%d CV=%u%s%s Figur=",
+    snprintf(out, RAD_IO_NET_TILE_TEXT_SIZE, "Feld (%u, %u) Typ=%s z=%u MV=%d CV=%u%s%s Figur=",
         (unsigned)tile->x, (unsigned)tile->y, RAD_NetTileTypeText(tile->type), (unsigned)tile->z,
         (int)tile->movement_modifier, (unsigned)tile->cover, tile->impassable ? " unbegehbar" : "",
         tile->blocks_sight ? " sichtblockierend" : "");
@@ -29,12 +32,27 @@ void RAD_IoNetPrintTile(const RAD_NetTile_t *tile)
     // -1 ist RAD_NET_ENTITY_NONE; jede andere Zahl ist eine Figur, auch die 0.
     if(tile->entity_id == RAD_NET_ENTITY_NONE)
     {
-        printf("keine");
+        RAD_IoNetAppendText(out, RAD_IO_NET_TILE_TEXT_SIZE, "keine");
     }
     else
     {
-        printf("%d", (int)tile->entity_id);
+        RAD_IoNetAppendText(out, RAD_IO_NET_TILE_TEXT_SIZE, "%d", (int)tile->entity_id);
     }
+    return out;
+}
+
+void RAD_IoNetAppendText(char *text, size_t size, const char *format, ...)
+{
+    const size_t length = strlen(text);
+    if(length + 1 >= size)
+    {
+        return;
+    }
+
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(text + length, size - length, format, arguments);
+    va_end(arguments);
 }
 
 ///
