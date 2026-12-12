@@ -1,6 +1,9 @@
 #include <radish/io/net_event_handler.h>
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_UNIT_ATTACKED_LOG_NAME "io/net_event_handler/unit_attacked"
 
 ///
 /// Eine Einheit hat ein Feld angegriffen -- gleich, wessen: ins Log, mit dem,
@@ -47,24 +50,24 @@ void RAD_IoNetOnUnitAttacked(void *user_argument, const RAD_NetUnitAttacked_t *a
 
     if(attacked->victim == RAD_NET_ENTITY_NONE)
     {
-        printf("<- Einheit %d greift (%d, %d) an -- dort steht niemand\n",
-               (int)attacked->entity, (int)attacked->target.x, (int)attacked->target.y);
+        RAD_LogDebug(RAD_UNIT_ATTACKED_LOG_NAME, "<- Einheit %d greift (%d, %d) an -- dort steht niemand",
+                     (int)attacked->entity, (int)attacked->target.x, (int)attacked->target.y);
         return;
     }
 
-    printf("<- Einheit %d greift Einheit %d auf (%d, %d) an: %u Schuesse, %u Treffer, %u durch, "
-           "%u Lebenspunkte, %u Mitglieder gefallen%s\n",
-           (int)attacked->entity, (int)attacked->victim,
-           (int)attacked->target.x, (int)attacked->target.y,
-           (unsigned)attacked->shots, (unsigned)attacked->hits, (unsigned)attacked->penetrations,
-           (unsigned)attacked->wounds, (unsigned)attacked->members_killed,
-           attacked->victim_destroyed ? ", Einheit zerstoert" : "");
+    RAD_LogDebug(RAD_UNIT_ATTACKED_LOG_NAME, "<- Einheit %d greift Einheit %d auf (%d, %d) an: %u Schuesse, %u Treffer, %u durch, "
+                 "%u Lebenspunkte, %u Mitglieder gefallen%s",
+                 (int)attacked->entity, (int)attacked->victim,
+                 (int)attacked->target.x, (int)attacked->target.y,
+                 (unsigned)attacked->shots, (unsigned)attacked->hits, (unsigned)attacked->penetrations,
+                 (unsigned)attacked->wounds, (unsigned)attacked->members_killed,
+                 attacked->victim_destroyed ? ", Einheit zerstoert" : "");
     for(uint32_t i = 0; i < attacked->number_of_weapons; ++i)
     {
         const RAD_NetAttackWeapon_t *weapon = &attacked->weapons[i];
-        printf("     Mitglied %u, Waffe %u: %u Schuesse, %u Treffer, %u durch, %u Lebenspunkte, %u gefallen\n",
-               (unsigned)weapon->member, (unsigned)weapon->weapon,
-               (unsigned)weapon->shots, (unsigned)weapon->hits, (unsigned)weapon->penetrations,
-               (unsigned)weapon->wounds, (unsigned)weapon->members_killed);
+        RAD_LogDebug(RAD_UNIT_ATTACKED_LOG_NAME, "<- Einheit %d, Mitglied %u, Waffe %u: %u Schuesse, %u Treffer, %u durch, %u Lebenspunkte, %u gefallen",
+                     (int)attacked->entity, (unsigned)weapon->member, (unsigned)weapon->weapon,
+                     (unsigned)weapon->shots, (unsigned)weapon->hits, (unsigned)weapon->penetrations,
+                     (unsigned)weapon->wounds, (unsigned)weapon->members_killed);
     }
 }

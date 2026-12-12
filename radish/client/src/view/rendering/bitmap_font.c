@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_BITMAP_FONT_LOG_NAME "view/rendering/bitmap_font"
 
 
 ///
@@ -98,14 +102,14 @@ RAD_Font_t* RAD_CreateFont(SDL_Renderer *renderer, const char *fnt_path, int32_t
 {
     if(pixel_size <= 0)
     {
-        printf("RAD_CreateFont %s: Groesse %d\n", fnt_path, (int)pixel_size);
+        RAD_LogError(RAD_BITMAP_FONT_LOG_NAME, "RAD_CreateFont %s: Groesse %d", fnt_path, (int)pixel_size);
         return NULL;
     }
 
     FILE *file = fopen(fnt_path, "r");
     if(file == NULL)
     {
-        printf("RAD_CreateFont %s: nicht lesbar\n", fnt_path);
+        RAD_LogError(RAD_BITMAP_FONT_LOG_NAME, "RAD_CreateFont %s: nicht lesbar", fnt_path);
         return NULL;
     }
 
@@ -122,7 +126,7 @@ RAD_Font_t* RAD_CreateFont(SDL_Renderer *renderer, const char *fnt_path, int32_t
     fclose(file);
     if(!parsed || size <= 0 || font->line_height <= 0 || page[0] == '\0')
     {
-        printf("RAD_CreateFont %s: keine gueltige BMFont-Datei (Textformat)\n", fnt_path);
+        RAD_LogError(RAD_BITMAP_FONT_LOG_NAME, "RAD_CreateFont %s: keine gueltige BMFont-Datei (Textformat)", fnt_path);
         RAD_DestroyFont(&font);
         return NULL;
     }
@@ -137,7 +141,7 @@ RAD_Font_t* RAD_CreateFont(SDL_Renderer *renderer, const char *fnt_path, int32_t
     font->atlas = IMG_LoadTexture(renderer, atlas_path);
     if(font->atlas == NULL)
     {
-        printf("IMG_LoadTexture %s: %s\n", atlas_path, IMG_GetError());
+        RAD_LogError(RAD_BITMAP_FONT_LOG_NAME, "IMG_LoadTexture %s: %s", atlas_path, IMG_GetError());
         free(atlas_path);
         RAD_DestroyFont(&font);
         return NULL;

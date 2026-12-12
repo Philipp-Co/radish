@@ -1,6 +1,9 @@
 #include "common.h"
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_CURRENT_PLAYER_LOG_NAME "io/net_event_handler/current_player"
 
 void RAD_IoNetOnCurrentPlayer(void *user_argument, uint64_t user_id)
 {
@@ -13,8 +16,8 @@ void RAD_IoNetOnCurrentPlayer(void *user_argument, uint64_t user_id)
     // Ereignis kommt auch nach jedem Abgeben, ohne dass jemand gefragt hat.
     if(user_id == 0)
     {
-        printf("<- am Zug = niemand\n");
+        RAD_LogInfo(RAD_CURRENT_PLAYER_LOG_NAME, "<- am Zug = niemand");
         return;
     }
-    printf("<- am Zug = 0x%llx\n", (unsigned long long)user_id);
+    RAD_LogInfo(RAD_CURRENT_PLAYER_LOG_NAME, "<- am Zug = 0x%llx", (unsigned long long)user_id);
 }

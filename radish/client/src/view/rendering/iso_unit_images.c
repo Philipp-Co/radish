@@ -1,9 +1,12 @@
 #include <SDL2/SDL_image.h>
 #include <math.h>
-#include <stdio.h>
 #include <string.h>
 #include <radish/model/unit.h>
 #include <radish/view/rendering/iso_unit_images.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ISO_UNIT_IMAGES_LOG_NAME "view/rendering/iso_unit_images"
 
 _Static_assert(RAD_ISO_UNIT_SPRITE_KEY_MAX == RAD_CLIENT_UNIT_SPRITE_KEY_MAX,
                "Bild-Schluessel in Modell und Bildern gleich gross");
@@ -96,8 +99,8 @@ static void RAD_IsoUnitSlotReleaseTextures(RAD_IsoUnitSlot_t *slot)
 
 static void RAD_IsoUnitReport(const char *key, const char *reason, const char *detail)
 {
-    printf("Bild \"%s\": %s%s%s -- die Einheit wird als Rechteck gezeichnet\n",
-           key, reason, (detail != NULL) ? " " : "", (detail != NULL) ? detail : "");
+    RAD_LogWarning(RAD_ISO_UNIT_IMAGES_LOG_NAME, "Bild \"%s\": %s%s%s -- die Einheit wird als Rechteck gezeichnet",
+                   key, reason, (detail != NULL) ? " " : "", (detail != NULL) ? detail : "");
 }
 
 ///
@@ -215,8 +218,8 @@ static RAD_IsoUnitSprite_t RAD_IsoUnitLoad(const char *key)
     {
         if(!rad_iso_unit_full_reported)
         {
-            printf("Mehr als %d Einheitenbilder -- \"%s\" und alle weiteren werden als Rechteck gezeichnet\n",
-                   RAD_ISO_UNIT_SPRITES_MAX, key);
+            RAD_LogWarning(RAD_ISO_UNIT_IMAGES_LOG_NAME, "Mehr als %d Einheitenbilder -- \"%s\" und alle weiteren werden als Rechteck gezeichnet",
+                           RAD_ISO_UNIT_SPRITES_MAX, key);
             rad_iso_unit_full_reported = true;
         }
         return RAD_ISO_UNIT_SPRITE_NONE;

@@ -12,6 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_VIEW_LOG_NAME "view/view"
 
 
 ///
@@ -251,7 +255,7 @@ RAD_RootView_t* RAD_CreateView(
 
     if(SDL_Init(SDL_INIT_VIDEO) != 0)
     {
-        printf("SDL_Init: %s\n", SDL_GetError());
+        RAD_LogError(RAD_VIEW_LOG_NAME, "SDL_Init: %s", SDL_GetError());
         free(view);
         return NULL;
     }
@@ -260,7 +264,7 @@ RAD_RootView_t* RAD_CreateView(
                                     width, height, SDL_WINDOW_SHOWN);
     if(view->window == NULL)
     {
-        printf("SDL_CreateWindow: %s\n", SDL_GetError());
+        RAD_LogError(RAD_VIEW_LOG_NAME, "SDL_CreateWindow: %s", SDL_GetError());
         RAD_DestroyView(&view);
         return NULL;
     }
@@ -268,7 +272,7 @@ RAD_RootView_t* RAD_CreateView(
     view->renderer = SDL_CreateRenderer(view->window, -1, SDL_RENDERER_ACCELERATED);
     if(view->renderer == NULL)
     {
-        printf("SDL_CreateRenderer: %s\n", SDL_GetError());
+        RAD_LogError(RAD_VIEW_LOG_NAME, "SDL_CreateRenderer: %s", SDL_GetError());
         RAD_DestroyView(&view);
         return NULL;
     }
@@ -292,7 +296,7 @@ RAD_RootView_t* RAD_CreateView(
     view->iso_map_view = RAD_CreateIsoMapView(0, 0, drawable_width, drawable_height, map, world, focus, session);
     if(view->iso_map_view == NULL)
     {
-        printf("Keine IsoMapView\n");
+        RAD_LogError(RAD_VIEW_LOG_NAME, "Keine IsoMapView");
         RAD_DestroyView(&view);
         return NULL;
     }
@@ -309,7 +313,7 @@ RAD_RootView_t* RAD_CreateView(
     );
     if(view->unit_info_view == NULL)
     {
-        printf("Keine UnitInfoView\n");
+        RAD_LogError(RAD_VIEW_LOG_NAME, "Keine UnitInfoView");
         RAD_DestroyView(&view);
         return NULL;
     }
@@ -327,7 +331,7 @@ RAD_RootView_t* RAD_CreateView(
     );
     if(view->end_turn_view == NULL)
     {
-        printf("Keine EndTurnView\n");
+        RAD_LogError(RAD_VIEW_LOG_NAME, "Keine EndTurnView");
         RAD_DestroyView(&view);
         return NULL;
     }
@@ -350,7 +354,7 @@ RAD_RootView_t* RAD_CreateView(
     );
     if(view->debug_view == NULL)
     {
-        printf("Keine DebugView\n");
+        RAD_LogError(RAD_VIEW_LOG_NAME, "Keine DebugView");
         RAD_DestroyView(&view);
         return NULL;
     }
@@ -640,7 +644,7 @@ static bool RAD_ViewCreateGameViews(RAD_RootView_t *view, int32_t drawable_width
     );
     if(!RAD_ViewGameViewsComplete(view))
     {
-        printf("Keine MoveView, AttackView, DeploymentView oder UnitStatusView\n");
+        RAD_LogError(RAD_VIEW_LOG_NAME, "Keine MoveView, AttackView, DeploymentView oder UnitStatusView");
         return false;
     }
     return true;
@@ -671,7 +675,7 @@ static void RAD_ViewOnDeployZoneChanged(void *user_argument, const RAD_ClientWor
     float screen_x = 0.0f, screen_y = 0.0f;
     RAD_IsoMapGridScreen(view->camera_control.map, grid_x, grid_y, &screen_x, &screen_y);
     RAD_CameraControlCenterOn(&view->camera_control, (int32_t)screen_x, (int32_t)screen_y);
-    printf("Kamera auf die Mitte der Aufstellzone (%.1f, %.1f)\n", (double)grid_x, (double)grid_y);
+    RAD_LogDebug(RAD_VIEW_LOG_NAME, "Kamera auf die Mitte der Aufstellzone (%.1f, %.1f)", (double)grid_x, (double)grid_y);
 }
 
 ///
@@ -685,7 +689,7 @@ static void RAD_ViewObserveWorld(RAD_RootView_t *view)
         .deploy_zone_changed = RAD_ViewOnDeployZoneChanged
     }))
     {
-        printf("Welt nicht beobachtbar, die Kamera bleibt am Ursprung\n");
+        RAD_LogWarning(RAD_VIEW_LOG_NAME, "Welt nicht beobachtbar, die Kamera bleibt am Ursprung");
     }
 }
 

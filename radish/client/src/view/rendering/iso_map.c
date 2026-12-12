@@ -3,11 +3,14 @@
 #include <radish/view/rendering/iso_tile.h>
 #include <radish/view/rendering/shapes.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ISO_MAP_LOG_NAME "view/rendering/iso_map"
 
 static int RAD_MapDepthComparator(const void *a, const void *b);
 
@@ -557,7 +560,7 @@ void RAD_IsoMapApplyTile(RAD_IsoMap_t *map, const RAD_ClientTile_t *tile, int32_
 
     if(!RAD_IsoMapInBounds(x, y))
     {
-        printf("IsoMap: Feld (%d,%d) liegt ausserhalb des Rasters\n", (int)x, (int)y);
+        RAD_LogWarning(RAD_ISO_MAP_LOG_NAME, "Feld (%d,%d) liegt ausserhalb des Rasters", (int)x, (int)y);
         return;
     }
 

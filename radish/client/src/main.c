@@ -2,7 +2,6 @@
 #include <emscripten/emscripten.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -21,6 +20,10 @@
 #include <radish/model/world.h>
 #include <radish/view/focus.h>
 #include <radish/view/view.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_CLIENT_LOG_NAME "main"
 
 ///
 /// Die Groesse des Fensters, in Pixeln. Nur hier: niemand sonst im Client
@@ -117,12 +120,12 @@ void RAD_ClientSetPlayerId(const char *identifier)
     const RAD_NetUserId_t id = RAD_NetUserIdFromIdentifier(identifier);
     if(id == RAD_NET_USER_NONE)
     {
-        printf("Keine gueltige Spieler-Kennung: %s\n", identifier ? identifier : "(null)");
+        RAD_LogWarning(RAD_CLIENT_LOG_NAME, "Keine gueltige Spieler-Kennung: %s", identifier ? identifier : "(null)");
         return;
     }
 
     net_session.own_player_id = id;
-    printf("Spieler-Id 0x%llx (%s)\n", (unsigned long long)id, identifier);
+    RAD_LogInfo(RAD_CLIENT_LOG_NAME, "Spieler-Id 0x%llx (%s)", (unsigned long long)id, identifier);
 }
 
 ///
@@ -145,7 +148,7 @@ void RAD_OnMessageReceived(const uint8_t *data, int length)
 
     if(net_inbox == NULL)
     {
-        printf("<- %d Bytes verworfen: noch keine Inbox\n", length);
+        RAD_LogWarning(RAD_CLIENT_LOG_NAME, "<- %d Bytes verworfen: noch keine Inbox", length);
         return;
     }
 
@@ -153,7 +156,7 @@ void RAD_OnMessageReceived(const uint8_t *data, int length)
 
     if(result != RAD_NET_CODEC_OK)
     {
-        printf("<- %d Bytes verworfen: %s\n", length, RAD_NetCodecResultText(result));
+        RAD_LogWarning(RAD_CLIENT_LOG_NAME, "<- %d Bytes verworfen: %s", length, RAD_NetCodecResultText(result));
     }
 }
 
@@ -161,8 +164,8 @@ EMSCRIPTEN_KEEPALIVE
 void zuc_on_connection_state(int state)
 {
     connection_state = (ZucConnectionState)state;
-    printf("%s\n", state == ZUC_STATE_OPEN ? "[Verbindung offen]" :
-                    state == ZUC_STATE_CLOSED ? "[Verbindung getrennt]" : "[Verbinde...]");
+    RAD_LogInfo(RAD_CLIENT_LOG_NAME, "%s", state == ZUC_STATE_OPEN ? "Verbindung offen" :
+                                           state == ZUC_STATE_CLOSED ? "Verbindung getrennt" : "Verbinde...");
 
     // Sobald die Verbindung offen ist, die Welt anfragen -- auch nach einem
     // Neuaufbau, dann braucht der Client den aktuellen Stand. Erst hier und nicht in main(): main() laeuft, bevor die einbettende
@@ -201,7 +204,7 @@ static void RAD_EMCC_OnNewFrame(void)
         const RAD_NetCodecResult_t result = RAD_NetDispatchServerMessage(net_event_manager, net_inbox);
         if(result != RAD_NET_CODEC_OK)
         {
-            printf("<- Nachricht verworfen: %s\n", RAD_NetCodecResultText(result));
+            RAD_LogWarning(RAD_CLIENT_LOG_NAME, "<- Nachricht verworfen: %s", RAD_NetCodecResultText(result));
         }
     }
 
@@ -218,7 +221,10 @@ static void RAD_EMCC_OnNewFrame(void)
 
 int main(void)
 {
-    setvbuf(stdout, NULL, _IOLBF, 0);
+    // Ohne Datei: jede Zeile geht nach stdout, im Browser also in die Konsole.
+    // Die Stufe steht fest auf DEBUG -- im Browser gibt es keine Umgebung, aus der
+    // sie kaeme. Welche Stufe eine Zeile hat, steht in ihr selbst.
+    RAD_LogInitialize(NULL, "client", "debug");
 
     RAD_ClientWorldInit(&world);
 
@@ -226,21 +232,21 @@ int main(void)
     map = RAD_CreateIsoMap();
     if(map == NULL)
     {
-        printf("Keine Iso-Map -- Abbruch.\n");
+        RAD_LogError(RAD_CLIENT_LOG_NAME, "Keine Iso-Map -- Abbruch.");
         return 1;
     }
 
     net_event_manager = RAD_CreateNetEventManager();
     if(net_event_manager == NULL)
     {
-        printf("Kein Net-Event-Manager -- Abbruch.\n");
+        RAD_LogError(RAD_CLIENT_LOG_NAME, "Kein Net-Event-Manager -- Abbruch.");
         return 1;
     }
 
     net_inbox = RAD_CreateIoNetInbox();
     if(net_inbox == NULL)
     {
-        printf("Keine Net-Inbox -- Abbruch.\n");
+        RAD_LogError(RAD_CLIENT_LOG_NAME, "Keine Net-Inbox -- Abbruch.");
         return 1;
     }
 
@@ -282,7 +288,7 @@ int main(void)
     view = RAD_CreateView("Zucchini Client", WINDOW_WIDTH, WINDOW_HEIGHT, FONT_PATH, FONT_SIZE, map, &net_session, &world, &focus);
     if(view == NULL)
     {
-        printf("Keine View -- Abbruch.\n");
+        RAD_LogError(RAD_CLIENT_LOG_NAME, "Keine View -- Abbruch.");
         return 1;
     }
 
@@ -298,7 +304,7 @@ int main(void)
     // (RAD_IsoEffectRandomExplosion) -- je Start anders.
     srand((unsigned)time(NULL));
 
-    printf("Zucchini-Client gestartet.\n");
+    RAD_LogInfo(RAD_CLIENT_LOG_NAME, "Zucchini-Client gestartet.");
 
     emscripten_set_main_loop(RAD_EMCC_OnNewFrame, 0, 1);
 
@@ -312,6 +318,6 @@ int main(void)
     RAD_DestroyNetEventManager(&net_event_manager);
     RAD_DestroyIoNetInbox(&net_inbox);
 
-    printf("Bye Bye!\n");
+    RAD_LogInfo(RAD_CLIENT_LOG_NAME, "Bye Bye!");
     return 0;
 }

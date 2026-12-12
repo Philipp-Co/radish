@@ -1,11 +1,14 @@
 #include <SDL2/SDL_image.h>
 #include <dirent.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <radish/view/rendering/iso_effect_images.h>
 #include <radish/view/rendering/iso_effect_sprite.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ISO_EFFECT_IMAGES_LOG_NAME "view/rendering/iso_effect_images"
 
 ///
 /// Wo die Ordner der Effekte liegen (RAD_IsoEffectSpritePath).
@@ -36,7 +39,7 @@ static char rad_iso_effect_json[RAD_ISO_EFFECT_SPRITE_JSON_MAX + 1];
 
 static void RAD_IsoEffectReport(const char *key, const char *reason, const char *detail)
 {
-    printf("Effekt \"%s\": %s%s%s\n", key, reason, (detail != NULL) ? " " : "", (detail != NULL) ? detail : "");
+    RAD_LogWarning(RAD_ISO_EFFECT_IMAGES_LOG_NAME, "Effekt \"%s\": %s%s%s", key, reason, (detail != NULL) ? " " : "", (detail != NULL) ? detail : "");
 }
 
 static const RAD_IsoEffectSlot_t* RAD_IsoEffectSlot(RAD_IsoEffectSprite_t sprite, RAD_IsoFacing_t facing)
@@ -83,7 +86,7 @@ static int32_t RAD_IsoEffectListKeys(char keys[RAD_ISO_EFFECT_SPRITES][RAD_ISO_E
     DIR *directory = opendir(RAD_ISO_EFFECT_DIRECTORY);
     if(directory == NULL)
     {
-        printf("Keine Effekte: %s fehlt\n", RAD_ISO_EFFECT_DIRECTORY);
+        RAD_LogWarning(RAD_ISO_EFFECT_IMAGES_LOG_NAME, "Keine Effekte: %s fehlt", RAD_ISO_EFFECT_DIRECTORY);
         return 0;
     }
 
@@ -152,8 +155,8 @@ static int32_t RAD_IsoEffectAtlasColumns(const char *key, const RAD_IsoEffectAtl
     const int32_t rows = h / atlas->frame_height;
     if(columns * rows < atlas->first_frame + atlas->frame_count)
     {
-        printf("Effekt \"%s\": Atlas %s hat %d x %d Zellen, %d gebraucht\n", key, atlas->file, (int)columns,
-               (int)rows, (int)(atlas->first_frame + atlas->frame_count));
+        RAD_LogWarning(RAD_ISO_EFFECT_IMAGES_LOG_NAME, "Effekt \"%s\": Atlas %s hat %d x %d Zellen, %d gebraucht", key, atlas->file, (int)columns,
+                       (int)rows, (int)(atlas->first_frame + atlas->frame_count));
         return 0;
     }
     return columns;

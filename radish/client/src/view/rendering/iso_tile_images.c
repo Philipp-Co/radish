@@ -1,9 +1,12 @@
 #include <SDL2/SDL_image.h>
-#include <stdio.h>
 #include <string.h>
 #include <radish/view/rendering/iso_definitions.h>
 #include <radish/view/rendering/iso_tile_images.h>
 #include <radish/view/rendering/iso_tile_sprite.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_ISO_TILE_IMAGES_LOG_NAME "view/rendering/iso_tile_images"
 
 _Static_assert(RAD_ISO_TILE_DECOR_MAX == RAD_ISO_DECOR_PER_TILE,
                "tile.json nennt so viele Dekorationen, wie ein Feld tragen kann");
@@ -59,7 +62,7 @@ static char rad_iso_tile_json[RAD_ISO_TILE_SPRITE_JSON_MAX + 1];
 
 static void RAD_IsoTileReport(const char *key, const char *reason, const char *detail)
 {
-    printf("Tile \"%s\": %s%s%s\n", key, reason, (detail != NULL) ? " " : "", (detail != NULL) ? detail : "");
+    RAD_LogWarning(RAD_ISO_TILE_IMAGES_LOG_NAME, "Tile \"%s\": %s%s%s", key, reason, (detail != NULL) ? " " : "", (detail != NULL) ? detail : "");
 }
 
 ///

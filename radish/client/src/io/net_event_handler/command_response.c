@@ -1,7 +1,10 @@
 #include <radish/io/net_event_handler.h>
 
 #include <emscripten/emscripten.h>
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_COMMAND_RESPONSE_LOG_NAME "io/net_event_handler/command_response"
 
 void RAD_IoNetOnCommandResponse(void *user_argument, const RAD_NetCommandResponse_t *response)
 {
@@ -9,16 +12,16 @@ void RAD_IoNetOnCommandResponse(void *user_argument, const RAD_NetCommandRespons
 
     if(response->sequence == context->session->awaiting_sequence)
     {
-        printf("<- #%llu Antwort: %s (%.1f ms)\n",
-               (unsigned long long)response->sequence,
-               response->success ? "ausgefuehrt" : "abgelehnt",
-               emscripten_get_now() - context->session->last_send_time_ms);
+        RAD_LogInfo(RAD_COMMAND_RESPONSE_LOG_NAME, "<- #%llu Antwort: %s (%.1f ms)",
+                    (unsigned long long)response->sequence,
+                    response->success ? "ausgefuehrt" : "abgelehnt",
+                    emscripten_get_now() - context->session->last_send_time_ms);
     }
     else
     {
-        printf("<- #%llu Antwort: %s\n",
-               (unsigned long long)response->sequence,
-               response->success ? "ausgefuehrt" : "abgelehnt");
+        RAD_LogInfo(RAD_COMMAND_RESPONSE_LOG_NAME, "<- #%llu Antwort: %s",
+                    (unsigned long long)response->sequence,
+                    response->success ? "ausgefuehrt" : "abgelehnt");
     }
 
     // In die Welt traegt die Antwort nichts ein: sie wiederholt den angefragten

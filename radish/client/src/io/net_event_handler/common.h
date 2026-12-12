@@ -9,17 +9,40 @@
 ///
 
 ///
-/// Der Anfang jeder Logzeile einer Discover-Antwort. Ohne eigene Anfrage steht
-/// das dabei, statt einen Ausschnitt zu nennen, nach dem niemand gefragt hat.
+/// Platz fuer den Text aus RAD_IoNetDiscoverAnswerText() samt Null.
 ///
-void RAD_IoNetPrintDiscoverAnswerPrefix(const RAD_IoNetEventHandlerContext_t *context);
+#define RAD_IO_NET_DISCOVER_ANSWER_TEXT_SIZE 96
 
 ///
-/// Die Attribute eines Feldes in einer Form, ohne Zeilenende -- fuer die
-/// Discover-Antwort und die Tile-Ereignisse gleich, damit ein Feld im Log immer
-/// gleich aussieht.
+/// Platz fuer den Text aus RAD_IoNetTileText() samt Null.
 ///
-void RAD_IoNetPrintTile(const RAD_NetTile_t *tile);
+#define RAD_IO_NET_TILE_TEXT_SIZE 192
+
+///
+/// Der Anfang jeder Logzeile einer Discover-Antwort, ohne Doppelpunkt. Ohne
+/// eigene Anfrage steht das dabei, statt einen Ausschnitt zu nennen, nach dem
+/// niemand gefragt hat.
+///
+/// Gibt "out" zurueck, damit es gleich in einer Meldung stehen kann.
+///
+const char *RAD_IoNetDiscoverAnswerText(const RAD_IoNetEventHandlerContext_t *context,
+                                        char out[RAD_IO_NET_DISCOVER_ANSWER_TEXT_SIZE]);
+
+///
+/// Die Attribute eines Feldes in einer Form -- fuer die Discover-Antwort und die
+/// Tile-Ereignisse gleich, damit ein Feld im Log immer gleich aussieht.
+///
+/// Gibt "out" zurueck, damit es gleich in einer Meldung stehen kann.
+///
+const char *RAD_IoNetTileText(const RAD_NetTile_t *tile, char out[RAD_IO_NET_TILE_TEXT_SIZE]);
+
+///
+/// Haengt an den Text in "text" an, was "format" ergibt; was nicht mehr in
+/// "size" Bytes passt, faellt weg. Fuer Meldungen mit einer Liste, die erst
+/// ganz gebaut und dann in einer Zeile gemeldet werden.
+///
+void RAD_IoNetAppendText(char *text, size_t size, const char *format, ...)
+    __attribute__((format(printf, 3, 4)));
 
 ///
 /// Eine Einheit, wie sie der Server schickt (RAD_NetUnit_t), als Einheit des

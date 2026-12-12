@@ -1,6 +1,9 @@
 #include "common.h"
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_UNIT_LOG_NAME "io/net_event_handler/unit"
 
 ///
 /// Eine Einheit, die einem Spieler gehoert, als Antwort auf eine
@@ -20,22 +23,22 @@ void RAD_IoNetOnUnit(void *user_argument, const RAD_NetUnit_t *unit)
                       : (unit->owner == own_player_id)      ? "eigene"
                                                             : "fremde";
 
-    printf("<- Einheit %d \"%s\" (%u Mitglieder) von 0x%llx (%s)%s%s%s%s\n",
-           (int)unit->unit,
-           unit->name,
-           (unsigned)unit->number_of_members,
-           (unsigned long long)unit->owner,
-           whose,
-           unit->deployed ? ", aufgestellt" : "",
-           unit->moved ? ", gezogen" : "",
-           unit->attacked ? ", hat angegriffen" : "",
-           unit->prepared ? ", vorbereitet" : "");
+    RAD_LogDebug(RAD_UNIT_LOG_NAME, "<- Einheit %d \"%s\" (%u Mitglieder) von 0x%llx (%s)%s%s%s%s",
+                 (int)unit->unit,
+                 unit->name,
+                 (unsigned)unit->number_of_members,
+                 (unsigned long long)unit->owner,
+                 whose,
+                 unit->deployed ? ", aufgestellt" : "",
+                 unit->moved ? ", gezogen" : "",
+                 unit->attacked ? ", hat angegriffen" : "",
+                 unit->prepared ? ", vorbereitet" : "");
 
     RAD_ClientUnit_t client_unit;
     RAD_IoNetUnitToClient(unit, &client_unit);
 
     if(!RAD_ClientWorldAddUnit(context->world, &client_unit))
     {
-        printf("   Einheit %d nicht aufgenommen -- ohne Besitzer oder kein Platz mehr\n", (int)unit->unit);
+        RAD_LogWarning(RAD_UNIT_LOG_NAME, "Einheit %d nicht aufgenommen -- ohne Besitzer oder kein Platz mehr", (int)unit->unit);
     }
 }

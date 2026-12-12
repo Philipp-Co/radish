@@ -1,6 +1,12 @@
 #include "common.h"
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_GAME_FINISHED_LOG_NAME "io/net_event_handler/game_finished"
+
+/// Platz fuer Ergebnis und Wertung in der Meldung samt Null; was nicht passt, faellt weg.
+#define RAD_GAME_FINISHED_LOG_TEXT_SIZE 256
 
 void RAD_IoNetOnGameFinished(void *user_argument, const RAD_NetGameFinished_t *finished)
 {
@@ -21,18 +27,19 @@ void RAD_IoNetOnGameFinished(void *user_argument, const RAD_NetGameFinished_t *f
     }
     RAD_ClientWorldSetResult(context->world, &result);
 
+    char text[RAD_GAME_FINISHED_LOG_TEXT_SIZE] = "";
     if(finished->winner == RAD_NET_USER_NONE)
     {
-        printf("<- Spiel beendet: unentschieden");
+        RAD_IoNetAppendText(text, sizeof(text), "unentschieden");
     }
     else
     {
-        printf("<- Spiel beendet: Sieger 0x%llx", (unsigned long long)finished->winner);
+        RAD_IoNetAppendText(text, sizeof(text), "Sieger 0x%llx", (unsigned long long)finished->winner);
     }
-    printf(" (%s)", result.eliminated ? "keine Einheiten mehr" : "nach Punkten");
+    RAD_IoNetAppendText(text, sizeof(text), " (%s)", result.eliminated ? "keine Einheiten mehr" : "nach Punkten");
     for(int32_t i = 0; i < result.number_of_players; ++i)
     {
-        printf(", 0x%llx: %d", (unsigned long long)result.players[i], (int)result.scores[i]);
+        RAD_IoNetAppendText(text, sizeof(text), ", 0x%llx: %d", (unsigned long long)result.players[i], (int)result.scores[i]);
     }
-    printf("\n");
+    RAD_LogInfo(RAD_GAME_FINISHED_LOG_NAME, "<- Spiel beendet: %s", text);
 }

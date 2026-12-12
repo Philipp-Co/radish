@@ -5,7 +5,10 @@
 #include <radish/io/net_transport.h>
 
 #include <emscripten/emscripten.h>
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_END_TURN_LOG_NAME "io/net_request/end_turn"
 
 bool RAD_IoNetRequestEndTurn(RAD_IoNetSession_t *session, const RAD_NetEndTurnRequest_t *request)
 {
@@ -17,7 +20,7 @@ bool RAD_IoNetRequestEndTurn(RAD_IoNetSession_t *session, const RAD_NetEndTurnRe
 
     if(result != RAD_NET_CODEC_OK)
     {
-        printf("Kommando nicht verschickt: %s\n", RAD_NetCodecResultText(result));
+        RAD_LogWarning(RAD_END_TURN_LOG_NAME, "Kommando nicht verschickt: %s", RAD_NetCodecResultText(result));
         return false;
     }
 
@@ -26,6 +29,6 @@ bool RAD_IoNetRequestEndTurn(RAD_IoNetSession_t *session, const RAD_NetEndTurnRe
     session->last_send_time_ms = emscripten_get_now();
     session->awaiting_sequence = request->sequence;
 
-    printf("-> #%llu Zug abgeben\n", (unsigned long long)request->sequence);
+    RAD_LogInfo(RAD_END_TURN_LOG_NAME, "-> #%llu Zug abgeben", (unsigned long long)request->sequence);
     return true;
 }

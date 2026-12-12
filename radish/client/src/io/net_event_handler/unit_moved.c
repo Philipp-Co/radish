@@ -1,6 +1,9 @@
 #include <radish/io/net_event_handler.h>
 
-#include <stdio.h>
+#include <radish/logging/logging.h>
+
+/// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
+#define RAD_UNIT_MOVED_LOG_NAME "io/net_event_handler/unit_moved"
 
 ///
 /// Eine Einheit ist gezogen -- gleich, wessen: ins Log und in die Welt. Das ist
@@ -22,8 +25,8 @@ void RAD_IoNetOnUnitMoved(void *user_argument, const RAD_NetUnitMoved_t *moved)
     // diese Pruefung laese ein anderer Wert ausserhalb von steps_to.
     if((path->number_of_steps < 2) || (path->number_of_steps > RAD_NET_PATH_MAX_STEPS))
     {
-        printf("<- Einheit %d gezogen, aber Weg mit %d Feldern verworfen\n",
-               (int)moved->entity, (int)path->number_of_steps);
+        RAD_LogWarning(RAD_UNIT_MOVED_LOG_NAME, "<- Einheit %d gezogen, aber Weg mit %d Feldern verworfen",
+                       (int)moved->entity, (int)path->number_of_steps);
         return;
     }
 
@@ -34,9 +37,9 @@ void RAD_IoNetOnUnitMoved(void *user_argument, const RAD_NetUnitMoved_t *moved)
         steps[i] = (RAD_ClientPosition_t){ .x = path->steps_to[i].x, .y = path->steps_to[i].y };
     }
 
-    printf("<- Einheit %d gezogen von (%d, %d) nach (%d, %d), %d Schritte\n",
-           (int)moved->entity, (int)steps[0].x, (int)steps[0].y,
-           (int)steps[count - 1].x, (int)steps[count - 1].y, (int)count - 1);
+    RAD_LogDebug(RAD_UNIT_MOVED_LOG_NAME, "<- Einheit %d gezogen von (%d, %d) nach (%d, %d), %d Schritte",
+                 (int)moved->entity, (int)steps[0].x, (int)steps[0].y,
+                 (int)steps[count - 1].x, (int)steps[count - 1].y, (int)count - 1);
 
     RAD_ClientWorldMoveEntity(context->world, moved->entity, steps, count);
 }

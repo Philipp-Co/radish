@@ -50,6 +50,10 @@ eintragen, und in `test/CMakeLists.txt`, wenn ein Test sie braucht.
   `line_of_sight.c` rechnen Regeln aus `radish/game/src/control/` nach (`visibility.c`,
   `attack_unit.c`) — beide Seiten zusammen ändern. Geländewerte (`terrain.c`) kommen vom
   Server, hier stehen nur die Anzeigenamen.
+- **Log** — über `radish_logging` (`docs/logging.md`, Abschnitt Wasm-Client), kein
+  `printf`. Jede Datei, die meldet, legt oben `RAD_<DATEI>_LOG_NAME` fest: ihren Pfad unter
+  `src/` ohne Endung. Eine Meldung ist eine Zeile; was aus Teilen besteht, wird vorher
+  gebaut (`io/net_event_handler/common.h`: `RAD_IoNetAppendText`).
 - **`src/view/`** — SDL2 auf das Canvas. Rendering-Typen `RAD_Iso*`, bewusst getrennt vom
   Modell; je Tile-Typ eine Datei unter `view/rendering/iso_tile/`; Text aus einem
   Bitmap-Atlas (`bitmap_font.c`, kein SDL_ttf).
