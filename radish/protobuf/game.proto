@@ -31,14 +31,12 @@ message NetPlayerScore
 
 // Das Spiel ist vorbei: wer gewonnen hat -- 0 bei einem Unentschieden --, warum,
 // und die Punkte jedes Mitspielers. Danach nimmt der Server kein Kommando mehr
-// an. "reserved" ist das Feld von frueher, als das Ereignis nichts trug; es wird
-// nicht gelesen und bleibt leer.
+// an.
 message NetGameFinishedEvent
 {
-    uint32 reserved = 1;
-    uint64 winner_id = 2;
-    NetGameEndReason reason = 3;
-    repeated NetPlayerScore scores = 4;
+    uint64 winner_id = 1;
+    NetGameEndReason reason = 2;
+    repeated NetPlayerScore scores = 3;
 }
 
 // Die laufende Runde, ab 1, und nach wie vielen gewertet wird (RAD_GameRound,

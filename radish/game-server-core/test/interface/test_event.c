@@ -2,139 +2,18 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <radish/server/interface/message.h>
+#include <radish/server/interface/event.h>
 
-// Der Test baut die Nachrichten selbst, mit dem generierten Code -- so, wie ein
-// Client sie schickt. Die Datei selbst haelt diese Typen nach aussen verborgen
-// (message.h); ein Test sieht sie, weil er die Gegenseite spielt.
+// Der Test sieht den generierten Code, weil er die Gegenseite spielt; die
+// Header von interface/ halten ihn nach aussen verborgen (codec.h).
 #include "message.pb-c.h"
 
 ///
-/// Das Aufstellen auf der Strecke (NetDeployCommand, protobuf/command.proto): aus
-/// einer Nachricht wird ein RAD_CommandDeployUnit_t, und die Antwort traegt es
-/// zurueck.
+/// Die Ereignisse des Spiels als Nachrichten (event.h): ausgepackt mit dem
+/// generierten Code, wie ein Client sie liest.
 ///
 
-/// Packt ein Deploy, wie ein Client es schickt, nach "buffer"; liefert die Laenge.
-static uint16_t packe_deploy(uint8_t *buffer, size_t capacity, uint64_t user, uint32_t unit, uint32_t x, uint32_t y)
-{
-    NetDeployCommand deploy = NET_DEPLOY_COMMAND__INIT;
-    deploy.user_id = user;
-    deploy.unit_id = unit;
-    deploy.x = x;
-    deploy.y = y;
-
-    NetCommandRequest command_request = NET_COMMAND_REQUEST__INIT;
-    command_request.id = 7;
-    command_request.commands_case = NET_COMMAND_REQUEST__COMMANDS_DEPLOY;
-    command_request.deploy = &deploy;
-
-    NetUserRequest request = NET_USER_REQUEST__INIT;
-    request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
-    request.command_request = &command_request;
-
-    const size_t size = net_user_request__get_packed_size(&request);
-    TEST_ASSERT_TRUE(size <= capacity);
-    return (uint16_t)net_user_request__pack(&request, buffer);
-}
-
-void test_message_liest_ein_deploy_kommando(void)
-{
-    uint8_t buffer[256];
-    // Die Id braucht alle 64 Bit -- die gepackte Kennung "aB3xK9pQ".
-    const uint16_t size = packe_deploy(buffer, sizeof(buffer), 0x614233784B397051ull, 3, 4, 5);
-
-    RAD_Command_t command;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseCommandFromMessage(buffer, size, &command));
-
-    TEST_ASSERT_EQUAL_INT(RAD_COMMAND_TYPE_DEPLOY_UNIT, command.header.type);
-    TEST_ASSERT_EQUAL_UINT64(7, command.header.sequence);
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, command.header.user);
-    TEST_ASSERT_EQUAL_INT(3, command.command.deploy_unit.unit);
-    TEST_ASSERT_EQUAL_INT(4, command.command.deploy_unit.x);
-    TEST_ASSERT_EQUAL_INT(5, command.command.deploy_unit.y);
-}
-
-void test_message_lehnt_ein_feld_jenseits_von_int16_ab(void)
-{
-    uint8_t buffer[256];
-    const uint16_t size = packe_deploy(buffer, sizeof(buffer), 1, 3, 40000, 0);
-
-    RAD_Command_t command;
-    memset(&command, 0x5A, sizeof(command));
-    RAD_Command_t vorher = command;
-
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseCommandFromMessage(buffer, size, &command));
-    TEST_ASSERT_EQUAL_MEMORY(&vorher, &command, sizeof(command));
-}
-
-void test_message_packt_die_antwort_auf_ein_deploy(void)
-{
-    RAD_CommandResponse_t response;
-    memset(&response, 0, sizeof(response));
-    response.command.header.type = RAD_COMMAND_TYPE_DEPLOY_UNIT;
-    response.command.header.sequence = 9;
-    response.command.header.user = 0x614233784B397051ull;
-    response.command.command.deploy_unit.unit = 2;
-    response.command.command.deploy_unit.x = 6;
-    response.command.command.deploy_unit.y = 1;
-    response.header = response.command.header;
-
-    uint8_t buffer[256];
-    uint16_t size = 0;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, false, "Feld ist besetzt", buffer, sizeof(buffer), &size));
-
-    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
-    TEST_ASSERT_NOT_NULL(message);
-    TEST_ASSERT_EQUAL_INT(NET_SERVER_MESSAGE__DATA_COMMAND_RESPONSE, message->data_case);
-
-    const NetCommandResponse *command_response = message->command_response;
-    TEST_ASSERT_FALSE(command_response->success);
-    TEST_ASSERT_EQUAL_STRING("Feld ist besetzt", command_response->description);
-
-    const NetCommandRequest *command_request = command_response->command;
-    TEST_ASSERT_EQUAL_UINT32(9, command_request->id);
-    TEST_ASSERT_EQUAL_INT(NET_COMMAND_REQUEST__COMMANDS_DEPLOY, command_request->commands_case);
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, command_request->deploy->user_id);
-    TEST_ASSERT_EQUAL_UINT32(2, command_request->deploy->unit_id);
-    TEST_ASSERT_EQUAL_UINT32(6, command_request->deploy->x);
-    TEST_ASSERT_EQUAL_UINT32(1, command_request->deploy->y);
-
-    net_server_message__free_unpacked(message, NULL);
-}
-
-///
-/// Die Anfrage nach den Reserven (NetDiscoverReserveRequest): erkannt wird sie an
-/// ihrem Zweig, und alles andere ist sie nicht.
-///
-void test_message_erkennt_die_reserve_anfrage(void)
-{
-    NetDiscoverReserveRequest reserve = NET_DISCOVER_RESERVE_REQUEST__INIT;
-    NetUserRequest request = NET_USER_REQUEST__INIT;
-    request.data_case = NET_USER_REQUEST__DATA_DISCOVER_RESERVE_REQUEST;
-    request.discover_reserve_request = &reserve;
-
-    uint8_t buffer[64];
-    TEST_ASSERT_TRUE(net_user_request__get_packed_size(&request) <= sizeof(buffer));
-    const uint16_t size = (uint16_t)net_user_request__pack(&request, buffer);
-
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseDiscoverReserveFromMessage(buffer, size));
-
-    // Fuer die anderen Leser ist sie nichts: weder eine Discover-Anfrage noch ein
-    // Kommando.
-    RAD_DiscoverRequest_t discover;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseDiscoverFromMessage(buffer, size, &discover));
-    RAD_Command_t command;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseCommandFromMessage(buffer, size, &command));
-
-    // Und ein Kommando ist keine Reserve-Anfrage.
-    uint8_t deploy[256];
-    const uint16_t deploy_size = packe_deploy(deploy, sizeof(deploy), 1, 3, 4, 5);
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseDiscoverReserveFromMessage(deploy, deploy_size));
-}
-
-void test_message_packt_eine_einheit_der_reserve(void)
+void test_event_packt_eine_einheit_der_reserve(void)
 {
     RAD_Unit_t unit;
     memset(&unit, 0, sizeof(unit));
@@ -183,7 +62,7 @@ void test_message_packt_eine_einheit_der_reserve(void)
 /// Eine aufgestellte Einheit (NetUnitDeployedEvent): dieselbe Einheit wie in der
 /// Reserve, dazu das Feld, auf dem sie jetzt steht.
 ///
-void test_message_packt_eine_aufgestellte_einheit(void)
+void test_event_packt_eine_aufgestellte_einheit(void)
 {
     RAD_Unit_t unit;
     memset(&unit, 0, sizeof(unit));
@@ -229,148 +108,7 @@ void test_message_packt_eine_aufgestellte_einheit(void)
     TEST_ASSERT_EQUAL_UINT16(0, size);
 }
 
-///
-/// Der Absender vor der Nutzlast (RAD_ParseSenderFromMessage): 8 Byte Big-Endian,
-/// vom Backend gesetzt, und dahinter die NetUserRequest.
-///
-void test_message_trennt_den_absender_ab(void)
-{
-    uint8_t buffer[256];
-    // Wie das Backend sie baut: erst die Spieler-Id, dann was der Client schickte.
-    const uint8_t id[8] = { 0x61, 0x42, 0x33, 0x78, 0x4B, 0x39, 0x70, 0x51 };
-    memcpy(buffer, id, sizeof(id));
-    // Im Kommando steht ein anderer Absender -- er zaehlt nicht.
-    const uint16_t size = packe_deploy(buffer + 8, sizeof(buffer) - 8, 0x1, 3, 4, 5);
-
-    RAD_UserId_t sender = RAD_USER_NONE;
-    const uint8_t *payload = NULL;
-    uint16_t payload_size = 0;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_ParseSenderFromMessage(buffer, (uint16_t)(size + 8), &sender, &payload, &payload_size));
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, sender);
-    TEST_ASSERT_EQUAL_PTR(buffer + 8, payload);
-    TEST_ASSERT_EQUAL_UINT16(size, payload_size);
-
-    // Die Nutzlast ist die Anfrage des Clients, unveraendert lesbar.
-    RAD_Command_t command;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseCommandFromMessage(payload, payload_size, &command));
-    TEST_ASSERT_EQUAL_INT(RAD_COMMAND_TYPE_DEPLOY_UNIT, command.header.type);
-
-    // Genau 8 Byte sind ein Absender ohne Nutzlast; weniger sind keiner.
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseSenderFromMessage(buffer, 8, &sender, &payload, &payload_size));
-    TEST_ASSERT_EQUAL_UINT16(0, payload_size);
-
-    sender = 42;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_NO_SENDER, RAD_ParseSenderFromMessage(buffer, 7, &sender, &payload, &payload_size));
-    TEST_ASSERT_EQUAL_UINT64(42, sender);
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_NO_SENDER, RAD_ParseSenderFromMessage(NULL, 16, &sender, &payload, &payload_size));
-}
-
-///
-/// Die Reserve-Anfrage, wie ein Client sie schickt: genau die zwei Bytes 1A 00
-/// (Feld 3 der NetUserRequest, eingebettet und leer). Auszupacken ohne undefiniertes
-/// Verhalten -- unter UBSan geprueft --, weil NetDiscoverReserveRequest ein Feld hat
-/// (protobuf/discover.proto).
-///
-void test_message_liest_die_leere_reserve_anfrage(void)
-{
-    const uint8_t request[] = { 0x1A, 0x00 };
-
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseDiscoverReserveFromMessage(request, sizeof(request)));
-
-    RAD_DiscoverRequest_t discover;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE,
-        RAD_ParseDiscoverFromMessage(request, sizeof(request), &discover));
-}
-
-///
-/// Das Abgeben auf der Strecke (NetEndTurnCommand): nur ein Kopf, hin wie
-/// zurueck.
-///
-void test_message_liest_ein_end_turn_kommando(void)
-{
-    NetEndTurnCommand end_turn = NET_END_TURN_COMMAND__INIT;
-    end_turn.user_id = 0x614233784B397051ull;
-
-    NetCommandRequest command_request = NET_COMMAND_REQUEST__INIT;
-    command_request.id = 11;
-    command_request.commands_case = NET_COMMAND_REQUEST__COMMANDS_END_TURN;
-    command_request.end_turn = &end_turn;
-
-    NetUserRequest request = NET_USER_REQUEST__INIT;
-    request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
-    request.command_request = &command_request;
-
-    uint8_t buffer[64];
-    TEST_ASSERT_TRUE(net_user_request__get_packed_size(&request) <= sizeof(buffer));
-    const uint16_t size = (uint16_t)net_user_request__pack(&request, buffer);
-
-    RAD_Command_t command;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseCommandFromMessage(buffer, size, &command));
-    TEST_ASSERT_EQUAL_INT(RAD_COMMAND_TYPE_END_TURN, command.header.type);
-    TEST_ASSERT_EQUAL_UINT64(11, command.header.sequence);
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, command.header.user);
-}
-
-void test_message_packt_die_antwort_auf_ein_end_turn(void)
-{
-    RAD_CommandResponse_t response;
-    memset(&response, 0, sizeof(response));
-    response.command.header.type = RAD_COMMAND_TYPE_END_TURN;
-    response.command.header.sequence = 12;
-    response.command.header.user = 0x614233784B397051ull;
-    response.header = response.command.header;
-
-    uint8_t buffer[256];
-    uint16_t size = 0;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", buffer, sizeof(buffer), &size));
-
-    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
-    TEST_ASSERT_NOT_NULL(message);
-    TEST_ASSERT_EQUAL_INT(NET_SERVER_MESSAGE__DATA_COMMAND_RESPONSE, message->data_case);
-
-    const NetCommandResponse *command_response = message->command_response;
-    TEST_ASSERT_TRUE(command_response->success);
-
-    const NetCommandRequest *command_request = command_response->command;
-    TEST_ASSERT_EQUAL_UINT32(12, command_request->id);
-    TEST_ASSERT_EQUAL_INT(NET_COMMAND_REQUEST__COMMANDS_END_TURN, command_request->commands_case);
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, command_request->end_turn->user_id);
-
-    net_server_message__free_unpacked(message, NULL);
-}
-
-///
-/// Die Anfrage nach allen Einheiten (NetDiscoverUnitsRequest): erkannt an ihrem
-/// Zweig, und weder Reserve-Anfrage noch Kommando.
-///
-void test_message_erkennt_die_einheiten_anfrage(void)
-{
-    NetDiscoverUnitsRequest units = NET_DISCOVER_UNITS_REQUEST__INIT;
-    NetUserRequest request = NET_USER_REQUEST__INIT;
-    request.data_case = NET_USER_REQUEST__DATA_DISCOVER_UNITS_REQUEST;
-    request.discover_units_request = &units;
-
-    uint8_t buffer[64];
-    TEST_ASSERT_TRUE(net_user_request__get_packed_size(&request) <= sizeof(buffer));
-    const uint16_t size = (uint16_t)net_user_request__pack(&request, buffer);
-
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseDiscoverUnitsFromMessage(buffer, size));
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseDiscoverReserveFromMessage(buffer, size));
-    RAD_Command_t command;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseCommandFromMessage(buffer, size, &command));
-
-    // Und eine Reserve-Anfrage ist keine Einheiten-Anfrage.
-    NetDiscoverReserveRequest reserve = NET_DISCOVER_RESERVE_REQUEST__INIT;
-    NetUserRequest reserve_request = NET_USER_REQUEST__INIT;
-    reserve_request.data_case = NET_USER_REQUEST__DATA_DISCOVER_RESERVE_REQUEST;
-    reserve_request.discover_reserve_request = &reserve;
-    const uint16_t reserve_size = (uint16_t)net_user_request__pack(&reserve_request, buffer);
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseDiscoverUnitsFromMessage(buffer, reserve_size));
-}
-
-void test_message_packt_eine_einheit(void)
+void test_event_packt_eine_einheit(void)
 {
     RAD_Unit_t unit;
     memset(&unit, 0, sizeof(unit));
@@ -408,7 +146,7 @@ void test_message_packt_eine_einheit(void)
 /// Die Einheit vollstaendig (NetUnit mit Mitgliedern und Waffen): alles, was
 /// sie ausmacht, kommt in der einen Nachricht an.
 ///
-void test_message_packt_die_ganze_einheit(void)
+void test_event_packt_die_ganze_einheit(void)
 {
     RAD_Unit_t unit;
     memset(&unit, 0, sizeof(unit));
@@ -501,106 +239,11 @@ void test_message_packt_die_ganze_einheit(void)
 }
 
 ///
-/// Der Angriff auf der Strecke (NetAttackCommand, protobuf/command.proto): aus
-/// einer Nachricht wird ein RAD_CommandAttack_t mit Zielfeld, und die Antwort
-/// traegt es zurueck.
-///
-
-/// Packt einen Angriff, wie ein Client ihn schickt, nach "buffer"; liefert die Laenge.
-static uint16_t packe_angriff(uint8_t *buffer, size_t capacity, uint64_t user, uint32_t unit, uint32_t x, uint32_t y)
-{
-    NetAttackCommand attack = NET_ATTACK_COMMAND__INIT;
-    attack.user_id = user;
-    attack.unit_id = unit;
-    attack.x = x;
-    attack.y = y;
-
-    NetCommandRequest command_request = NET_COMMAND_REQUEST__INIT;
-    command_request.id = 11;
-    command_request.commands_case = NET_COMMAND_REQUEST__COMMANDS_ATTACK;
-    command_request.attack = &attack;
-
-    NetUserRequest request = NET_USER_REQUEST__INIT;
-    request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
-    request.command_request = &command_request;
-
-    const size_t size = net_user_request__get_packed_size(&request);
-    TEST_ASSERT_TRUE(size <= capacity);
-    return (uint16_t)net_user_request__pack(&request, buffer);
-}
-
-void test_message_liest_ein_attack_kommando(void)
-{
-    uint8_t buffer[256];
-    const uint16_t size = packe_angriff(buffer, sizeof(buffer), 0x614233784B397051ull, 3, 6, 2);
-
-    RAD_Command_t command;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseCommandFromMessage(buffer, size, &command));
-
-    TEST_ASSERT_EQUAL_INT(RAD_COMMAND_TYPE_ATTACK, command.header.type);
-    TEST_ASSERT_EQUAL_UINT64(11, command.header.sequence);
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, command.header.user);
-    TEST_ASSERT_EQUAL_INT(3, command.command.attack.unit);
-    TEST_ASSERT_EQUAL_INT(6, command.command.attack.x);
-    TEST_ASSERT_EQUAL_INT(2, command.command.attack.y);
-}
-
-void test_message_lehnt_ein_angriffsziel_jenseits_von_int16_ab(void)
-{
-    uint8_t buffer[256];
-    const uint16_t size = packe_angriff(buffer, sizeof(buffer), 1, 3, 0, 40000);
-
-    RAD_Command_t command;
-    memset(&command, 0x5A, sizeof(command));
-    RAD_Command_t vorher = command;
-
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE, RAD_ParseCommandFromMessage(buffer, size, &command));
-    TEST_ASSERT_EQUAL_MEMORY(&vorher, &command, sizeof(command));
-}
-
-void test_message_packt_die_antwort_auf_ein_attack(void)
-{
-    RAD_CommandResponse_t response;
-    memset(&response, 0, sizeof(response));
-    response.command.header.type = RAD_COMMAND_TYPE_ATTACK;
-    response.command.header.sequence = 12;
-    response.command.header.user = 0x614233784B397051ull;
-    response.command.command.attack.unit = 4;
-    response.command.command.attack.x = 5;
-    response.command.command.attack.y = 7;
-    response.header = response.command.header;
-
-    uint8_t buffer[256];
-    uint16_t size = 0;
-    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, false, "Einheit hat in diesem Zug schon angegriffen",
-                                              buffer, sizeof(buffer), &size));
-
-    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
-    TEST_ASSERT_NOT_NULL(message);
-    TEST_ASSERT_EQUAL_INT(NET_SERVER_MESSAGE__DATA_COMMAND_RESPONSE, message->data_case);
-
-    const NetCommandResponse *command_response = message->command_response;
-    TEST_ASSERT_FALSE(command_response->success);
-    TEST_ASSERT_EQUAL_STRING("Einheit hat in diesem Zug schon angegriffen", command_response->description);
-
-    const NetCommandRequest *command_request = command_response->command;
-    TEST_ASSERT_EQUAL_UINT32(12, command_request->id);
-    TEST_ASSERT_EQUAL_INT(NET_COMMAND_REQUEST__COMMANDS_ATTACK, command_request->commands_case);
-    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, command_request->attack->user_id);
-    TEST_ASSERT_EQUAL_UINT32(4, command_request->attack->unit_id);
-    TEST_ASSERT_EQUAL_UINT32(5, command_request->attack->x);
-    TEST_ASSERT_EQUAL_UINT32(7, command_request->attack->y);
-
-    net_server_message__free_unpacked(message, NULL);
-}
-
-///
 /// Ein Zug als Ereignis (NetUnitMovedEvent): die Id der Einheit und der Weg,
 /// den sie wirklich gegangen ist, Feld fuer Feld. Unter zwei Feldern ist es
 /// kein Zug.
 ///
-void test_message_packt_einen_zug(void)
+void test_event_packt_einen_zug(void)
 {
     const RAD_Path_t weg = {
         .steps_to = { { .x = 2, .y = 3 }, { .x = 3, .y = 3 }, { .x = 3, .y = 4 } },
@@ -639,7 +282,7 @@ void test_message_packt_einen_zug(void)
 /// Ein Angriff als Ereignis (NetUnitAttackedEvent): wer, auf welches Feld und
 /// was er bewirkt hat.
 ///
-void test_message_packt_einen_angriff(void)
+void test_event_packt_einen_angriff(void)
 {
     const RAD_AttackResult_t result = {
         .attacker = 7, .target = 9, .x = 4, .y = 6,
@@ -677,7 +320,7 @@ void test_message_packt_einen_angriff(void)
 /// Die Eintraege je Waffe (NetAttackWeaponResult) gehen mit, in ihrer
 /// Reihenfolge und mit Mitglied und Waffe als Indizes.
 ///
-void test_message_packt_einen_angriff_je_waffe(void)
+void test_event_packt_einen_angriff_je_waffe(void)
 {
     const RAD_AttackResult_t result = {
         .attacker = 7, .target = 9, .x = 4, .y = 6,
@@ -719,7 +362,7 @@ void test_message_packt_einen_angriff_je_waffe(void)
 /// Passt der Angriff mit allen Eintraegen je Waffe nicht in die Nachricht, geht
 /// er ohne sie hinaus -- die Zaehler des ganzen Angriffs kommen immer an.
 ///
-void test_message_packt_einen_zu_grossen_angriff_ohne_waffen(void)
+void test_event_packt_einen_zu_grossen_angriff_ohne_waffen(void)
 {
     RAD_AttackResult_t result = {
         .attacker = 7, .target = 9, .x = 4, .y = 6,
@@ -753,7 +396,7 @@ void test_message_packt_einen_zu_grossen_angriff_ohne_waffen(void)
 /// Ein Angriff ins Leere: ohne Ziel, und die Id bleibt 0 statt eines
 /// umgedeuteten RAD_UNIT_NONE.
 ///
-void test_message_packt_einen_angriff_ohne_ziel(void)
+void test_event_packt_einen_angriff_ohne_ziel(void)
 {
     const RAD_AttackResult_t result = { .attacker = 7, .target = RAD_UNIT_NONE, .x = 4, .y = 6 };
 
@@ -776,7 +419,7 @@ void test_message_packt_einen_angriff_ohne_ziel(void)
 /// Eine zerstoerte Einheit als Ereignis (NetUnitDestroyedEvent): ihre Id und das
 /// Feld, auf dem sie stand.
 ///
-void test_message_packt_eine_zerstoerung(void)
+void test_event_packt_eine_zerstoerung(void)
 {
     uint8_t buffer[256];
     uint16_t size = 0;
@@ -799,7 +442,7 @@ void test_message_packt_eine_zerstoerung(void)
 /// Die Aufstellzone als Ereignis (NetDeployZoneEvent): wem sie gehoert, ungekuerzt
 /// als uint64, und ihr Rechteck mit beiden Ecken.
 ///
-void test_message_packt_eine_aufstellzone(void)
+void test_event_packt_eine_aufstellzone(void)
 {
     uint8_t buffer[256];
     uint16_t size = 0;
@@ -832,7 +475,7 @@ void test_message_packt_eine_aufstellzone(void)
 ///
 /// Die Runde als Ereignis (NetRoundEvent): die laufende und wie viele es gibt.
 ///
-void test_message_packt_die_runde(void)
+void test_event_packt_die_runde(void)
 {
     uint8_t buffer[256];
     uint16_t size = 0;
@@ -850,7 +493,7 @@ void test_message_packt_die_runde(void)
 /// Das Ende als Ereignis (NetGameFinishedEvent): Sieger, Grund und die Punkte
 /// jedes Mitspielers -- und ein Unentschieden ohne Sieger.
 ///
-void test_message_packt_das_ende(void)
+void test_event_packt_das_ende(void)
 {
     uint8_t buffer[256];
     uint16_t size = 0;
@@ -887,7 +530,7 @@ void test_message_packt_das_ende(void)
 ///
 /// Ein Siegfeld geht als NetTile.victory hinaus, ein gewoehnliches Feld ohne.
 ///
-void test_message_packt_das_siegfeld(void)
+void test_event_packt_das_siegfeld(void)
 {
     const RAD_Tile_t tiles[2] = {
         { .x = 3, .y = 1, .z = 0, .type = RAD_TILE_TYPE_GROUND, .unit = RAD_UNIT_NONE, .victory = true },
@@ -909,7 +552,7 @@ void test_message_packt_das_siegfeld(void)
 /// Das Gelaende eines Feldes geht mit: MV mit Vorzeichen, CV, unbegehbar und
 /// sichtblockierend.
 ///
-void test_message_packt_das_gelaende(void)
+void test_event_packt_das_gelaende(void)
 {
     const RAD_Tile_t tiles[2] = {
         { .x = 0, .y = 0, .type = RAD_TILE_TYPE_FOREST, .unit = RAD_UNIT_NONE,
@@ -937,7 +580,7 @@ void test_message_packt_das_gelaende(void)
 /// Eine Einheit kommt in Sicht (NetUnitSightedEvent): ganz, mit ihrer Sichtweite,
 /// und dem Feld, auf dem sie steht.
 ///
-void test_message_packt_eine_einheit_in_sicht(void)
+void test_event_packt_eine_einheit_in_sicht(void)
 {
     RAD_Unit_t unit;
     memset(&unit, 0, sizeof(unit));
@@ -976,7 +619,7 @@ void test_message_packt_eine_einheit_in_sicht(void)
 /// Eine Einheit verschwindet aus der Sicht (NetUnitLostEvent): ihre Id und das
 /// Feld, auf dem sie zuletzt zu sehen war.
 ///
-void test_message_packt_eine_einheit_aus_der_sicht(void)
+void test_event_packt_eine_einheit_aus_der_sicht(void)
 {
     uint8_t buffer[64];
     uint16_t size = 0;
@@ -997,7 +640,7 @@ void test_message_packt_eine_einheit_aus_der_sicht(void)
 /// Ein Angriff, dessen Schuetzen der Empfaenger nicht sieht: die Id ist
 /// RAD_UNIT_NONE als uint32 -- zurueck gewandelt wieder -1 (game.proto).
 ///
-void test_message_packt_einen_angriff_ohne_schuetzen(void)
+void test_event_packt_einen_angriff_ohne_schuetzen(void)
 {
     const RAD_AttackResult_t result = { .attacker = RAD_UNIT_NONE, .target = 9, .x = 4, .y = 6, .shots = 3 };
 
@@ -1014,4 +657,179 @@ void test_message_packt_einen_angriff_ohne_schuetzen(void)
     TEST_ASSERT_TRUE(angriff->has_target);
     TEST_ASSERT_EQUAL_UINT32(9, angriff->target_id);
     net_server_message__free_unpacked(message, NULL);
+}
+
+///
+/// Wer am Zug ist (NetCurrentPlayerEvent): die Id ungekuerzt als uint64, auch
+/// RAD_USER_NONE, wenn niemand dran ist.
+///
+void test_event_packt_den_spieler_am_zug(void)
+{
+    uint8_t buffer[64];
+    uint16_t size = 0;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializeCurrentPlayerEventToMessage(0x614233784B397051ull, buffer, sizeof(buffer), &size));
+
+    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_INT(NET_SERVER_MESSAGE__DATA_EVENT, message->data_case);
+    TEST_ASSERT_EQUAL_INT(NET_EVENT__EVENT_GAME, message->event->event_case);
+    TEST_ASSERT_EQUAL_INT(NET_GAME_EVENT__EVENT_CURRENT_PLAYER, message->event->game->event_case);
+    TEST_ASSERT_EQUAL_UINT64(0x614233784B397051ull, message->event->game->current_player->user_id);
+    net_server_message__free_unpacked(message, NULL);
+
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializeCurrentPlayerEventToMessage(RAD_USER_NONE, buffer, sizeof(buffer), &size));
+    message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_UINT64(RAD_USER_NONE, message->event->game->current_player->user_id);
+    net_server_message__free_unpacked(message, NULL);
+
+    uint8_t klein[2];
+    size = 0;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL,
+        RAD_SerializeCurrentPlayerEventToMessage(0x614233784B397051ull, klein, sizeof(klein), &size));
+    TEST_ASSERT_EQUAL_UINT16(0, size);
+}
+
+///
+/// Die Mitspieler (NetPlayersEvent): in Zugreihenfolge, und keiner ist auch eine
+/// Antwort.
+///
+void test_event_packt_die_mitspieler(void)
+{
+    const RAD_UserId_t users[3] = { 0x614233784B397051ull, 0x0815, 0x1122334455667788ull };
+
+    uint8_t buffer[128];
+    uint16_t size = 0;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializePlayersEventToMessage(users, 3, buffer, sizeof(buffer), &size));
+
+    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_INT(NET_GAME_EVENT__EVENT_PLAYERS, message->event->game->event_case);
+    const NetPlayersEvent *players = message->event->game->players;
+    TEST_ASSERT_EQUAL_size_t(3, players->n_user_ids);
+    TEST_ASSERT_EQUAL_UINT64(users[0], players->user_ids[0]);
+    TEST_ASSERT_EQUAL_UINT64(users[1], players->user_ids[1]);
+    TEST_ASSERT_EQUAL_UINT64(users[2], players->user_ids[2]);
+    net_server_message__free_unpacked(message, NULL);
+
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializePlayersEventToMessage(NULL, 0, buffer, sizeof(buffer), &size));
+    message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_INT(NET_GAME_EVENT__EVENT_PLAYERS, message->event->game->event_case);
+    TEST_ASSERT_EQUAL_size_t(0, message->event->game->players->n_user_ids);
+    net_server_message__free_unpacked(message, NULL);
+}
+
+///
+/// Die Groesse der Welt (NetWorldSizeEvent): Breite und Hoehe in Feldern.
+///
+void test_event_packt_die_weltgroesse(void)
+{
+    uint8_t buffer[64];
+    uint16_t size = 0;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_SerializeWorldSizeEventToMessage(40, 25, buffer, sizeof(buffer), &size));
+
+    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_INT(NET_GAME_EVENT__EVENT_WORLD_SIZE, message->event->game->event_case);
+    TEST_ASSERT_EQUAL_UINT32(40, message->event->game->world_size->width);
+    TEST_ASSERT_EQUAL_UINT32(25, message->event->game->world_size->height);
+    net_server_message__free_unpacked(message, NULL);
+}
+
+///
+/// Eine negative Koordinate geht nicht hinaus: weder riesig als uint32 noch als
+/// ein anderes, echtes Feld. Geschrieben wird dann nichts.
+///
+void test_event_lehnt_negative_koordinaten_ab(void)
+{
+    RAD_Unit_t unit;
+    memset(&unit, 0, sizeof(unit));
+    unit.id = 3;
+    strcpy(unit.name, "Trupp");
+
+    uint8_t buffer[1024];
+    uint16_t size = 0;
+
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeUnitDeployedEventToMessage(&unit, -1, 2, buffer, sizeof(buffer), &size));
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeUnitDestroyedEventToMessage(3, 2, -1, buffer, sizeof(buffer), &size));
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeUnitSightedEventToMessage(&unit, -5, -5, buffer, sizeof(buffer), &size));
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeUnitLostEventToMessage(3, 0, -2, buffer, sizeof(buffer), &size));
+
+    const RAD_AttackResult_t angriff = { .attacker = 3, .target = RAD_UNIT_NONE, .x = -1, .y = 4 };
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeUnitAttackedEventToMessage(&angriff, buffer, sizeof(buffer), &size));
+
+    const RAD_Path_t weg = {
+        .steps_to = { { .x = 1, .y = 1 }, { .x = 0, .y = 1 }, { .x = -1, .y = 1 } },
+        .number_of_steps = 3
+    };
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeUnitMovedEventToMessage(3, &weg, buffer, sizeof(buffer), &size));
+
+    const RAD_Tile_t links = { .x = -1, .y = 0, .type = RAD_TILE_TYPE_GROUND, .unit = RAD_UNIT_NONE };
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeTilesEventToMessage(&links, 1, buffer, sizeof(buffer), &size));
+    const RAD_Tile_t tief = { .x = 0, .y = 0, .z = -1, .type = RAD_TILE_TYPE_GROUND, .unit = RAD_UNIT_NONE };
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeTilesEventToMessage(&tief, 1, buffer, sizeof(buffer), &size));
+
+    TEST_ASSERT_EQUAL_UINT16(0, size);
+
+    // Die Ecke (0, 0) ist ein Feld wie jedes andere.
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializeUnitLostEventToMessage(3, 0, 0, buffer, sizeof(buffer), &size));
+}
+
+///
+/// Mehr Felder oder Spieler, als ein Ereignis traegt, werden abgelehnt; genau so
+/// viele gehen noch.
+///
+void test_event_lehnt_zu_viele_felder_und_spieler_ab(void)
+{
+    RAD_Tile_t tiles[RAD_NET_MAX_TILES_PER_EVENT + 1];
+    memset(tiles, 0, sizeof(tiles));
+    for(int32_t i = 0; i < RAD_NET_MAX_TILES_PER_EVENT + 1; ++i)
+    {
+        tiles[i].x = i;
+        tiles[i].type = RAD_TILE_TYPE_GROUND;
+        tiles[i].unit = RAD_UNIT_NONE;
+    }
+
+    uint8_t buffer[4096];
+    uint16_t size = 0;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeTilesEventToMessage(tiles, RAD_NET_MAX_TILES_PER_EVENT + 1, buffer, sizeof(buffer), &size));
+    TEST_ASSERT_EQUAL_UINT16(0, size);
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializeTilesEventToMessage(tiles, RAD_NET_MAX_TILES_PER_EVENT, buffer, sizeof(buffer), &size));
+
+    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_size_t(RAD_NET_MAX_TILES_PER_EVENT, message->event->game->tiles->n_tiles);
+    net_server_message__free_unpacked(message, NULL);
+
+    RAD_UserId_t users[RAD_NET_MAX_PLAYERS_PER_EVENT + 1];
+    int32_t scores[RAD_NET_MAX_PLAYERS_PER_EVENT + 1];
+    for(int32_t i = 0; i < RAD_NET_MAX_PLAYERS_PER_EVENT + 1; ++i)
+    {
+        users[i] = (RAD_UserId_t)(i + 1);
+        scores[i] = i;
+    }
+    size = 0;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_OUT_OF_RANGE,
+        RAD_SerializeGameFinishedEventToMessage(users[0], RAD_GAME_END_ROUNDS, users, scores,
+                                                RAD_NET_MAX_PLAYERS_PER_EVENT + 1, buffer, sizeof(buffer), &size));
+    TEST_ASSERT_EQUAL_UINT16(0, size);
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
+        RAD_SerializeGameFinishedEventToMessage(users[0], RAD_GAME_END_ROUNDS, users, scores,
+                                                RAD_NET_MAX_PLAYERS_PER_EVENT, buffer, sizeof(buffer), &size));
 }

@@ -34,14 +34,20 @@ target_compile_definitions(test_server_control PRIVATE
 
 add_test(NAME server_control COMMAND test_server_control)
 
-# Die Aussengrenze: message.c gegen den generierten Code aus protobuf/*.proto. Der
-# Test baut die Nachrichten selbst und sieht dafuer radish_protobuf -- message.h
-# zeigt die generierten Typen nach aussen nicht.
+# Die Aussengrenze: interface/ gegen den generierten Code aus protobuf/*.proto. Der
+# Test baut die Nachrichten selbst und sieht dafuer radish_protobuf -- die Header
+# von interface/ zeigen die generierten Typen nach aussen nicht.
 add_executable(test_server_interface
     interface/main.c
-    interface/test_message.c
+    interface/test_codec.c
+    interface/test_request.c
+    interface/test_response.c
+    interface/test_event.c
     interface/test_game_report.c
-    ${RAD_SERVER_SOURCE_DIR}/interface/message.c
+    ${RAD_SERVER_SOURCE_DIR}/interface/codec.c
+    ${RAD_SERVER_SOURCE_DIR}/interface/request.c
+    ${RAD_SERVER_SOURCE_DIR}/interface/response.c
+    ${RAD_SERVER_SOURCE_DIR}/interface/event.c
     ${RAD_SERVER_SOURCE_DIR}/interface/game_report.c
 )
 target_include_directories(test_server_interface PRIVATE ${RAD_SERVER_SOURCE_DIR}/include)

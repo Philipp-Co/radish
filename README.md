@@ -236,7 +236,7 @@ etwas einbindet:
 
 ```c
 #include <radish/view/rendering/iso_map.h>      // client/src/include/
-#include <radish/server/interface/message.h>    // game-server-core/src/include/
+#include <radish/server/interface/request.h>    // game-server-core/src/include/
 ```
 
 ### `game-server-core/`
@@ -266,13 +266,18 @@ Nachricht ──►│ interface/ │──► RAD_Command_t ──►│ contro
 Nachricht ◄──│            │◄── RAD_CommandResponse_t ◄──────┘
 ```
 
-**`src/interface/`**
-([message.h](radish/game-server-core/src/include/radish/server/interface/message.h))
-ist die Außengrenze: aus einer Nachricht wird ein Kommando oder eine
-Discover-Anfrage, aus einer Antwort oder einem Ereignis wieder eine Nachricht. Das
+**`src/interface/`** ist die Außengrenze: aus einer Nachricht wird ein Kommando oder
+eine Discover-Anfrage
+([request.h](radish/game-server-core/src/include/radish/server/interface/request.h)),
+aus einer Antwort
+([response.h](radish/game-server-core/src/include/radish/server/interface/response.h))
+oder einem Ereignis
+([event.h](radish/game-server-core/src/include/radish/server/interface/event.h)) wieder
+eine Nachricht; das gemeinsame Ergebnis steht in
+[codec.h](radish/game-server-core/src/include/radish/server/interface/codec.h). Das
 Modul kennt Zucchini nicht — es bekommt einen Bytebereich und schreibt in einen, ist
 also ohne Shared Memory prüfbar —, und es ändert nie einen Spielzustand. Die
-generierten protobuf-c-Typen bleiben auf `message.c` beschränkt; Aufrufer sehen nur
+generierten protobuf-c-Typen bleiben in den `.c`-Dateien von `interface/`; Aufrufer sehen nur
 `RAD_Command_t` und `RAD_CommandResponse_t` aus `game/`. Daneben liegt
 [game_report.h](radish/game-server-core/src/include/radish/server/interface/game_report.h),
 das das Spielende über `RADISH_GAME_FINISHED_COMMAND` meldet.

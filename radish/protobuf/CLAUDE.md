@@ -14,7 +14,9 @@ Backend reicht die Bytes nur durch und parst sie nicht.
 - `command.proto`, `discover.proto`, `game.proto`, `tile.proto` — die Inhalte.
 
 Die generierten Typen (`NetXxx`, `*.pb-c.h`) werden nur an zwei Stellen eingebunden:
-`radish/client/src/io/net_codec.c` und `radish/game-server-core/src/interface/message.c`.
+`radish/client/src/io/net_codec.c` und die `.c`-Dateien unter
+`radish/game-server-core/src/interface/` (`request.c`, `response.c`, `event.c`, `codec.c`
+über den privaten `codec_internal.h`).
 Überall sonst gibt es nur die eigenen Typen der beiden Seiten.
 
 ## Regeln
@@ -36,8 +38,9 @@ Die generierten Typen (`NetXxx`, `*.pb-c.h`) werden nur an zwei Stellen eingebun
 Die Kette läuft durch beide Programme:
 
 1. `.proto` hier.
-2. Server: Packen/Entpacken in `game-server-core/src/interface/message.c` (+ Test in
-   `game-server-core/test/interface/test_message.c`), Senden in
+2. Server: Entpacken in `game-server-core/src/interface/request.c`, Packen in
+   `response.c` bzw. `event.c` (+ Test in `game-server-core/test/interface/test_request.c`,
+   `test_response.c` bzw. `test_event.c`), Senden in
    `game-server-core/src/main.c` (Abonnent des Spielereignisses bzw. `handle_message`).
 3. Client: `client/src/io/net_codec.c` übersetzt in einen eigenen Typ
    (`client/src/include/radish/io/net_types.h`), `io/net_event_manager.c` verteilt ihn,

@@ -13,7 +13,7 @@ Zwei Werte je Spieler, und der Unterschied ist der Zweck:
     Spieler-Id      oeffentlich. Die Kennung des Spielers (Player.identifier),
                     Zeichen fuer Zeichen in die acht Bytes einer 64-Bit-Zahl
                     gepackt (player_id). Unter ihr fuehrt das Spiel den Spieler
-                    und seine Einheiten; sie steht in Antworten und Ereignissen,
+                    und seine Einheiten; sie steht in den Ereignissen,
                     und der Client bekommt seine eigene beim Verbinden.
 
 Was beim Spielserver ankommt, baut damit allein der Consumer (frame):
@@ -22,7 +22,7 @@ Was beim Spielserver ankommt, baut damit allein der Consumer (frame):
 
 zucchini prueft den Code und schneidet ihn ab; der Spielserver liest den
 Absender aus den naechsten 8 Byte (RAD_ParseSenderFromMessage in
-radish/game-server-core/src/include/radish/server/interface/message.h). Weil
+radish/game-server-core/src/include/radish/server/interface/request.h). Weil
 nur das Backend die Codes kennt, kommt kein Paket durch, das es nicht gebaut
 hat -- und die Spieler-Id darin ist die des angemeldeten Spielers.
 """

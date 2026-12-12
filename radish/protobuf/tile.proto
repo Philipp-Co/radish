@@ -26,9 +26,9 @@ enum NetTileType
 
 message NetTile
 {
-    uint32 x = 2;
-    uint32 y = 3;
-    NetTileType type = 4;
+    uint32 x = 1;
+    uint32 y = 2;
+    NetTileType type = 3;
 
     // Die Figur auf dem Feld, als Id des Spiels (RAD_UnitId_t) und
     // unveraendert: -1 heisst keine (RAD_UNIT_NONE), jede andere Zahl ist eine
@@ -38,27 +38,27 @@ message NetTile
     // zehn Bytes, und -1 steht auf fast jedem Feld. sint32 kodiert ihn in einem.
     // Kein "optional": protoc-gen-c (protobuf-c 1.5) erzeugt dafuer in proto3
     // keinen Code.
-    sint32 unit_id = 5;
+    sint32 unit_id = 4;
 
     // Hoehe des Feldes (RAD_Tile_t.z). Auf einem Feld ohne Gelaende 0.
-    uint32 z = 6;
+    uint32 z = 5;
 
     // Ein Siegfeld (RAD_Tile_t.victory): wer es haelt, bekommt Punkte.
-    bool victory = 7;
+    bool victory = 6;
 
     // Was das Gelaende fuer das Spiel bedeutet (RAD_Tile_t.terrain), mit dem
     // Spielstart aus dem Katalog des Backends: MV, um wie viele Felder es die
     // Bewegungsreichweite aendert (sint32, weil es oft negativ ist), CV, die
     // Deckung, und ob eine Einheit das Feld betreten darf. Der Client rechnet
     // damit dieselben Wege wie der Server, statt eigene Werte zu fuehren.
-    sint32 movement_modifier = 8;
-    uint32 cover = 9;
-    bool impassable = 10;
+    sint32 movement_modifier = 7;
+    uint32 cover = 8;
+    bool impassable = 9;
 
     // Ob das Feld die direkte Sicht auf die Felder dahinter versperrt
     // (RAD_Terrain_t.blocks_sight). Der Client markiert damit beim Angriff nur,
     // was der Server annimmt (RAD_GameHasLineOfSight).
-    bool blocks_sight = 11;
+    bool blocks_sight = 10;
 }
 
 message NetTileCreatedEvent 

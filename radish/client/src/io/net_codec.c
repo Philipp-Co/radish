@@ -53,8 +53,6 @@ RAD_NetCodecResult_t RAD_NetEncodeMoveRequest(const RAD_NetMoveRequest_t *reques
     }
 
     NetMoveCommand move_command = NET_MOVE_COMMAND__INIT;
-    // Ungekuerzt: der Absender ist die gepackte Kennung (net_codec.h).
-    move_command.user_id = (uint64_t)request->user;
     move_command.unit_id = (uint32_t)request->entity;
     move_command.n_steps = (size_t)number_of_steps;
     move_command.steps = step_pointers;
@@ -84,8 +82,6 @@ RAD_NetCodecResult_t RAD_NetEncodeDeployRequest(const RAD_NetDeployRequest_t *re
                                                  size_t *out_length)
 {
     NetDeployCommand deploy_command = NET_DEPLOY_COMMAND__INIT;
-    // Ungekuerzt: der Absender ist die gepackte Kennung (net_codec.h).
-    deploy_command.user_id = (uint64_t)request->user;
     deploy_command.unit_id = (uint32_t)request->entity;
     deploy_command.x = (uint32_t)request->position.x;
     deploy_command.y = (uint32_t)request->position.y;
@@ -115,8 +111,6 @@ RAD_NetCodecResult_t RAD_NetEncodeAttackRequest(const RAD_NetAttackRequest_t *re
                                                  size_t *out_length)
 {
     NetAttackCommand attack_command = NET_ATTACK_COMMAND__INIT;
-    // Ungekuerzt: der Absender ist die gepackte Kennung (net_codec.h).
-    attack_command.user_id = (uint64_t)request->user;
     attack_command.unit_id = (uint32_t)request->entity;
     attack_command.x = (uint32_t)request->target.x;
     attack_command.y = (uint32_t)request->target.y;
@@ -146,8 +140,6 @@ RAD_NetCodecResult_t RAD_NetEncodeEndTurnRequest(const RAD_NetEndTurnRequest_t *
                                                   size_t *out_length)
 {
     NetEndTurnCommand end_turn_command = NET_END_TURN_COMMAND__INIT;
-    // Ungekuerzt: der Absender ist die gepackte Kennung (net_codec.h).
-    end_turn_command.user_id = (uint64_t)request->user;
 
     NetCommandRequest command_request = NET_COMMAND_REQUEST__INIT;
     command_request.id = (uint32_t)request->sequence;
@@ -253,9 +245,8 @@ static RAD_NetCodecResult_t RAD_NetDispatchDeployResponse(RAD_NetEventManager_t 
     RAD_NetDeployResponse_t response;
     memset(&response, 0, sizeof(response));
 
-    // Sequenznummer und Absender wie beim Zug (RAD_NetDispatchCommandResponse).
+    // Sequenznummer wie beim Zug (RAD_NetDispatchCommandResponse).
     response.sequence = (RAD_NetSequence_t)command_response->command->id;
-    response.user = (RAD_NetUserId_t)deploy->user_id;
     response.success = command_response->success;
     response.entity = (RAD_NetEntityId_t)deploy->unit_id;
     response.position.x = (int16_t)deploy->x;
@@ -277,7 +268,6 @@ static RAD_NetCodecResult_t RAD_NetDispatchAttackResponse(RAD_NetEventManager_t 
     memset(&response, 0, sizeof(response));
 
     response.sequence = (RAD_NetSequence_t)command_response->command->id;
-    response.user = (RAD_NetUserId_t)attack->user_id;
     response.success = command_response->success;
     response.entity = (RAD_NetEntityId_t)attack->unit_id;
     response.target.x = (int16_t)attack->x;
@@ -296,15 +286,13 @@ static RAD_NetCodecResult_t RAD_NetDispatchAttackResponse(RAD_NetEventManager_t 
 /// Die Antwort auf ein Abgeben: nur Kopf und Erfolg.
 ///
 static RAD_NetCodecResult_t RAD_NetDispatchEndTurnResponse(RAD_NetEventManager_t *events,
-                                                            const NetCommandResponse *command_response,
-                                                            const NetEndTurnCommand *end_turn)
+                                                            const NetCommandResponse *command_response)
 {
     RAD_NetEndTurnResponse_t response;
     memset(&response, 0, sizeof(response));
 
-    // Sequenznummer und Absender wie beim Zug (RAD_NetDispatchCommandResponse).
+    // Sequenznummer wie beim Zug (RAD_NetDispatchCommandResponse).
     response.sequence = (RAD_NetSequence_t)command_response->command->id;
-    response.user = (RAD_NetUserId_t)end_turn->user_id;
     response.success = command_response->success;
 
     RAD_NetEventManagerPublishEndTurnResponse(events, &response);
@@ -330,7 +318,7 @@ static RAD_NetCodecResult_t RAD_NetDispatchCommandResponse(RAD_NetEventManager_t
     }
     if((request->commands_case == NET_COMMAND_REQUEST__COMMANDS_END_TURN) && (request->end_turn != NULL))
     {
-        return RAD_NetDispatchEndTurnResponse(events, command_response, request->end_turn);
+        return RAD_NetDispatchEndTurnResponse(events, command_response);
     }
     if((request->commands_case == NET_COMMAND_REQUEST__COMMANDS_ATTACK) && (request->attack != NULL))
     {
@@ -355,10 +343,8 @@ static RAD_NetCodecResult_t RAD_NetDispatchCommandResponse(RAD_NetEventManager_t
     memset(&response, 0, sizeof(response));
 
     // Die Sequenznummer uint32 -> uint64: erweitert, nicht abgeschnitten -- die
-    // Umkehrung der Anmerkung beim Encodieren. Der Absender ist auf beiden Seiten
-    // uint64.
+    // Umkehrung der Anmerkung beim Encodieren.
     response.sequence = (RAD_NetSequence_t)request->id;
-    response.user = (RAD_NetUserId_t)move->user_id;
     response.success = command_response->success;
 
     response.entity = (RAD_NetEntityId_t)move->unit_id;

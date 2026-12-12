@@ -6,7 +6,6 @@ bool RAD_ControlMoveUnit(RAD_IoNetSession_t *session, RAD_NetEntityId_t unit, co
 {
     const RAD_NetMoveRequest_t request = {
         .sequence = session->next_sequence++,
-        .user = session->own_player_id,
         .entity = unit,
         .path = *path
     };
