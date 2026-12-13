@@ -48,6 +48,7 @@ add_executable(client
     src/view/rendering/animations/unit_animation.c
     
     src/io/net_codec.c
+    src/io/correlation_id.c
     src/io/jsmn_impl.c
     src/io/net_inbox.c
     src/io/net_transport.c

@@ -15,8 +15,9 @@ bool RAD_IoNetRequestAttack(RAD_IoNetSession_t *session, const RAD_NetAttackRequ
     uint8_t message[RAD_IO_NET_REQUEST_MESSAGE_MAX];
 
     size_t payload_length = 0;
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
     const RAD_NetCodecResult_t result = RAD_NetEncodeAttackRequest(
-        request, message, sizeof(message), &payload_length);
+        request, message, sizeof(message), &payload_length, correlation_id);
 
     if(result != RAD_NET_CODEC_OK)
     {
@@ -24,6 +25,7 @@ bool RAD_IoNetRequestAttack(RAD_IoNetSession_t *session, const RAD_NetAttackRequ
         return false;
     }
 
+    RAD_LogSetCorrelationId(correlation_id);
     RAD_IoNetTransmit(message, payload_length);
 
     session->last_send_time_ms = emscripten_get_now();
@@ -32,5 +34,6 @@ bool RAD_IoNetRequestAttack(RAD_IoNetSession_t *session, const RAD_NetAttackRequ
     RAD_LogInfo(RAD_ATTACK_LOG_NAME, "-> #%llu attack %d auf (%d, %d)",
                 (unsigned long long)request->sequence, (int)request->entity,
                 (int)request->target.x, (int)request->target.y);
+    RAD_LogClearCorrelationId();
     return true;
 }

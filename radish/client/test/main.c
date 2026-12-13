@@ -52,6 +52,9 @@ void test_home_edge_folgt_der_aufstellzone(void);
 
 void test_world_aufstellzone_meldet_nur_aenderungen(void);
 
+void test_correlation_id_hat_32_hexzeichen_in_kleinbuchstaben(void);
+void test_correlation_id_ist_jedes_mal_neu(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -103,5 +106,8 @@ int main(void)
     RUN_TEST(test_home_edge_folgt_der_aufstellzone);
 
     RUN_TEST(test_world_aufstellzone_meldet_nur_aenderungen);
+
+    RUN_TEST(test_correlation_id_hat_32_hexzeichen_in_kleinbuchstaben);
+    RUN_TEST(test_correlation_id_ist_jedes_mal_neu);
     return UNITY_END();
 }

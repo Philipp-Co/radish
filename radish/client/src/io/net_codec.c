@@ -1,4 +1,5 @@
 #include <radish/io/net_codec.h>
+#include <radish/io/correlation_id.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -26,10 +27,52 @@ const char* RAD_NetCodecResultText(RAD_NetCodecResult_t result)
     }
 }
 
+///
+/// @brief Packt eine fertig gefuellte NetUserRequest in den Puffer des Aufrufers.
+///
+/// Der gemeinsame Schluss aller RAD_NetEncode...-Funktionen: jede Anfrage, die
+/// hinausgeht, wird hier gepackt und bekommt dabei eine neue Correlation-Id
+/// (RAD_NewCorrelationId()). Gibt es keinen Zufall, bleibt das Feld leer und die
+/// Anfrage geht ohne Id hinaus.
+///
+/// @param[in,out] user_request Die Anfrage, mit gesetztem Zweig. Bekommt
+///                             NetUserRequest::correlation_id; der Zeiger gilt nur
+///                             waehrend des Aufrufs.
+/// @param[out]    buffer       Bekommt die gepackten Bytes; nur bei #RAD_NET_CODEC_OK beschrieben.
+/// @param[in]     buffer_size  Die Kapazitaet von @p buffer.
+/// @param[out]    out_length   Bekommt die geschriebene Laenge; nur bei #RAD_NET_CODEC_OK beschrieben.
+/// @param[out]    out_correlation_id Bekommt die Id, die in der Nachricht steht, leer
+///                             ohne Zufall; nur bei #RAD_NET_CODEC_OK beschrieben.
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
+///
+static RAD_NetCodecResult_t RAD_NetPackUserRequest(NetUserRequest *user_request,
+                                                   uint8_t *buffer,
+                                                   size_t buffer_size,
+                                                   size_t *out_length,
+                                                   char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
+{
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
+    RAD_NewCorrelationId(correlation_id);
+    user_request->correlation_id = correlation_id;
+
+    const size_t packed_size = net_user_request__get_packed_size(user_request);
+    if(packed_size > buffer_size)
+    {
+        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
+    }
+
+    *out_length = net_user_request__pack(user_request, buffer);
+    memcpy(out_correlation_id, correlation_id, sizeof(correlation_id));
+    return RAD_NET_CODEC_OK;
+}
+
 RAD_NetCodecResult_t RAD_NetEncodeMoveRequest(const RAD_NetMoveRequest_t *request,
                                                uint8_t *buffer,
                                                size_t buffer_size,
-                                               size_t *out_length)
+                                               size_t *out_length,
+                                               char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     const int8_t number_of_steps = request->path.number_of_steps;
 
@@ -66,20 +109,14 @@ RAD_NetCodecResult_t RAD_NetEncodeMoveRequest(const RAD_NetMoveRequest_t *reques
     user_request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
     user_request.command_request = &command_request;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 RAD_NetCodecResult_t RAD_NetEncodeDeployRequest(const RAD_NetDeployRequest_t *request,
                                                  uint8_t *buffer,
                                                  size_t buffer_size,
-                                                 size_t *out_length)
+                                                 size_t *out_length,
+                                                 char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     NetDeployCommand deploy_command = NET_DEPLOY_COMMAND__INIT;
     deploy_command.unit_id = (uint32_t)request->entity;
@@ -95,20 +132,14 @@ RAD_NetCodecResult_t RAD_NetEncodeDeployRequest(const RAD_NetDeployRequest_t *re
     user_request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
     user_request.command_request = &command_request;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 RAD_NetCodecResult_t RAD_NetEncodeAttackRequest(const RAD_NetAttackRequest_t *request,
                                                  uint8_t *buffer,
                                                  size_t buffer_size,
-                                                 size_t *out_length)
+                                                 size_t *out_length,
+                                                 char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     NetAttackCommand attack_command = NET_ATTACK_COMMAND__INIT;
     attack_command.unit_id = (uint32_t)request->entity;
@@ -124,20 +155,14 @@ RAD_NetCodecResult_t RAD_NetEncodeAttackRequest(const RAD_NetAttackRequest_t *re
     user_request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
     user_request.command_request = &command_request;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 RAD_NetCodecResult_t RAD_NetEncodeEndTurnRequest(const RAD_NetEndTurnRequest_t *request,
                                                   uint8_t *buffer,
                                                   size_t buffer_size,
-                                                  size_t *out_length)
+                                                  size_t *out_length,
+                                                  char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     NetEndTurnCommand end_turn_command = NET_END_TURN_COMMAND__INIT;
 
@@ -150,14 +175,7 @@ RAD_NetCodecResult_t RAD_NetEncodeEndTurnRequest(const RAD_NetEndTurnRequest_t *
     user_request.data_case = NET_USER_REQUEST__DATA_COMMAND_REQUEST;
     user_request.command_request = &command_request;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 RAD_NetCodecResult_t RAD_NetEncodeDiscover(uint32_t x,
@@ -166,7 +184,8 @@ RAD_NetCodecResult_t RAD_NetEncodeDiscover(uint32_t x,
                                             uint32_t h,
                                             uint8_t *buffer,
                                             size_t buffer_size,
-                                            size_t *out_length)
+                                            size_t *out_length,
+                                            char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     NetDiscoverRequest discover = NET_DISCOVER_REQUEST__INIT;
     discover.x = x;
@@ -178,19 +197,13 @@ RAD_NetCodecResult_t RAD_NetEncodeDiscover(uint32_t x,
     user_request.data_case = NET_USER_REQUEST__DATA_DISCOVER_REQUEST;
     user_request.discover_request = &discover;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 RAD_NetCodecResult_t RAD_NetEncodeDiscoverReserve(uint8_t *buffer,
                                                    size_t buffer_size,
-                                                   size_t *out_length)
+                                                   size_t *out_length,
+                                                   char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     // "reserved" bleibt 0 und wird damit gar nicht geschrieben (discover.proto).
     NetDiscoverReserveRequest reserve = NET_DISCOVER_RESERVE_REQUEST__INIT;
@@ -199,19 +212,13 @@ RAD_NetCodecResult_t RAD_NetEncodeDiscoverReserve(uint8_t *buffer,
     user_request.data_case = NET_USER_REQUEST__DATA_DISCOVER_RESERVE_REQUEST;
     user_request.discover_reserve_request = &reserve;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 RAD_NetCodecResult_t RAD_NetEncodeDiscoverUnits(uint8_t *buffer,
                                                  size_t buffer_size,
-                                                 size_t *out_length)
+                                                 size_t *out_length,
+                                                 char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1])
 {
     // "reserved" bleibt 0 und wird damit gar nicht geschrieben (discover.proto).
     NetDiscoverUnitsRequest units = NET_DISCOVER_UNITS_REQUEST__INIT;
@@ -220,14 +227,7 @@ RAD_NetCodecResult_t RAD_NetEncodeDiscoverUnits(uint8_t *buffer,
     user_request.data_case = NET_USER_REQUEST__DATA_DISCOVER_UNITS_REQUEST;
     user_request.discover_units_request = &units;
 
-    const size_t packed_size = net_user_request__get_packed_size(&user_request);
-    if(packed_size > buffer_size)
-    {
-        return RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL;
-    }
-
-    *out_length = net_user_request__pack(&user_request, buffer);
-    return RAD_NET_CODEC_OK;
+    return RAD_NetPackUserRequest(&user_request, buffer, buffer_size, out_length, out_correlation_id);
 }
 
 static void RAD_NetFillTile(RAD_NetTile_t *out, const NetTile *tile);

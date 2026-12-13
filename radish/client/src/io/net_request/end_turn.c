@@ -15,8 +15,9 @@ bool RAD_IoNetRequestEndTurn(RAD_IoNetSession_t *session, const RAD_NetEndTurnRe
     uint8_t message[RAD_IO_NET_REQUEST_MESSAGE_MAX];
 
     size_t payload_length = 0;
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
     const RAD_NetCodecResult_t result = RAD_NetEncodeEndTurnRequest(
-        request, message, sizeof(message), &payload_length);
+        request, message, sizeof(message), &payload_length, correlation_id);
 
     if(result != RAD_NET_CODEC_OK)
     {
@@ -24,11 +25,13 @@ bool RAD_IoNetRequestEndTurn(RAD_IoNetSession_t *session, const RAD_NetEndTurnRe
         return false;
     }
 
+    RAD_LogSetCorrelationId(correlation_id);
     RAD_IoNetTransmit(message, payload_length);
 
     session->last_send_time_ms = emscripten_get_now();
     session->awaiting_sequence = request->sequence;
 
     RAD_LogInfo(RAD_END_TURN_LOG_NAME, "-> #%llu Zug abgeben", (unsigned long long)request->sequence);
+    RAD_LogClearCorrelationId();
     return true;
 }
