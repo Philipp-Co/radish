@@ -24,13 +24,13 @@
 /// Das Kommando geht zurueck, wie es ausgefuehrt werden sollte: move_unit,
 /// deploy_unit, end_turn oder attack.
 ///
+/// Die Antwort traegt die Correlation-Id, die beim Packen im Log gilt
+/// (RAD_LogCorrelationId()): waehrend der Bearbeitung einer Anfrage deren Id, die
+/// der Server dort gesetzt hat. Ohne Id im Log traegt sie keine.
+///
 /// @param[in]  response    Die Antwort; response->command traegt das Kommando.
 /// @param[in]  success     Ob das Kommando galt.
 /// @param[in]  description Der Text dazu; nur gelesen. NULL: ein leerer Text.
-/// @param[in]  correlation_id Die Correlation-Id der Anfrage
-///                         (#RAD_Request_t::correlation_id), die mit der Antwort
-///                         zurueckgeht; nur gelesen und nicht geprueft. NULL oder leer:
-///                         die Antwort traegt keine.
 /// @param[out] out_message Nimmt die Bytes auf; bei einem Fehler unberuehrt.
 /// @param[in]  capacity    Der Platz in @p out_message.
 /// @param[out] out_size    Die geschriebene Laenge; bei einem Fehler unberuehrt.
@@ -45,7 +45,6 @@
 RAD_NetCodecResult_t RAD_SerializeCommandResponseToMessage(const RAD_CommandResponse_t *response,
                                                              bool success,
                                                              const char *description,
-                                                             const char *correlation_id,
                                                              uint8_t *out_message,
                                                              uint16_t capacity,
                                                              uint16_t *out_size);

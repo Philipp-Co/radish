@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include <radish/server/interface/response.h>
+#include <radish/logging/logging.h>
 
 // Der Test sieht den generierten Code, weil er die Gegenseite spielt; die
 // Header von interface/ halten ihn nach aussen verborgen (codec.h).
@@ -28,7 +29,7 @@ void test_response_packt_die_antwort_auf_ein_deploy(void)
     uint8_t buffer[256];
     uint16_t size = 0;
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, false, "Feld ist besetzt", NULL, buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, false, "Feld ist besetzt", buffer, sizeof(buffer), &size));
 
     NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
     TEST_ASSERT_NOT_NULL(message);
@@ -60,7 +61,7 @@ void test_response_packt_die_antwort_auf_ein_end_turn(void)
     uint8_t buffer[256];
     uint16_t size = 0;
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", NULL, buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", buffer, sizeof(buffer), &size));
 
     NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
     TEST_ASSERT_NOT_NULL(message);
@@ -91,7 +92,7 @@ void test_response_packt_die_antwort_auf_ein_attack(void)
     uint8_t buffer[256];
     uint16_t size = 0;
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, false, "Einheit hat in diesem Zug schon angegriffen", NULL,
+        RAD_SerializeCommandResponseToMessage(&response, false, "Einheit hat in diesem Zug schon angegriffen",
                                               buffer, sizeof(buffer), &size));
 
     NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
@@ -130,7 +131,7 @@ void test_response_packt_die_antwort_auf_einen_zug(void)
     uint8_t buffer[256];
     uint16_t size = 0;
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, true, NULL, NULL, buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, NULL, buffer, sizeof(buffer), &size));
 
     NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
     TEST_ASSERT_NOT_NULL(message);
@@ -157,7 +158,7 @@ void test_response_packt_die_antwort_auf_einen_zug(void)
     response.command.command.move_unit.path.number_of_steps = 1;
     size = 0;
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT,
-        RAD_SerializeCommandResponseToMessage(&response, true, NULL, NULL, buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, NULL, buffer, sizeof(buffer), &size));
     TEST_ASSERT_EQUAL_UINT16(0, size);
 }
 
@@ -177,19 +178,20 @@ void test_response_packt_keine_antwort_die_nicht_geht(void)
     uint8_t buffer[256];
     uint16_t size = 0;
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNSUPPORTED_COMMAND_TYPE,
-        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", NULL, buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", buffer, sizeof(buffer), &size));
     TEST_ASSERT_EQUAL_UINT16(0, size);
 
     response.command.header.type = RAD_COMMAND_TYPE_END_TURN;
     uint8_t klein[4];
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL,
-        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", NULL, klein, sizeof(klein), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", klein, sizeof(klein), &size));
     TEST_ASSERT_EQUAL_UINT16(0, size);
 }
 
 ///
-/// Die Correlation-Id der Anfrage geht mit der Antwort zurueck
-/// (NetServerMessage.correlation_id); ohne Id bleibt das Feld leer.
+/// Die Antwort traegt die Correlation-Id, die beim Packen im Log gilt
+/// (RAD_LogCorrelationId): die der Anfrage, die sie beantwortet. Ohne Id im Log
+/// bleibt das Feld leer.
 ///
 void test_response_traegt_die_correlation_id(void)
 {
@@ -201,16 +203,17 @@ void test_response_traegt_die_correlation_id(void)
 
     uint8_t buffer[256];
     uint16_t size = 0;
+    RAD_LogSetCorrelationId("3f2a9c0e5b7d41e800000000000002a1");
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", "3f2a9c0e5b7d41e800000000000002a1",
-                                              buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", buffer, sizeof(buffer), &size));
+    RAD_LogClearCorrelationId();
     NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
     TEST_ASSERT_NOT_NULL(message);
     TEST_ASSERT_EQUAL_STRING("3f2a9c0e5b7d41e800000000000002a1", message->correlation_id);
     net_server_message__free_unpacked(message, NULL);
 
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
-        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", NULL, buffer, sizeof(buffer), &size));
+        RAD_SerializeCommandResponseToMessage(&response, true, "in Ordnung", buffer, sizeof(buffer), &size));
     message = net_server_message__unpack(NULL, size, buffer);
     TEST_ASSERT_NOT_NULL(message);
     TEST_ASSERT_EQUAL_STRING("", message->correlation_id);

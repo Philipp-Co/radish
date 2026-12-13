@@ -1197,11 +1197,9 @@ static void on_turn_changed(void *user_argument, RAD_UserId_t current_user)
 /// @param[in] source         Der Zucchini-Code des Absenders.
 /// @param[in] sender         Seine Spieler-Id aus dem Kopf der Nachricht.
 /// @param[in] command        Das Kommando, wie es gelesen wurde.
-/// @param[in] correlation_id Die Correlation-Id der Anfrage; geht mit der Antwort
-///                           zurueck. Leer: die Antwort traegt keine.
 ///
 static void handle_command(RAD_Control_t control, ZUC_Api_t api, uint64_t source, RAD_UserId_t sender,
-                           RAD_Command_t command, const char *correlation_id)
+                           RAD_Command_t command)
 {
     // Der Absender ist der aus dem Kopf der Nachricht: das Kommando selbst nennt
     // keinen (request.h).
@@ -1259,7 +1257,7 @@ static void handle_command(RAD_Control_t control, ZUC_Api_t api, uint64_t source
     uint16_t message_size = 0;
 
     const RAD_NetCodecResult_t serialize_result = RAD_SerializeCommandResponseToMessage(
-        &response, success, description, correlation_id, message, (uint16_t)sizeof(message), &message_size);
+        &response, success, description, message, (uint16_t)sizeof(message), &message_size);
 
     if(serialize_result != RAD_NET_CODEC_OK)
     {
@@ -1343,7 +1341,7 @@ static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventMana
             break;
 
         case RAD_REQUEST_COMMAND:
-            handle_command(control, api, source, sender, request.command, request.correlation_id);
+            handle_command(control, api, source, sender, request.command);
             break;
     }
 

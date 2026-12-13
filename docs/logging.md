@@ -171,10 +171,9 @@ hat sie nicht das Format (genau 32 Hex-Zeichen in Kleinbuchstaben), setzt der Se
 keine, und die Zeilen stehen mit `-`. Eine eigene erzeugt er nicht.
 
 **Zurück zum Client:** Was der Server während der Bearbeitung verschickt, trägt dieselbe
-Id in `NetServerMessage.correlation_id`. Die Antwort auf ein Kommando bekommt sie als
-Argument (`RAD_SerializeCommandResponseToMessage`), die Ereignisse holen sie beim Packen
-aus dem Log (`RAD_LogCorrelationId` in `RAD_PackGameEvent`). Ereignisse ohne Anfrage
-(Spielstart, Zeitereignisse) tragen keine.
+Id in `NetServerMessage.correlation_id`. Antwort und Ereignisse holen sie beim Packen
+aus dem Log (`RAD_LogCorrelationId` in `RAD_SerializeCommandResponseToMessage` und
+`RAD_PackGameEvent`). Ereignisse ohne Anfrage (Spielstart, Zeitereignisse) tragen keine.
 
 In Backend und game-server (Django) gilt die Id je HTTP-Anfrage und kommt aus dem
 Header `X-Correlation-Id`. Das Backend gibt sie an den game-server weiter, wenn es dort
