@@ -27,6 +27,7 @@ Ein Header, `include/radish/logging/logging.h`, eingebunden als
 - `RAD_LogClose()` schließt sie; danach wieder stdout.
 - `RAD_LogSetCorrelationId(id)` / `RAD_LogClearCorrelationId()`: 32 Byte, gilt bis zum
   Löschen.
+- `RAD_LogCorrelationId()`: die Id, die gerade gilt; leer, wenn keine gesetzt ist.
 - `RAD_LogDebug/Info/Warning/Error(name, format, …)`: `name` ist das Modul, das meldet.
 
 Zeilenformat, ein `write` je Zeile, höchstens `RAD_LOG_LINE_LENGTH` Bytes:

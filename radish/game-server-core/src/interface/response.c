@@ -10,6 +10,7 @@
 RAD_NetCodecResult_t RAD_SerializeCommandResponseToMessage(const RAD_CommandResponse_t *response,
                                                              bool success,
                                                              const char *description,
+                                                             const char *correlation_id,
                                                              uint8_t *out_message,
                                                              uint16_t capacity,
                                                              uint16_t *out_size)
@@ -108,6 +109,7 @@ RAD_NetCodecResult_t RAD_SerializeCommandResponseToMessage(const RAD_CommandResp
     NetServerMessage server_message = NET_SERVER_MESSAGE__INIT;
     server_message.data_case = NET_SERVER_MESSAGE__DATA_COMMAND_RESPONSE;
     server_message.command_response = &command_response;
+    server_message.correlation_id = (char *)((correlation_id != NULL) ? correlation_id : "");
 
     return RAD_NetPackServerMessage(&server_message, out_message, capacity, out_size);
 }

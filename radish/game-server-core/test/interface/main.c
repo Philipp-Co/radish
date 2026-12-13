@@ -22,11 +22,15 @@ void test_request_liest_eine_discover_anfrage(void);
 void test_request_verwirft_kaputte_bytes(void);
 void test_request_lehnt_ein_kommando_ohne_zweig_ab(void);
 void test_request_lehnt_eine_anfrage_ohne_zweig_ab(void);
+void test_request_liest_die_correlation_id(void);
+void test_request_ohne_correlation_id_bleibt_sie_leer(void);
+void test_request_verwirft_eine_ungueltige_correlation_id(void);
 void test_response_packt_die_antwort_auf_ein_deploy(void);
 void test_response_packt_die_antwort_auf_ein_end_turn(void);
 void test_response_packt_die_antwort_auf_ein_attack(void);
 void test_response_packt_die_antwort_auf_einen_zug(void);
 void test_response_packt_keine_antwort_die_nicht_geht(void);
+void test_response_traegt_die_correlation_id(void);
 void test_event_packt_eine_einheit_der_reserve(void);
 void test_event_packt_eine_aufgestellte_einheit(void);
 void test_event_packt_eine_einheit(void);
@@ -50,6 +54,7 @@ void test_event_lehnt_zu_viele_felder_und_spieler_ab(void);
 void test_event_packt_den_spieler_am_zug(void);
 void test_event_packt_die_mitspieler(void);
 void test_event_packt_die_weltgroesse(void);
+void test_event_traegt_die_gesetzte_correlation_id(void);
 void test_codec_nennt_jedes_ergebnis(void);
 
 
@@ -83,11 +88,15 @@ int main(void)
     RUN_TEST(test_request_verwirft_kaputte_bytes);
     RUN_TEST(test_request_lehnt_ein_kommando_ohne_zweig_ab);
     RUN_TEST(test_request_lehnt_eine_anfrage_ohne_zweig_ab);
+    RUN_TEST(test_request_liest_die_correlation_id);
+    RUN_TEST(test_request_ohne_correlation_id_bleibt_sie_leer);
+    RUN_TEST(test_request_verwirft_eine_ungueltige_correlation_id);
     RUN_TEST(test_response_packt_die_antwort_auf_ein_deploy);
     RUN_TEST(test_response_packt_die_antwort_auf_ein_end_turn);
     RUN_TEST(test_response_packt_die_antwort_auf_ein_attack);
     RUN_TEST(test_response_packt_die_antwort_auf_einen_zug);
     RUN_TEST(test_response_packt_keine_antwort_die_nicht_geht);
+    RUN_TEST(test_response_traegt_die_correlation_id);
     RUN_TEST(test_event_packt_eine_einheit_der_reserve);
     RUN_TEST(test_event_packt_eine_aufgestellte_einheit);
     RUN_TEST(test_event_packt_eine_einheit);
@@ -111,6 +120,7 @@ int main(void)
     RUN_TEST(test_event_packt_den_spieler_am_zug);
     RUN_TEST(test_event_packt_die_mitspieler);
     RUN_TEST(test_event_packt_die_weltgroesse);
+    RUN_TEST(test_event_traegt_die_gesetzte_correlation_id);
     RUN_TEST(test_codec_nennt_jedes_ergebnis);
 
 

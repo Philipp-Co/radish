@@ -1,4 +1,5 @@
 #include <radish/server/interface/event.h>
+#include <radish/logging/logging.h>
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -186,7 +187,9 @@ static NetTileType RAD_NetTileTypeFromTileType(RAD_TileType_t type)
 ///
 /// @brief Wickelt ein Spiel-Ereignis in NetEvent und NetServerMessage ein und packt es.
 ///
-/// Das gemeinsame Ende aller Ereignisse in dieser Datei.
+/// Das gemeinsame Ende aller Ereignisse in dieser Datei. Hier bekommt jedes
+/// Ereignis die Correlation-Id, die gerade im Log gilt (RAD_LogCorrelationId()):
+/// waehrend der Bearbeitung einer Anfrage deren Id, sonst keine.
 ///
 /// @param[in]  game_event  Das Ereignis, fertig gefuellt.
 /// @param[out] out_message Nimmt die Bytes auf; bei einem Fehler unberuehrt.
@@ -208,6 +211,9 @@ static RAD_NetCodecResult_t RAD_PackGameEvent(NetGameEvent *game_event,
     NetServerMessage server_message = NET_SERVER_MESSAGE__INIT;
     server_message.data_case = NET_SERVER_MESSAGE__DATA_EVENT;
     server_message.event = &event;
+    // Nur den Text, nicht seine Konstanz: gepackt wird er nur gelesen, und er gilt,
+    // bis das Log eine neue Id bekommt -- laenger als dieser Aufruf.
+    server_message.correlation_id = (char *)RAD_LogCorrelationId();
 
     return RAD_NetPackServerMessage(&server_message, out_message, capacity, out_size);
 }

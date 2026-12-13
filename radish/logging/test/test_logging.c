@@ -203,6 +203,21 @@ void test_log_zu_lange_correlation_id_wird_gekuerzt(void)
     TEST_ASSERT_EQUAL_STRING("[INFO   ][0123456789abcdef0123456789abcdef][i][m]: x\n", zeile(inhalt, 0));
 }
 
+void test_log_correlation_id_laesst_sich_abfragen(void)
+{
+    RAD_LogClearCorrelationId();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", RAD_LogCorrelationId(), "ohne Id");
+
+    RAD_LogSetCorrelationId("3f2a9c0e5b7d41e8a6c4f1d2b9e07a53");
+    TEST_ASSERT_EQUAL_STRING("3f2a9c0e5b7d41e8a6c4f1d2b9e07a53", RAD_LogCorrelationId());
+
+    RAD_LogSetCorrelationId("0123456789abcdef0123456789abcdefUEBERHANG");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("0123456789abcdef0123456789abcdef", RAD_LogCorrelationId(), "gekuerzt wie im Feld");
+
+    RAD_LogClearCorrelationId();
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", RAD_LogCorrelationId(), "nach dem Loeschen");
+}
+
 void test_log_leere_felder_zeigen_einen_strich(void)
 {
     char pfad[64];

@@ -252,44 +252,62 @@ RAD_NetCodecResult_t RAD_NetEnqueueServerMessage(RAD_IoNetInbox_t *inbox,
                                                   size_t length);
 
 ///
-/// Nimmt die aelteste Nachricht aus "inbox", liest sie als NetServerMessage
-/// (protobuf/message.proto) und veroeffentlicht sie ueber "events"
-/// (io/net_event_manager.h). Das ist der einzige Weg, eine eingehende Nachricht
-/// vom Server zu lesen; main.c ruft ihn je Frame, solange die Darstellung
-/// bereit ist (RAD_ViewIsBusy).
+/// @brief Nimmt die aelteste Nachricht aus @p inbox, liest sie als NetServerMessage
+///        (protobuf/message.proto) und veroeffentlicht sie ueber @p events
+///        (io/net_event_manager.h).
 ///
-/// **Die Nachricht ist danach aus der Inbox, auch bei einem Fehler** -- sonst
-/// stuende eine kaputte Nachricht fuer immer vorne. Auf einer leeren Inbox
-/// liefert sie RAD_NET_CODEC_ERROR_INBOX_EMPTY.
+/// Das ist der einzige Weg, eine eingehende Nachricht vom Server zu lesen; main.c
+/// ruft ihn je Frame, solange die Darstellung bereit ist (RAD_ViewIsBusy).
 ///
-/// Je nach Zweig ruft sie genau eine der RAD_NetEventManagerPublish...-
-/// Funktionen auf "events" auf:
+/// @par Die Nachricht ist danach aus der Inbox, auch bei einem Fehler.
+/// Sonst stuende eine kaputte Nachricht fuer immer vorne.
 ///
+/// @par Die Correlation-Id des Servers gilt fuer das Verteilen.
+/// Ist die Nachricht gelesen, setzt die Funktion NetServerMessage.correlation_id ins
+/// Log (RAD_LogSetCorrelationId()) und nimmt sie am Ende wieder weg. Alles, was die
+/// Handler, das Model und die View-Callbacks dabei schreiben, traegt die Id der
+/// Anfrage, aus der die Nachricht stammt -- bei einem Ereignis also auch die eines
+/// anderen Spielers. Schickt der Server keine, gilt keine. Das setzt der Codec
+/// selbst und nicht wie beim Senden io/net_request/: nur hier ist die Nachricht
+/// entpackt.
+///
+/// @warning Ein Handler darf waehrend des Verteilens keine Anfrage schicken: deren
+///          RAD_LogClearCorrelationId() naehme die Id des Servers weg.
+///
+/// Je nach Zweig ruft sie genau eine der RAD_NetEventManagerPublish...-Funktionen
+/// auf @p events auf:
+///
+/// @code{.unparsed}
 ///   command_response (nur move, siehe oben)        -> RAD_NetEventManagerPublishCommandResponse
 ///   command_response mit deploy                    -> RAD_NetEventManagerPublishDeployResponse
 ///   command_response mit end_turn                  -> RAD_NetEventManagerPublishEndTurnResponse
 ///   event.game.created                             -> RAD_NetEventManagerPublishGameCreated
-///   event.game.finished                             -> RAD_NetEventManagerPublishGameFinished
-///   event.game.round                                -> RAD_NetEventManagerPublishRound
-///   event.game.current_player                       -> RAD_NetEventManagerPublishCurrentPlayer
-///   event.game.players                              -> RAD_NetEventManagerPublishPlayers
-///   event.game.world_size                           -> RAD_NetEventManagerPublishWorldSize
-///   event.game.deploy_zone                          -> RAD_NetEventManagerPublishDeployZone
-///   event.game.reserve_unit                         -> RAD_NetEventManagerPublishReserveUnit
-///   event.game.unit_deployed                        -> RAD_NetEventManagerPublishUnitDeployed
-///   event.game.unit                                 -> RAD_NetEventManagerPublishUnit
-///   event.tile.created                              -> RAD_NetEventManagerPublishTileCreated
-///   event.tile.removed                              -> RAD_NetEventManagerPublishTileRemoved
-///   event.tile.changed                              -> RAD_NetEventManagerPublishTileChanged
+///   event.game.finished                            -> RAD_NetEventManagerPublishGameFinished
+///   event.game.round                               -> RAD_NetEventManagerPublishRound
+///   event.game.current_player                      -> RAD_NetEventManagerPublishCurrentPlayer
+///   event.game.players                             -> RAD_NetEventManagerPublishPlayers
+///   event.game.world_size                          -> RAD_NetEventManagerPublishWorldSize
+///   event.game.deploy_zone                         -> RAD_NetEventManagerPublishDeployZone
+///   event.game.reserve_unit                        -> RAD_NetEventManagerPublishReserveUnit
+///   event.game.unit_deployed                       -> RAD_NetEventManagerPublishUnitDeployed
+///   event.game.unit                                -> RAD_NetEventManagerPublishUnit
+///   event.tile.created                             -> RAD_NetEventManagerPublishTileCreated
+///   event.tile.removed                             -> RAD_NetEventManagerPublishTileRemoved
+///   event.tile.changed                             -> RAD_NetEventManagerPublishTileChanged
+/// @endcode
 ///
 /// Von NetCommandResponse kommt "success" mit (RAD_NetCommandResponse_t);
 /// "description" geht verloren.
 ///
-/// Nichts wird veroeffentlicht, wenn die Funktion einen Fehler zurueckgibt --
-/// weder bei einem unlesbaren Kommandozweig (RAD_NET_CODEC_ERROR_UNSUPPORTED_
-/// COMMAND_TYPE/RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT) noch bei kaputten oder
-/// strukturell unerwarteten Bytes (RAD_NET_CODEC_ERROR_DECODE_FAILED/
-/// RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE).
+/// @param[in,out] events Der Verteiler, an dessen Abonnenten die Nachricht geht.
+/// @param[in,out] inbox  Die Inbox; die aelteste Nachricht wird herausgenommen.
+///
+/// @return #RAD_NET_CODEC_OK; #RAD_NET_CODEC_ERROR_INBOX_EMPTY auf einer leeren
+///         Inbox. Bei einem Fehler wird nichts veroeffentlicht -- weder bei einem
+///         unlesbaren Kommandozweig (#RAD_NET_CODEC_ERROR_UNSUPPORTED_COMMAND_TYPE,
+///         #RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT) noch bei kaputten oder
+///         strukturell unerwarteten Bytes (#RAD_NET_CODEC_ERROR_DECODE_FAILED,
+///         #RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE).
 ///
 RAD_NetCodecResult_t RAD_NetDispatchServerMessage(RAD_NetEventManager_t *events,
                                                    RAD_IoNetInbox_t *inbox);

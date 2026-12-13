@@ -143,26 +143,38 @@ Die Correlation-Id verbindet alle Zeilen, die zur Bearbeitung derselben eingehen
 Nachricht gehören, auch über Module hinweg (`main`, `control/…`, `game/control/…`) und
 auch wenn Zeilen anderer Instanzen dazwischen stehen.
 
-Gesetzt und gelöscht wird sie an genau einer Stelle: in `handle_message` in
+Gesetzt und gelöscht wird sie an genau einer Stelle: in `dispatch_message` in
 [`radish/game-server-core/src/main.c`](../radish/game-server-core/src/main.c). Dort
-umschließt sie den Aufruf von `dispatch_message`:
+umschließt sie die Bearbeitung der Anfrage, sobald diese gelesen ist:
 
 ```c
-RAD_LogSetCorrelationId(correlation_id);
-dispatch_message(control, api, events, source, sender, data, size);
+RAD_Request_t request;
+const RAD_NetCodecResult_t parse_result = RAD_ParseRequestFromMessage(data, size, &request);
+if(parse_result != RAD_NET_CODEC_OK) { ... return; }
+
+RAD_LogSetCorrelationId(request.correlation_id);
+switch(request.kind) { ... }
 RAD_LogClearCorrelationId();
 ```
 
 Außerhalb davon, also beim Start, beim Spielstart über `SIGUSR1`, bei Zeitereignissen und
-beim Herunterfahren, steht `-` im Feld. Wird eine Nachricht verworfen, bevor der Absender
-gelesen ist, bekommt sie keine Id.
+beim Herunterfahren, steht `-` im Feld. Auch was vor dem Lesen der Anfrage geschieht,
+trägt keine Id: das Verbinden des Absenders („Spieler … verbunden“) und die Warnung zu
+einer Nachricht, deren Absender oder Anfrage sich nicht lesen lässt.
 
-**Woher die Id kommt (vorläufig):** Der Server erzeugt sie selbst. Sie besteht aus
-32 Hex-Zeichen: 16 für den Prozess (Startzeit in Nanosekunden, verknüpft mit der PID)
-und 16 für einen Zähler, der je Nachricht hochzählt. Damit ist sie je Instanz und Start
-eindeutig. Geplant ist, dass sie später aus der eingehenden Nachricht kommt, damit eine
-Anfrage vom Backend bis in den Server verfolgt werden kann. Dann ändert sich nur
-`handle_message`.
+**Woher die Id kommt:** aus der Nachricht. Der Wasm-Client erzeugt je Anfrage eine
+(`RAD_NewCorrelationId`, 32 Hex-Zeichen aus Zufall) und schickt sie in
+`NetUserRequest.correlation_id` mit; der Server liest sie in
+`RAD_ParseRequestFromMessage` und setzt sie in `dispatch_message`. So lässt sich eine
+Anfrage vom Browser bis in den Server verfolgen. Die Id ist freiwillig: fehlt sie, oder
+hat sie nicht das Format (genau 32 Hex-Zeichen in Kleinbuchstaben), setzt der Server
+keine, und die Zeilen stehen mit `-`. Eine eigene erzeugt er nicht.
+
+**Zurück zum Client:** Was der Server während der Bearbeitung verschickt, trägt dieselbe
+Id in `NetServerMessage.correlation_id`. Die Antwort auf ein Kommando bekommt sie als
+Argument (`RAD_SerializeCommandResponseToMessage`), die Ereignisse holen sie beim Packen
+aus dem Log (`RAD_LogCorrelationId` in `RAD_PackGameEvent`). Ereignisse ohne Anfrage
+(Spielstart, Zeitereignisse) tragen keine.
 
 In Backend und game-server (Django) gilt die Id je HTTP-Anfrage und kommt aus dem
 Header `X-Correlation-Id`. Das Backend gibt sie an den game-server weiter, wenn es dort
@@ -273,14 +285,20 @@ Der Client im Browser schreibt mit derselben Bibliothek dieselbe Zeile. `main` i
   Servers, wenn beide nebeneinander liegen.
 - **Schwelle fest `DEBUG`.** Im Browser gibt es keine Umgebung, aus der
   `RADISH_LOG_LEVEL` käme. Eine andere Schwelle braucht einen neuen Build.
-- **Keine Correlation-Id.** Die Ids des Servers reisen nicht mit den Nachrichten; das
-  Feld bleibt `-`.
+- **Correlation-Id beim Senden und Empfangen.** Jede Anfrage unter `io/net_request/`
+  bekommt beim Packen eine neue Id (`RAD_NewCorrelationId`, im Codec), die in
+  `NetUserRequest.correlation_id` an den Server geht. Die Anfrage setzt sie ins Log,
+  sobald sie gepackt ist, und nimmt sie weg, bevor sie zurückkehrt: die Zeile „-> …“
+  trägt sie. Der Server schickt sie in Antwort und Ereignissen zurück;
+  `RAD_NetDispatchServerMessage` setzt sie, während es eine Nachricht verteilt. Ein
+  Ereignis, das ein anderer Spieler ausgelöst hat, trägt dessen Id. Was danach in
+  späteren Frames abgespielt wird (Animationen), und alles andere steht mit `-`.
 
 ```
 [2026-12-12T15:10:02.114Z][INFO   ][-][client][main]: Verbindung offen
-[2026-12-12T15:10:02.120Z][DEBUG  ][-][client][io/net_event_handler/world_size]: <- Discover-Antwort auf x=0 y=0 w=4294967295 h=4294967295: Spielfeld = 12 x 12 Felder
-[2026-12-12T15:10:09.871Z][INFO   ][-][client][io/net_request/move]: -> #7 move
-[2026-12-12T15:10:09.903Z][INFO   ][-][client][io/net_event_handler/command_response]: <- #7 Antwort: ausgefuehrt (32.0 ms)
+[2026-12-12T15:10:02.120Z][DEBUG  ][5b0a946e0b7b4026f3a12ec238e33bf7][client][io/net_event_handler/world_size]: <- Discover-Antwort auf x=0 y=0 w=4294967295 h=4294967295: Spielfeld = 12 x 12 Felder
+[2026-12-12T15:10:09.871Z][INFO   ][c8720b503337a7024d4489881c3bd83c][client][io/net_request/move]: -> #7 move
+[2026-12-12T15:10:09.903Z][INFO   ][c8720b503337a7024d4489881c3bd83c][client][io/net_event_handler/command_response]: <- #7 Antwort: ausgefuehrt (32.0 ms)
 ```
 
 Die Stufen im Client:
@@ -426,6 +444,7 @@ Formatstring.
 | `RAD_LogClose()` | Schließt die Datei; danach wieder stdout. Instanz, Schwelle und Correlation-Id bleiben. |
 | `RAD_LogSetCorrelationId(id)` | Setzt die Id für alle folgenden Zeilen. `NULL` oder leer: wie Löschen. |
 | `RAD_LogClearCorrelationId()` | Ab jetzt `-` im Feld. |
+| `RAD_LogCorrelationId()` | Die Id, die gerade gilt, wie sie im Feld steht; leer, wenn keine gesetzt ist. Nie `NULL`. |
 | `RAD_LogDebug/Info/Warning/Error(name, format, …)` | Schreibt eine Zeile, `format` wie bei `printf`. Der Compiler prüft das Format. |
 
 Vor `RAD_LogInitialize` geht jede Zeile nach stdout, mit Schwelle `INFO` und ohne Instanz.

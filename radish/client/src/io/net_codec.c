@@ -963,6 +963,9 @@ RAD_NetCodecResult_t RAD_NetDispatchServerMessage(RAD_NetEventManager_t *events,
         return RAD_NET_CODEC_ERROR_DECODE_FAILED;
     }
 
+    // Leer heisst: der Server hat keine geschickt; das wirkt wie Loeschen.
+    RAD_LogSetCorrelationId(message->correlation_id);
+
     RAD_NetCodecResult_t result;
     switch(message->data_case)
     {
@@ -987,5 +990,6 @@ RAD_NetCodecResult_t RAD_NetDispatchServerMessage(RAD_NetEventManager_t *events,
     net_server_message__free_unpacked(message, NULL);
     RAD_IoNetInboxPop(inbox);
 
+    RAD_LogClearCorrelationId();
     return result;
 }

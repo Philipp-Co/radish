@@ -34,6 +34,12 @@
 /// Umwandeln eine andere wird. Feste Obergrenzen statt Arrays variabler Laenge
 /// halten den Stapel klein, egal was der Aufrufer uebergibt.
 ///
+/// @par Die Correlation-Id kommt aus dem Log.
+/// Jedes Ereignis traegt in NetServerMessage.correlation_id die Id, die beim Packen
+/// gilt (RAD_LogCorrelationId()): waehrend der Bearbeitung einer Anfrage deren Id,
+/// beim Spielstart oder bei Zeitereignissen keine. Kein Parameter dafuer -- die
+/// Ereignisse entstehen in den Abonnenten des Spiels, die die Anfrage nicht kennen.
+///
 
 ///
 /// @brief Wie viele Felder ein Ereignis hoechstens traegt
