@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include <radish/server/interface/event.h>
+#include <radish/logging/logging.h>
 
 // Der Test sieht den generierten Code, weil er die Gegenseite spielt; die
 // Header von interface/ halten ihn nach aussen verborgen (codec.h).
@@ -832,4 +833,29 @@ void test_event_lehnt_zu_viele_felder_und_spieler_ab(void)
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK,
         RAD_SerializeGameFinishedEventToMessage(users[0], RAD_GAME_END_ROUNDS, users, scores,
                                                 RAD_NET_MAX_PLAYERS_PER_EVENT, buffer, sizeof(buffer), &size));
+}
+
+///
+/// Ein Ereignis traegt die Correlation-Id, die beim Packen im Log gilt
+/// (RAD_LogCorrelationId): die der Anfrage, waehrend der es entsteht. Ohne Id im
+/// Log -- beim Spielstart, bei Zeitereignissen -- bleibt das Feld leer.
+///
+void test_event_traegt_die_gesetzte_correlation_id(void)
+{
+    uint8_t buffer[64];
+    uint16_t size = 0;
+
+    RAD_LogSetCorrelationId("3f2a9c0e5b7d41e800000000000002a1");
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_SerializeRoundEventToMessage(3, 10, buffer, sizeof(buffer), &size));
+    RAD_LogClearCorrelationId();
+    NetServerMessage *message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_STRING("3f2a9c0e5b7d41e800000000000002a1", message->correlation_id);
+    net_server_message__free_unpacked(message, NULL);
+
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_SerializeRoundEventToMessage(3, 10, buffer, sizeof(buffer), &size));
+    message = net_server_message__unpack(NULL, size, buffer);
+    TEST_ASSERT_NOT_NULL(message);
+    TEST_ASSERT_EQUAL_STRING("", message->correlation_id);
+    net_server_message__free_unpacked(message, NULL);
 }

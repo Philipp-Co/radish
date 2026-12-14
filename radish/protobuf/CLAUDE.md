@@ -9,7 +9,8 @@ Backend reicht die Bytes nur durch und parst sie nicht.
 
 - `message.proto` — die Umschläge: `NetUserRequest` (Client → Server: Kommando oder
   Discover-Anfrage nach Welt, Reserve, Einheiten) und `NetServerMessage` (Server →
-  Client: `NetCommandResponse` oder `NetEvent`).
+  Client: `NetCommandResponse` oder `NetEvent`). Beide tragen neben dem Zweig
+  `correlation_id`; die Id gehört in die Umschläge, nicht in die einzelnen Nachrichten.
 - `event.proto` — `NetEvent` ist ein Spiel- oder ein Tile-Ereignis.
 - `command.proto`, `discover.proto`, `game.proto`, `tile.proto` — die Inhalte.
 

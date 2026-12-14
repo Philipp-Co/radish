@@ -475,3 +475,52 @@ void test_request_lehnt_ein_kommando_ohne_zweig_ab(void)
     TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_ERROR_UNSUPPORTED_COMMAND_TYPE, lies_kommando(buffer, size, &command));
     TEST_ASSERT_EQUAL_MEMORY(&vorher, &command, sizeof(command));
 }
+
+///
+/// Die Correlation-Id der Anfrage (NetUserRequest.correlation_id): sie kommt vom
+/// Client, also von aussen, und wird nur uebernommen, wenn sie das Format des Logs
+/// hat -- 32 Hex-Zeichen in Kleinbuchstaben. Alles andere zaehlt wie keine Id; die
+/// Anfrage selbst gilt trotzdem.
+///
+
+/// Packt eine Reserve-Anfrage mit der Correlation-Id "id" (NULL: ohne) und liest sie.
+static RAD_Request_t lies_mit_correlation_id(const char *id)
+{
+    NetDiscoverReserveRequest reserve = NET_DISCOVER_RESERVE_REQUEST__INIT;
+    NetUserRequest request = NET_USER_REQUEST__INIT;
+    request.data_case = NET_USER_REQUEST__DATA_DISCOVER_RESERVE_REQUEST;
+    request.discover_reserve_request = &reserve;
+    if(id != NULL)
+    {
+        request.correlation_id = (char *)id;
+    }
+
+    uint8_t buffer[128];
+    TEST_ASSERT_TRUE(net_user_request__get_packed_size(&request) <= sizeof(buffer));
+    const uint16_t size = (uint16_t)net_user_request__pack(&request, buffer);
+
+    RAD_Request_t parsed;
+    TEST_ASSERT_EQUAL_INT(RAD_NET_CODEC_OK, RAD_ParseRequestFromMessage(buffer, size, &parsed));
+    TEST_ASSERT_EQUAL_INT(RAD_REQUEST_DISCOVER_RESERVE, parsed.kind);
+    return parsed;
+}
+
+void test_request_liest_die_correlation_id(void)
+{
+    const RAD_Request_t request = lies_mit_correlation_id("3f2a9c0e5b7d41e800000000000002a1");
+    TEST_ASSERT_EQUAL_STRING("3f2a9c0e5b7d41e800000000000002a1", request.correlation_id);
+}
+
+void test_request_ohne_correlation_id_bleibt_sie_leer(void)
+{
+    TEST_ASSERT_EQUAL_STRING("", lies_mit_correlation_id(NULL).correlation_id);
+    TEST_ASSERT_EQUAL_STRING("", lies_mit_correlation_id("").correlation_id);
+}
+
+void test_request_verwirft_eine_ungueltige_correlation_id(void)
+{
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", lies_mit_correlation_id("3f2a9c0e5b7d41e8").correlation_id, "zu kurz");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", lies_mit_correlation_id("3f2a9c0e5b7d41e800000000000002a10").correlation_id, "zu lang");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", lies_mit_correlation_id("3F2A9C0E5B7D41E800000000000002A1").correlation_id, "Grossbuchstaben");
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("", lies_mit_correlation_id("3f2a9c0e5b7d41e8000000000000][\n1").correlation_id, "Zeichen fuers Log");
+}

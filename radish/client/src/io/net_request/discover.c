@@ -14,8 +14,9 @@ void RAD_IoNetRequestDiscover(RAD_IoNetSession_t *session, uint32_t x, uint32_t 
     uint8_t message[RAD_IO_NET_REQUEST_MESSAGE_MAX];
 
     size_t payload_length = 0;
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
     const RAD_NetCodecResult_t result = RAD_NetEncodeDiscover(
-        x, y, w, h, message, sizeof(message), &payload_length);
+        x, y, w, h, message, sizeof(message), &payload_length, correlation_id);
 
     if(result != RAD_NET_CODEC_OK)
     {
@@ -23,9 +24,11 @@ void RAD_IoNetRequestDiscover(RAD_IoNetSession_t *session, uint32_t x, uint32_t 
         return;
     }
 
+    RAD_LogSetCorrelationId(correlation_id);
     RAD_IoNetTransmit(message, payload_length);
 
     session->last_discover_request = (RAD_IoNetDiscoverRequest_t){ .sent = true, .x = x, .y = y, .w = w, .h = h };
 
     RAD_LogDebug(RAD_DISCOVER_LOG_NAME, "-> Discover: Ausschnitt x=%u y=%u w=%u h=%u", (unsigned)x, (unsigned)y, (unsigned)w, (unsigned)h);
+    RAD_LogClearCorrelationId();
 }

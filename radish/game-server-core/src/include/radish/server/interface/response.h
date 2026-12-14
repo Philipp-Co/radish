@@ -24,6 +24,10 @@
 /// Das Kommando geht zurueck, wie es ausgefuehrt werden sollte: move_unit,
 /// deploy_unit, end_turn oder attack.
 ///
+/// Die Antwort traegt die Correlation-Id, die beim Packen im Log gilt
+/// (RAD_LogCorrelationId()): waehrend der Bearbeitung einer Anfrage deren Id, die
+/// der Server dort gesetzt hat. Ohne Id im Log traegt sie keine.
+///
 /// @param[in]  response    Die Antwort; response->command traegt das Kommando.
 /// @param[in]  success     Ob das Kommando galt.
 /// @param[in]  description Der Text dazu; nur gelesen. NULL: ein leerer Text.

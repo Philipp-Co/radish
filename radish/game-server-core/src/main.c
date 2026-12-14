@@ -182,7 +182,7 @@ typedef struct
 /// Spieler erfahren darf, sagt das Spiel ueber seine Ereignisse je Spieler
 /// (RAD_EventManagerSubscribeToUnitEventsOf), und hierhin schickt der Server es.
 ///
-/// **Eingetragen wird, wer schreibt** (connect_player in handle_message), mit
+/// **Eingetragen wird, wer schreibt** (connect_player in dispatch_message), mit
 /// jeder Nachricht neu: ein Beitritt ist im Protokoll nicht vorgesehen, und nach
 /// einem Neuaufbau der Verbindung kommt derselbe Spieler unter einem neuen Code.
 /// Je Eintrag haelt der Event-Manager ein Abo, dessen user_argument der Eintrag
@@ -1188,9 +1188,15 @@ static void on_turn_changed(void *user_argument, RAD_UserId_t current_user)
 }
 
 ///
-/// Fuehrt ein gelesenes Kommando aus und beantwortet es. "source" ist der
-/// Zucchini-Code des Absenders, "sender" seine Spieler-Id aus dem Kopf der
-/// Nachricht. Gerufen nur aus dispatch_message.
+/// @brief Fuehrt ein gelesenes Kommando aus und beantwortet es.
+///
+/// Gerufen nur aus dispatch_message().
+///
+/// @param[in] control        Das Spiel.
+/// @param[in] api            Die Zucchini-Api, ueber die geantwortet wird.
+/// @param[in] source         Der Zucchini-Code des Absenders.
+/// @param[in] sender         Seine Spieler-Id aus dem Kopf der Nachricht.
+/// @param[in] command        Das Kommando, wie es gelesen wurde.
 ///
 static void handle_command(RAD_Control_t control, ZUC_Api_t api, uint64_t source, RAD_UserId_t sender,
                            RAD_Command_t command)
@@ -1273,14 +1279,28 @@ static void handle_command(RAD_Control_t control, ZUC_Api_t api, uint64_t source
 
 
 ///
-/// Bearbeitet eine Nachricht, deren Absender schon gelesen ist: als Discover-,
-/// Reserve- oder Einheiten-Anfrage, sonst als Kommando. "data" ist die
-/// NetUserRequest ohne den Kopf, den das Backend davorsetzt.
+/// @brief Bearbeitet eine Nachricht, deren Absender schon gelesen ist: als
+///        Discover-, Reserve- oder Einheiten-Anfrage, sonst als Kommando.
 ///
-/// "source" ist der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive) --
-/// dorthin geht die Antwort, auf eine Discover-Anfrage wie auf ein Kommando.
+/// Ist die **einzige** Stelle, die die Correlation-Id anfasst
+/// (radish/logging/logging.h): sie setzt die, die der Client mitschickt
+/// (#RAD_Request_t::correlation_id), sobald die Anfrage gelesen ist, und nimmt sie
+/// wieder weg, wenn sie bearbeitet ist. Alles dazwischen -- Kommando, Antworten,
+/// und was das Spiel dabei synchron meldet (Einheiten, Zugwechsel, Spielende) --
+/// traegt dieselbe Id. Die Id ist freiwillig: schickt der Client keine (oder keine
+/// gueltige), wird keine gesetzt, und die Zeilen stehen mit "-". Was vor dem Lesen
+/// liegt, das Verbinden des Absenders (connect_player) und die Warnung zu einer
+/// unlesbaren Anfrage, steht ebenfalls mit "-".
 ///
-/// Gerufen nur aus handle_message, die drumherum die Correlation-Id haelt.
+/// @param[in] control Das Spiel.
+/// @param[in] api     Die Zucchini-Api, ueber die geantwortet wird.
+/// @param[in] events  Der Event-Manager des Spiels, fuer neue Spieler.
+/// @param[in] source  Der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive) --
+///                    dorthin geht die Antwort, auf eine Discover-Anfrage wie auf ein
+///                    Kommando.
+/// @param[in] sender  Der Absender aus dem Kopf der Nachricht.
+/// @param[in] data    Die NetUserRequest ohne den Kopf, den das Backend davorsetzt.
+/// @param[in] size    Die Laenge von @p data.
 ///
 static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
                              uint64_t source, RAD_UserId_t sender, const uint8_t *data, uint16_t size)
@@ -1296,6 +1316,9 @@ static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventMana
         RAD_LogWarning(RAD_SERVER_LOG_NAME, "<- %u Bytes von 0x%" PRIx64 " verworfen: %s", size, sender, RAD_NetCodecResultText(parse_result));
         return;
     }
+
+    // Leer heisst: der Client hat keine geschickt; das wirkt wie Loeschen.
+    RAD_LogSetCorrelationId(request.correlation_id);
 
     switch(request.kind)
     {
@@ -1321,27 +1344,24 @@ static void dispatch_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventMana
             handle_command(control, api, source, sender, request.command);
             break;
     }
+
+    RAD_LogClearCorrelationId();
 }
 
 ///
-/// Nimmt eine Nachricht aus dem Ringpuffer entgegen und ist die **einzige**
-/// Stelle, die die Correlation-Id anfasst (radish/logging/logging.h): sie setzt
-/// sie, sobald der Kopf der Nachricht gelesen ist, und nimmt sie wieder weg,
-/// wenn die Nachricht bearbeitet ist. Alles dazwischen -- Kommando, Antworten,
-/// und was das Spiel dabei synchron meldet (Einheiten, Zugwechsel, Spielende) --
-/// traegt dieselbe Id. Damit es genau einen Weg hinaus gibt, steckt die
-/// Bearbeitung selbst in dispatch_message.
+/// @brief Nimmt eine Nachricht aus dem Ringpuffer entgegen und reicht sie mit ihrem
+///        Absender an dispatch_message() weiter.
 ///
 /// Zuerst der Absender: die ersten 8 Byte setzt das Backend, nicht der Client
-/// (RAD_ParseSenderFromMessage). Laesst sich dieser Kopf nicht lesen, gibt es
-/// auch keine Id -- die Zeile dazu steht mit "-".
+/// (RAD_ParseSenderFromMessage()). Laesst sich dieser Kopf nicht lesen, wird die
+/// Nachricht verworfen; die Zeile dazu steht ohne Correlation-Id, mit "-".
 ///
-/// **Die Id erzeugt vorerst der Server.** Spaeter kommt sie aus der Nachricht,
-/// aus demselben Kopf wie der Absender; bis dahin entsteht sie hier, damit die
-/// Zeilen einer Nachricht schon zusammenhaengen. Sie besteht aus zwei Haelften
-/// zu je 16 Hex-Zeichen: eine je Prozess, gezogen bei der ersten Nachricht aus
-/// Uhrzeit und PID -- damit kollidieren weder die Instanzen eines Containers
-/// noch zwei Starts nacheinander --, und ein Zaehler der Nachrichten.
+/// @param[in] control  Das Spiel.
+/// @param[in] api      Die Zucchini-Api, ueber die geantwortet wird.
+/// @param[in] events   Der Event-Manager des Spiels, fuer neue Spieler.
+/// @param[in] source   Der Zucchini-Code, von dem die Nachricht kam (ZUC_ApiReceive).
+/// @param[in] raw      Die Nachricht samt Kopf, wie sie aus dem Ringpuffer kommt.
+/// @param[in] raw_size Die Laenge von @p raw.
 ///
 static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManager_t *events,
                            uint64_t source, const uint8_t *raw, uint16_t raw_size)
@@ -1356,22 +1376,7 @@ static void handle_message(RAD_Control_t control, ZUC_Api_t api, RAD_EventManage
         return;
     }
 
-    static uint64_t process_part = 0;
-    static uint64_t message_counter = 0;
-    if(process_part == 0)
-    {
-        struct timespec now;
-        clock_gettime(CLOCK_REALTIME, &now);
-        process_part = ((uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec)
-                       ^ ((uint64_t)getpid() << 40);
-    }
-    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
-    snprintf(correlation_id, sizeof(correlation_id), "%016" PRIx64 "%016" PRIx64,
-             process_part, ++message_counter);
-
-    RAD_LogSetCorrelationId(correlation_id);
     dispatch_message(control, api, events, source, sender, data, size);
-    RAD_LogClearCorrelationId();
 }
 
 int main(int argc, char **argv)

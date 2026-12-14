@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <radish/game/control/command/command.h>
 #include <radish/server/interface/codec.h>
+#include <radish/logging/logging.h>
 
 ///
 /// @file request.h
@@ -110,6 +111,11 @@ typedef struct
     /// Das Kommando bei #RAD_REQUEST_COMMAND, sonst genullt. Ungenutzte Plaetze eines
     /// Pfades sind 0, dasselbe Kommando ergibt so immer dieselbe Struktur.
     RAD_Command_t command;
+
+    /// Die Correlation-Id, die der Client mitschickt (NetUserRequest.correlation_id),
+    /// mit Null abgeschlossen. Leer, wenn die Anfrage keine traegt oder keine im Format
+    /// des Logs: genau #RAD_LOG_CORRELATION_ID_LENGTH Hex-Zeichen in Kleinbuchstaben.
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
 } RAD_Request_t;
 
 ///
@@ -123,6 +129,10 @@ typedef struct
 /// aus RAD_ParseSenderFromMessage() eintraegt. Die Sequenznummer ist im .proto uint32, im Kommando uint64 -- die
 /// Umkehrung der Anmerkung beim Client zum Encodieren (net_codec.h dort), hier also
 /// eine Erweiterung.
+///
+/// Die Correlation-Id kommt vom Client und wird deshalb geprueft: eine, die nicht
+/// das Format des Logs hat, zaehlt wie keine (#RAD_Request_t::correlation_id leer),
+/// die Anfrage gilt trotzdem.
 ///
 /// @param[in]  message     Die Nutzlast hinter dem Absender; nur gelesen, nicht
 ///                         nullterminiert.

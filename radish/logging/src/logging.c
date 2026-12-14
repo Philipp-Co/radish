@@ -394,6 +394,11 @@ void RAD_LogClearCorrelationId(void)
     settings.correlation_id[0] = '\0';
 }
 
+const char *RAD_LogCorrelationId(void)
+{
+    return settings.correlation_id;
+}
+
 void RAD_LogDebug(const char *name, const char *format, ...)
 {
     va_list arguments;

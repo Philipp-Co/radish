@@ -18,6 +18,7 @@ void test_log_ohne_stufe_gilt_info(void);
 void test_log_unbekannte_stufe_gilt_info_und_wird_gemeldet(void);
 void test_log_correlation_id_gilt_bis_sie_geloescht_wird(void);
 void test_log_zu_lange_correlation_id_wird_gekuerzt(void);
+void test_log_correlation_id_laesst_sich_abfragen(void);
 void test_log_leere_felder_zeigen_einen_strich(void);
 void test_log_klammer_und_umbruch_zerlegen_die_zeile_nicht(void);
 void test_log_zu_lange_zeile_wird_gekuerzt_und_markiert(void);
@@ -46,6 +47,7 @@ int main(void)
     RUN_TEST(test_log_unbekannte_stufe_gilt_info_und_wird_gemeldet);
     RUN_TEST(test_log_correlation_id_gilt_bis_sie_geloescht_wird);
     RUN_TEST(test_log_zu_lange_correlation_id_wird_gekuerzt);
+    RUN_TEST(test_log_correlation_id_laesst_sich_abfragen);
     RUN_TEST(test_log_leere_felder_zeigen_einen_strich);
     RUN_TEST(test_log_klammer_und_umbruch_zerlegen_die_zeile_nicht);
     RUN_TEST(test_log_zu_lange_zeile_wird_gekuerzt_und_markiert);

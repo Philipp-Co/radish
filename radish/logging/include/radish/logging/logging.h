@@ -155,6 +155,20 @@ void RAD_LogSetCorrelationId(const char *id);
 void RAD_LogClearCorrelationId(void);
 
 ///
+/// @brief Liefert die Correlation-Id, die gerade gilt.
+///
+/// So, wie sie im Feld steht: gekuerzt und bereinigt wie bei
+/// RAD_LogSetCorrelationId(). Damit kann, wer waehrend der Bearbeitung einer
+/// Nachricht etwas verschickt, dieselbe Id mitgeben, ohne sie herumzureichen.
+///
+/// @return Die Id, mit Null abgeschlossen; ein leerer Text, wenn keine gesetzt ist.
+///         Nie NULL. Der Text gehoert dem Log und gilt bis zum naechsten
+///         RAD_LogSetCorrelationId() oder RAD_LogClearCorrelationId(); wer ihn
+///         laenger braucht, kopiert ihn.
+///
+const char *RAD_LogCorrelationId(void);
+
+///
 /// @brief Schreibt eine Zeile mit Stufe DEBUG.
 ///
 /// @param[in] name   Das Modul, das meldet, etwa "control/execute". Ein zu

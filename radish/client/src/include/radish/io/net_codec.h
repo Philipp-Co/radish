@@ -6,6 +6,7 @@
 #include <radish/io/net_types.h>
 #include <radish/io/net_event_manager.h>
 #include <radish/io/net_inbox.h>
+#include <radish/logging/logging.h>
 
 ///
 /// Abstraktionsschicht zwischen dem WASM-Client und der generierten Protobuf-
@@ -75,72 +76,118 @@ typedef enum
 const char* RAD_NetCodecResultText(RAD_NetCodecResult_t result);
 
 ///
-/// Packt einen Zug als NetUserRequest (protobuf/message.proto) in "buffer".
-/// "buffer_size" ist dessen Kapazitaet, "out_length" bekommt die tatsaechlich
-/// geschriebene Laenge -- "buffer"/"out_length" werden nur bei RAD_NET_CODEC_OK
-/// beschrieben.
+/// @brief Packt einen Zug als NetUserRequest (protobuf/message.proto) in @p buffer.
 ///
 /// request->sequence geht in NetCommandRequest.id. Die Sequenznummer ist im .proto
 /// uint32, im Client uint64 -- sie wird auf 32 Bit abgeschnitten, und der Server
 /// erweitert sie beim Empfang wieder. Einen Absender traegt das Kommando nicht: ihn
 /// setzt das Backend vor die Nachricht.
 ///
-/// Liefert RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT bei einer Schrittzahl
-/// ausserhalb von [2, RAD_NET_PATH_MAX_STEPS] und
-/// RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn "buffer" zu klein ist.
+/// Wie jede Anfrage bekommt der Zug eine neue Correlation-Id (RAD_NewCorrelationId()),
+/// die in der Nachricht steht und in @p out_correlation_id herauskommt.
+///
+/// @param[in]  request            Der Zug.
+/// @param[out] buffer             Bekommt die gepackten Bytes; nur bei #RAD_NET_CODEC_OK beschrieben.
+/// @param[in]  buffer_size        Die Kapazitaet von @p buffer.
+/// @param[out] out_length         Bekommt die geschriebene Laenge; nur bei #RAD_NET_CODEC_OK beschrieben.
+/// @param[out] out_correlation_id Bekommt die Correlation-Id der Nachricht, leer, wenn sie
+///                                keine traegt; nur bei #RAD_NET_CODEC_OK beschrieben.
+///
+/// @return #RAD_NET_CODEC_OK; #RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT bei einer
+///         Schrittzahl ausserhalb von [2, #RAD_NET_PATH_MAX_STEPS];
+///         #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeMoveRequest(const RAD_NetMoveRequest_t *request,
                                                uint8_t *buffer,
                                                size_t buffer_size,
-                                               size_t *out_length);
+                                               size_t *out_length,
+                                               char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
-/// Packt ein Deployment als NetUserRequest (protobuf/message.proto, Zweig
-/// command_request mit NetDeployCommand) in "buffer", wie
-/// RAD_NetEncodeMoveRequest einen Zug: Sequenznummer auf 32 Bit gekuerzt, der
+/// @brief Packt ein Deployment als NetUserRequest (protobuf/message.proto, Zweig
+///        command_request mit NetDeployCommand) in @p buffer.
+///
+/// Wie RAD_NetEncodeMoveRequest() einen Zug: Sequenznummer auf 32 Bit gekuerzt, der
 /// Absender ungekuerzt. Die Koordinaten gehen als uint32 hinaus; eine negative
 /// wird dabei riesig, und der Server lehnt sie ab.
 ///
-/// Liefert RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn "buffer" zu klein ist.
+/// @param[in]  request            Das Deployment.
+/// @param[out] buffer             Wie bei RAD_NetEncodeMoveRequest().
+/// @param[in]  buffer_size        Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_length         Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_correlation_id Wie bei RAD_NetEncodeMoveRequest().
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeDeployRequest(const RAD_NetDeployRequest_t *request,
                                                  uint8_t *buffer,
                                                  size_t buffer_size,
-                                                 size_t *out_length);
+                                                 size_t *out_length,
+                                                 char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
-/// Packt einen Angriff als NetUserRequest (protobuf/message.proto, Zweig
-/// command_request mit NetAttackCommand) in "buffer", wie
-/// RAD_NetEncodeDeployRequest ein Deployment: das Zielfeld als uint32, eine
+/// @brief Packt einen Angriff als NetUserRequest (protobuf/message.proto, Zweig
+///        command_request mit NetAttackCommand) in @p buffer.
+///
+/// Wie RAD_NetEncodeDeployRequest() ein Deployment: das Zielfeld als uint32, eine
 /// negative Koordinate lehnt der Server ab.
 ///
-/// Liefert RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn "buffer" zu klein ist.
+/// @param[in]  request            Der Angriff.
+/// @param[out] buffer             Wie bei RAD_NetEncodeMoveRequest().
+/// @param[in]  buffer_size        Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_length         Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_correlation_id Wie bei RAD_NetEncodeMoveRequest().
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeAttackRequest(const RAD_NetAttackRequest_t *request,
                                                  uint8_t *buffer,
                                                  size_t buffer_size,
-                                                 size_t *out_length);
+                                                 size_t *out_length,
+                                                 char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
-/// Packt ein Abgeben als NetUserRequest (protobuf/message.proto, Zweig
-/// command_request mit NetEndTurnCommand) in "buffer", wie
-/// RAD_NetEncodeDeployRequest ein Deployment.
+/// @brief Packt ein Abgeben als NetUserRequest (protobuf/message.proto, Zweig
+///        command_request mit NetEndTurnCommand) in @p buffer.
 ///
-/// Liefert RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn "buffer" zu klein ist.
+/// Wie RAD_NetEncodeDeployRequest() ein Deployment.
+///
+/// @param[in]  request            Das Abgeben.
+/// @param[out] buffer             Wie bei RAD_NetEncodeMoveRequest().
+/// @param[in]  buffer_size        Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_length         Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_correlation_id Wie bei RAD_NetEncodeMoveRequest().
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeEndTurnRequest(const RAD_NetEndTurnRequest_t *request,
                                                   uint8_t *buffer,
                                                   size_t buffer_size,
-                                                  size_t *out_length);
+                                                  size_t *out_length,
+                                                  char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
-/// Packt eine Discover-Anfrage als NetUserRequest (protobuf/message.proto,
-/// Zweig discover_request) in "buffer": den Ausschnitt der Welt mit linker
-/// oberer Ecke (x, y), Breite "w" und Hoehe "h", in Feldern. Kein Kommando --
-/// sie traegt weder Sequenznummer noch Absender.
+/// @brief Packt eine Discover-Anfrage als NetUserRequest (protobuf/message.proto,
+///        Zweig discover_request) in @p buffer.
 ///
-/// "buffer"/"out_length" werden nur bei RAD_NET_CODEC_OK beschrieben;
-/// RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn "buffer" zu klein ist.
+/// Gefragt wird nach dem Ausschnitt der Welt mit linker oberer Ecke (@p x, @p y),
+/// Breite @p w und Hoehe @p h, in Feldern. Kein Kommando -- sie traegt weder
+/// Sequenznummer noch Absender, wohl aber eine Correlation-Id.
+///
+/// @param[in]  x                  Linker Rand des Ausschnitts.
+/// @param[in]  y                  Oberer Rand des Ausschnitts.
+/// @param[in]  w                  Breite des Ausschnitts.
+/// @param[in]  h                  Hoehe des Ausschnitts.
+/// @param[out] buffer             Wie bei RAD_NetEncodeMoveRequest().
+/// @param[in]  buffer_size        Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_length         Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_correlation_id Wie bei RAD_NetEncodeMoveRequest().
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeDiscover(uint32_t x,
                                             uint32_t y,
@@ -148,30 +195,48 @@ RAD_NetCodecResult_t RAD_NetEncodeDiscover(uint32_t x,
                                             uint32_t h,
                                             uint8_t *buffer,
                                             size_t buffer_size,
-                                            size_t *out_length);
+                                            size_t *out_length,
+                                            char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
-/// Packt die Anfrage nach den Reserven als NetUserRequest (Zweig
-/// discover_reserve_request, protobuf/discover.proto). Sie traegt nichts: auf der
-/// Leitung sind es zwei Bytes, 1A 00. Der Server antwortet mit einem
-/// NetReserveUnitEvent je Einheit (RAD_NetEventManagerPublishReserveUnit).
+/// @brief Packt die Anfrage nach den Reserven als NetUserRequest (Zweig
+///        discover_reserve_request, protobuf/discover.proto) in @p buffer.
 ///
-/// "buffer"/"out_length" werden nur bei RAD_NET_CODEC_OK beschrieben;
-/// RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn "buffer" zu klein ist.
+/// Sie traegt ausser der Correlation-Id nichts. Der Server antwortet mit einem
+/// NetReserveUnitEvent je Einheit (RAD_NetEventManagerPublishReserveUnit()).
+///
+/// @param[out] buffer             Wie bei RAD_NetEncodeMoveRequest().
+/// @param[in]  buffer_size        Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_length         Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_correlation_id Wie bei RAD_NetEncodeMoveRequest().
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeDiscoverReserve(uint8_t *buffer,
                                                    size_t buffer_size,
-                                                   size_t *out_length);
+                                                   size_t *out_length,
+                                                   char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
-/// Packt die Anfrage nach allen Einheiten der Spieler als NetUserRequest (Zweig
-/// discover_units_request, protobuf/discover.proto), wie
-/// RAD_NetEncodeDiscoverReserve die nach den Reserven. Der Server antwortet mit
-/// einem NetUnitEvent je Einheit (RAD_NetEventManagerPublishUnit).
+/// @brief Packt die Anfrage nach allen Einheiten der Spieler als NetUserRequest
+///        (Zweig discover_units_request, protobuf/discover.proto) in @p buffer.
+///
+/// Wie RAD_NetEncodeDiscoverReserve() die nach den Reserven. Der Server antwortet
+/// mit einem NetUnitEvent je Einheit (RAD_NetEventManagerPublishUnit()).
+///
+/// @param[out] buffer             Wie bei RAD_NetEncodeMoveRequest().
+/// @param[in]  buffer_size        Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_length         Wie bei RAD_NetEncodeMoveRequest().
+/// @param[out] out_correlation_id Wie bei RAD_NetEncodeMoveRequest().
+///
+/// @return #RAD_NET_CODEC_OK, oder #RAD_NET_CODEC_ERROR_BUFFER_TOO_SMALL, wenn
+///         @p buffer zu klein ist.
 ///
 RAD_NetCodecResult_t RAD_NetEncodeDiscoverUnits(uint8_t *buffer,
                                                  size_t buffer_size,
-                                                 size_t *out_length);
+                                                 size_t *out_length,
+                                                 char out_correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1]);
 
 ///
 /// Legt eine eingehende Nachricht vom Server ungelesen in "inbox"
@@ -187,44 +252,62 @@ RAD_NetCodecResult_t RAD_NetEnqueueServerMessage(RAD_IoNetInbox_t *inbox,
                                                   size_t length);
 
 ///
-/// Nimmt die aelteste Nachricht aus "inbox", liest sie als NetServerMessage
-/// (protobuf/message.proto) und veroeffentlicht sie ueber "events"
-/// (io/net_event_manager.h). Das ist der einzige Weg, eine eingehende Nachricht
-/// vom Server zu lesen; main.c ruft ihn je Frame, solange die Darstellung
-/// bereit ist (RAD_ViewIsBusy).
+/// @brief Nimmt die aelteste Nachricht aus @p inbox, liest sie als NetServerMessage
+///        (protobuf/message.proto) und veroeffentlicht sie ueber @p events
+///        (io/net_event_manager.h).
 ///
-/// **Die Nachricht ist danach aus der Inbox, auch bei einem Fehler** -- sonst
-/// stuende eine kaputte Nachricht fuer immer vorne. Auf einer leeren Inbox
-/// liefert sie RAD_NET_CODEC_ERROR_INBOX_EMPTY.
+/// Das ist der einzige Weg, eine eingehende Nachricht vom Server zu lesen; main.c
+/// ruft ihn je Frame, solange die Darstellung bereit ist (RAD_ViewIsBusy).
 ///
-/// Je nach Zweig ruft sie genau eine der RAD_NetEventManagerPublish...-
-/// Funktionen auf "events" auf:
+/// @par Die Nachricht ist danach aus der Inbox, auch bei einem Fehler.
+/// Sonst stuende eine kaputte Nachricht fuer immer vorne.
 ///
+/// @par Die Correlation-Id des Servers gilt fuer das Verteilen.
+/// Ist die Nachricht gelesen, setzt die Funktion NetServerMessage.correlation_id ins
+/// Log (RAD_LogSetCorrelationId()) und nimmt sie am Ende wieder weg. Alles, was die
+/// Handler, das Model und die View-Callbacks dabei schreiben, traegt die Id der
+/// Anfrage, aus der die Nachricht stammt -- bei einem Ereignis also auch die eines
+/// anderen Spielers. Schickt der Server keine, gilt keine. Das setzt der Codec
+/// selbst und nicht wie beim Senden io/net_request/: nur hier ist die Nachricht
+/// entpackt.
+///
+/// @warning Ein Handler darf waehrend des Verteilens keine Anfrage schicken: deren
+///          RAD_LogClearCorrelationId() naehme die Id des Servers weg.
+///
+/// Je nach Zweig ruft sie genau eine der RAD_NetEventManagerPublish...-Funktionen
+/// auf @p events auf:
+///
+/// @code{.unparsed}
 ///   command_response (nur move, siehe oben)        -> RAD_NetEventManagerPublishCommandResponse
 ///   command_response mit deploy                    -> RAD_NetEventManagerPublishDeployResponse
 ///   command_response mit end_turn                  -> RAD_NetEventManagerPublishEndTurnResponse
 ///   event.game.created                             -> RAD_NetEventManagerPublishGameCreated
-///   event.game.finished                             -> RAD_NetEventManagerPublishGameFinished
-///   event.game.round                                -> RAD_NetEventManagerPublishRound
-///   event.game.current_player                       -> RAD_NetEventManagerPublishCurrentPlayer
-///   event.game.players                              -> RAD_NetEventManagerPublishPlayers
-///   event.game.world_size                           -> RAD_NetEventManagerPublishWorldSize
-///   event.game.deploy_zone                          -> RAD_NetEventManagerPublishDeployZone
-///   event.game.reserve_unit                         -> RAD_NetEventManagerPublishReserveUnit
-///   event.game.unit_deployed                        -> RAD_NetEventManagerPublishUnitDeployed
-///   event.game.unit                                 -> RAD_NetEventManagerPublishUnit
-///   event.tile.created                              -> RAD_NetEventManagerPublishTileCreated
-///   event.tile.removed                              -> RAD_NetEventManagerPublishTileRemoved
-///   event.tile.changed                              -> RAD_NetEventManagerPublishTileChanged
+///   event.game.finished                            -> RAD_NetEventManagerPublishGameFinished
+///   event.game.round                               -> RAD_NetEventManagerPublishRound
+///   event.game.current_player                      -> RAD_NetEventManagerPublishCurrentPlayer
+///   event.game.players                             -> RAD_NetEventManagerPublishPlayers
+///   event.game.world_size                          -> RAD_NetEventManagerPublishWorldSize
+///   event.game.deploy_zone                         -> RAD_NetEventManagerPublishDeployZone
+///   event.game.reserve_unit                        -> RAD_NetEventManagerPublishReserveUnit
+///   event.game.unit_deployed                       -> RAD_NetEventManagerPublishUnitDeployed
+///   event.game.unit                                -> RAD_NetEventManagerPublishUnit
+///   event.tile.created                             -> RAD_NetEventManagerPublishTileCreated
+///   event.tile.removed                             -> RAD_NetEventManagerPublishTileRemoved
+///   event.tile.changed                             -> RAD_NetEventManagerPublishTileChanged
+/// @endcode
 ///
 /// Von NetCommandResponse kommt "success" mit (RAD_NetCommandResponse_t);
 /// "description" geht verloren.
 ///
-/// Nichts wird veroeffentlicht, wenn die Funktion einen Fehler zurueckgibt --
-/// weder bei einem unlesbaren Kommandozweig (RAD_NET_CODEC_ERROR_UNSUPPORTED_
-/// COMMAND_TYPE/RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT) noch bei kaputten oder
-/// strukturell unerwarteten Bytes (RAD_NET_CODEC_ERROR_DECODE_FAILED/
-/// RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE).
+/// @param[in,out] events Der Verteiler, an dessen Abonnenten die Nachricht geht.
+/// @param[in,out] inbox  Die Inbox; die aelteste Nachricht wird herausgenommen.
+///
+/// @return #RAD_NET_CODEC_OK; #RAD_NET_CODEC_ERROR_INBOX_EMPTY auf einer leeren
+///         Inbox. Bei einem Fehler wird nichts veroeffentlicht -- weder bei einem
+///         unlesbaren Kommandozweig (#RAD_NET_CODEC_ERROR_UNSUPPORTED_COMMAND_TYPE,
+///         #RAD_NET_CODEC_ERROR_INVALID_STEP_COUNT) noch bei kaputten oder
+///         strukturell unerwarteten Bytes (#RAD_NET_CODEC_ERROR_DECODE_FAILED,
+///         #RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE).
 ///
 RAD_NetCodecResult_t RAD_NetDispatchServerMessage(RAD_NetEventManager_t *events,
                                                    RAD_IoNetInbox_t *inbox);

@@ -266,6 +266,26 @@ static RAD_NetCodecResult_t RAD_NetRequestFromUserRequest(const NetUserRequest *
     return RAD_NET_CODEC_ERROR_UNEXPECTED_MESSAGE;
 }
 
+///
+/// @brief Uebernimmt die Correlation-Id des Clients, wenn sie das Format des Logs hat.
+///
+/// Genau #RAD_LOG_CORRELATION_ID_LENGTH Hex-Zeichen in Kleinbuchstaben; so kann sie
+/// auch kein "]" und keinen Zeilenumbruch in die Zeile des Logs tragen.
+///
+/// @param[in]  id  NetUserRequest.correlation_id. protobuf-c setzt ein fehlendes Feld
+///                 auf einen leeren Text, nie auf NULL.
+/// @param[out] out Bekommt die Id, oder einen leeren Text, wenn sie nicht passt.
+///
+static void RAD_NetCopyCorrelationId(const char *id, char out[RAD_LOG_CORRELATION_ID_LENGTH + 1])
+{
+    out[0] = '\0';
+    if((strlen(id) == RAD_LOG_CORRELATION_ID_LENGTH)
+       && (strspn(id, "0123456789abcdef") == RAD_LOG_CORRELATION_ID_LENGTH))
+    {
+        memcpy(out, id, RAD_LOG_CORRELATION_ID_LENGTH + 1);
+    }
+}
+
 RAD_NetCodecResult_t RAD_ParseRequestFromMessage(const uint8_t *message, uint16_t size, RAD_Request_t *out_request)
 {
     // NULL als Allocator: protobuf-c greift dann auf malloc/free zurueck
@@ -285,6 +305,7 @@ RAD_NetCodecResult_t RAD_ParseRequestFromMessage(const uint8_t *message, uint16_
     const RAD_NetCodecResult_t result = RAD_NetRequestFromUserRequest(request, &parsed);
     if(result == RAD_NET_CODEC_OK)
     {
+        RAD_NetCopyCorrelationId(request->correlation_id, parsed.correlation_id);
         *out_request = parsed;
     }
 

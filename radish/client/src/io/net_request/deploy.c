@@ -15,8 +15,9 @@ bool RAD_IoNetRequestDeploy(RAD_IoNetSession_t *session, const RAD_NetDeployRequ
     uint8_t message[RAD_IO_NET_REQUEST_MESSAGE_MAX];
 
     size_t payload_length = 0;
+    char correlation_id[RAD_LOG_CORRELATION_ID_LENGTH + 1];
     const RAD_NetCodecResult_t result = RAD_NetEncodeDeployRequest(
-        request, message, sizeof(message), &payload_length);
+        request, message, sizeof(message), &payload_length, correlation_id);
 
     if(result != RAD_NET_CODEC_OK)
     {
@@ -24,6 +25,7 @@ bool RAD_IoNetRequestDeploy(RAD_IoNetSession_t *session, const RAD_NetDeployRequ
         return false;
     }
 
+    RAD_LogSetCorrelationId(correlation_id);
     RAD_IoNetTransmit(message, payload_length);
 
     session->last_send_time_ms = emscripten_get_now();
@@ -32,5 +34,6 @@ bool RAD_IoNetRequestDeploy(RAD_IoNetSession_t *session, const RAD_NetDeployRequ
     RAD_LogInfo(RAD_DEPLOY_LOG_NAME, "-> #%llu deploy %d auf (%d, %d)",
                 (unsigned long long)request->sequence, (int)request->entity,
                 (int)request->position.x, (int)request->position.y);
+    RAD_LogClearCorrelationId();
     return true;
 }

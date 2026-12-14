@@ -1,4 +1,5 @@
 #include <radish/server/interface/response.h>
+#include <radish/logging/logging.h>
 
 #include <stdint.h>
 #include <string.h>
@@ -108,6 +109,8 @@ RAD_NetCodecResult_t RAD_SerializeCommandResponseToMessage(const RAD_CommandResp
     NetServerMessage server_message = NET_SERVER_MESSAGE__INIT;
     server_message.data_case = NET_SERVER_MESSAGE__DATA_COMMAND_RESPONSE;
     server_message.command_response = &command_response;
+    // Wie "description" oben: nur die Konstanz faellt weg, gepackt wird nur gelesen.
+    server_message.correlation_id = (char *)RAD_LogCorrelationId();
 
     return RAD_NetPackServerMessage(&server_message, out_message, capacity, out_size);
 }

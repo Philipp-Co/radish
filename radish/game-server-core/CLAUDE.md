@@ -45,6 +45,8 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
   protobuf-c sehen nur die `.c`-Dateien dort und dieser Header, kein Header unter
   `src/include/`. `game_report.c` meldet das Spielende über
   `RADISH_GAME_FINISHED_COMMAND`. Ändert nie einen Spielzustand, kennt Zucchini nicht.
+  Einzige Ausnahme vom „nur Bytes“: `event.c` und `response.c` lesen beim Packen die
+  Correlation-Id aus dem Log (`RAD_LogCorrelationId`).
 - **`src/control/`** — Bedeutung: `execute.c` ist die **einzige** Stelle, die entscheidet,
   ob ein Kommando gilt — erst darf-er-das (spielt mit, ist am Zug, Figur gehört ihm, Einheit
   darf in diesem Zug noch ziehen/angreifen), dann `RAD_GameExecuteCommand`. `loader.c`
@@ -54,7 +56,8 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
   `docs/logging.md`). `main` initialisiert sie nach der Argumentprüfung mit
   `RADISH_LOG_PATH`, dem Zucchini-Namen als Instanz und `RADISH_LOG_LEVEL` und schließt
   sie auf jedem Ausgang. Die
-  Correlation-Id setzt und löscht nur `handle_message`, um `dispatch_message` herum.
+  Correlation-Id setzt und löscht nur `dispatch_message`, um die Bearbeitung der gelesenen
+  Anfrage herum.
   Jede Datei meldet unter ihrem Pfad als Name (`main`, `control/loader`,
   `interface/game_report`, …).
 

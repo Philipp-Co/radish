@@ -13,6 +13,11 @@ message NetUserRequest
         NetDiscoverReserveRequest discover_reserve_request = 3;
         NetDiscoverUnitsRequest discover_units_request = 4;
     }
+
+    // Die Correlation-Id der Anfrage, die der Client erzeugt: 32 Hex-Zeichen in
+    // Kleinbuchstaben, wie im Feld correlation-id des Logs (docs/logging.md).
+    // Leer heisst: keine; ein leeres Feld kostet auf der Leitung nichts.
+    string correlation_id = 5;
 }
 
 message NetServerMessage
@@ -21,5 +26,11 @@ message NetServerMessage
     {
         NetCommandResponse command_response = 1;
         NetEvent event = 2;
-    } 
+    }
+
+    // Die Correlation-Id der Anfrage, aus deren Bearbeitung diese Nachricht
+    // stammt (Antwort oder Ereignis), im selben Format wie in NetUserRequest.
+    // Leer, wenn keine Anfrage dahinter steht, etwa bei Zeitereignissen oder dem
+    // Spielstart.
+    string correlation_id = 3;
 }
