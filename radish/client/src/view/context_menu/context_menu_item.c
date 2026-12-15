@@ -160,15 +160,7 @@ bool RAD_ContextMenuItemIsHovered(const RAD_ContextMenuItem_t *item)
 
 void RAD_ContextMenuItemHandleMouseMotion(RAD_ContextMenuItem_t *item, const SDL_MouseMotionEvent *motion)
 {
-    const bool hovered = RAD_ContextMenuItemContains(item, motion->x, motion->y);
-    if(hovered == item->hovered)
-    {
-        return;
-    }
-
-    item->hovered = hovered;
-    RAD_LogDebug(RAD_CONTEXT_MENU_ITEM_LOG_NAME, "Maus %s Eintrag bei %.0f Grad",
-                 hovered ? "ueber" : "verlaesst", (double)item->angle);
+    item->hovered = RAD_ContextMenuItemContains(item, motion->x, motion->y);
 }
 
 bool RAD_ContextMenuItemHandleMouseButton(RAD_ContextMenuItem_t *item, const SDL_MouseButtonEvent *button)
