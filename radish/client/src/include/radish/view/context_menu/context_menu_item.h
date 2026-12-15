@@ -18,7 +18,7 @@
 /// **Maus-Ereignisse bekommt er von dem, der ihn haelt**, in
 /// Fensterkoordinaten, wie SDL sie liefert. Er merkt sich, ob die Maus ueber
 /// ihm ist -- dann ist sein Kreis oliv wie ein Button im Frontend unter der
-/// Maus --, und schreibt Wechsel und Klicks ins Log. Sein Symbol hat die Farbe
+/// Maus --, und schreibt Klicks ins Log. Sein Symbol hat die Farbe
 /// der Schrift im Frontend (--heading), sein Rand einen Rahmen wie ein Button
 /// dort (--button-hover).
 ///
@@ -122,7 +122,7 @@ bool RAD_ContextMenuItemIsHovered(const RAD_ContextMenuItem_t *item);
 
 ///
 /// Wertet eine Mausbewegung aus: liegt der Zeiger in seinem Kreis, ist die
-/// Maus ueber ihm, sonst nicht. Ein Wechsel geht ins Log.
+/// Maus ueber ihm, sonst nicht.
 ///
 void RAD_ContextMenuItemHandleMouseMotion(RAD_ContextMenuItem_t *item, const SDL_MouseMotionEvent *motion);
 

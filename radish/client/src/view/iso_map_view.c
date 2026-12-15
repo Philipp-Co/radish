@@ -209,14 +209,9 @@ void RAD_IsoMapViewHandleMouseMotion(RAD_IsoMapView_t *iso_map_view, const SDL_M
         RAD_IsoMapViewClearFocus(iso_map_view);
         iso_map_view->focus_object = focus_object;
 
-        if(focus_object == NULL)
-        {
-            RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Maus ueber keinem Feld");
-        }
-        else
+        if(focus_object != NULL)
         {
             iso_map_view->focus->tile = &iso_map_view->world->tiles[focus_object->y][focus_object->x];
-            RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Maus ueber Feld (%d, %d)", (int)focus_object->x, (int)focus_object->y);
         }
     }
 

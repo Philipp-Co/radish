@@ -114,8 +114,8 @@ bool RAD_IsoMapViewIsBusy(const RAD_IsoMapView_t *iso_map_view);
 /// Wertet eine Mausbewegung aus (view/view.h). Das Iso-Objekt unter dem Zeiger
 /// wird zum Fokus der IsoMapView: sein "focus" wird gesetzt, es wird also
 /// hervorgehoben gezeichnet (view/rendering/iso_object.h), das des vorigen
-/// zurueckgesetzt. Das Feld der Welt dazu kommt in "focus" (view/focus.h). Ein
-/// Wechsel geht zusaetzlich ins Log. Liegt der Zeiger ausserhalb ihrer Flaeche,
+/// zurueckgesetzt. Das Feld der Welt dazu kommt in "focus" (view/focus.h). Liegt
+/// der Zeiger ausserhalb ihrer Flaeche,
 /// des Rasters oder ueber einem Feld, das noch nicht gezeichnet wird, hat sie
 /// keinen Fokus. Verwirft die Welt das Feld im Fokus, steht danach nichts mehr
 /// darin.
