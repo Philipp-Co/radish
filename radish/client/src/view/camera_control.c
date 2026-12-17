@@ -1,10 +1,7 @@
 #include <radish/view/camera_control.h>
 
-#include <assert.h>
-#include <stddef.h>
 #include <stdlib.h>
 
-static void RAD_CameraControlDefaultOnViewChanged(void *user_argument);
 static void RAD_CameraControlClamp(RAD_CameraControl_t *control);
 static int32_t RAD_CameraControlClampAxis(int32_t value, int32_t map_min, int32_t map_max, int32_t viewport);
 static bool RAD_CameraControlStopDragging(RAD_CameraControl_t *control);
@@ -16,26 +13,10 @@ RAD_CameraControl_t RAD_CreateCameraControl(RAD_IsoMap_t *map, int32_t viewport_
         .viewport_width = viewport_width,
         .viewport_height = viewport_height,
         .dragging = false,
-        .moved_while_dragging = false,
-        .drag_distance = 0,
-        .subscriber = {
-            .user_argument = NULL,
-            .view_changed = RAD_CameraControlDefaultOnViewChanged
-        }
+        .drag_distance = 0
     };
     RAD_CameraControlClamp(&control);
     return control;
-}
-
-void RAD_CameraControlSubscribeToViewChanged(
-    RAD_CameraControl_t *control,
-    void *user_argument,
-    RAD_CameraControlViewChanged_t view_changed
-)
-{
-    assert(NULL != control);
-    control->subscriber.user_argument = user_argument;
-    control->subscriber.view_changed = view_changed;
 }
 
 bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event *event)
@@ -43,21 +24,22 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
     switch(event->type)
     {
         case SDL_MOUSEBUTTONDOWN:
-            if(event->button.button != SDL_BUTTON_RIGHT)
+            if(event->button.button != SDL_BUTTON_LEFT)
             {
                 return false;
             }
+            // Ob es ein Ziehen wird, zeigt erst die Bewegung: bis dahin kann es
+            // ein Klick sein, der den anderen gehoert.
             control->dragging = true;
-            control->moved_while_dragging = false;
             control->drag_distance = 0;
-            return true;
+            return false;
 
         case SDL_MOUSEBUTTONUP:
-            if(event->button.button != SDL_BUTTON_RIGHT)
+            if(event->button.button != SDL_BUTTON_LEFT)
             {
                 return false;
             }
-            // Ein Rechtsklick ohne Ziehen gehoert der RootView.
+            // Nur nach einem Ziehen ist das Loslassen ihres; ein Klick geht weiter.
             return RAD_CameraControlStopDragging(control);
 
         case SDL_MOUSEMOTION:
@@ -68,7 +50,7 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             // Wird die Taste ausserhalb des Canvas losgelassen, kommt das
             // Loslassen nicht an. Die naechste Bewegung zeigt es trotzdem: die
             // Taste ist dann nicht mehr gedrueckt.
-            if((event->motion.state & SDL_BUTTON_RMASK) == 0)
+            if((event->motion.state & SDL_BUTTON_LMASK) == 0)
             {
                 RAD_CameraControlStopDragging(control);
                 return false;
@@ -76,7 +58,6 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             // Gegen die Maus: RAD_RenderIsoObject zieht die Kamera von der
             // Position ab, so bleibt der Punkt unter dem Zeiger stehen.
             RAD_CameraControlMoveBy(control, -event->motion.xrel, -event->motion.yrel);
-            control->moved_while_dragging = true;
             control->drag_distance += abs(event->motion.xrel) + abs(event->motion.yrel);
             return false;
 
@@ -102,17 +83,11 @@ void RAD_CameraControlCenterOn(RAD_CameraControl_t *control, int32_t screen_x, i
 ///
 static bool RAD_CameraControlStopDragging(RAD_CameraControl_t *control)
 {
-    const bool moved = control->dragging && control->moved_while_dragging;
     const bool dragged = control->drag_distance >= RAD_CAMERA_CONTROL_CLICK_DISTANCE;
 
     control->dragging = false;
-    control->moved_while_dragging = false;
     control->drag_distance = 0;
 
-    if(moved)
-    {
-        control->subscriber.view_changed(control->subscriber.user_argument);
-    }
     return dragged;
 }
 
@@ -152,9 +127,4 @@ static int32_t RAD_CameraControlClampAxis(int32_t value, int32_t map_min, int32_
         return high;
     }
     return value;
-}
-
-static void RAD_CameraControlDefaultOnViewChanged(void *user_argument)
-{
-    (void)user_argument;
 }

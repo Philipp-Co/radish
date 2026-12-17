@@ -23,7 +23,7 @@ typedef struct RAD_TextView RAD_TextView_t;
 ///
 /// Legt eine TextView mit der oberen linken Ecke bei (x, y) und width x height
 /// Pixeln an, mit leerem Text in Weiss; NULL, wenn kein Speicher da ist. "font"
-/// gehoert dem Aufrufer (view/view.h, RAD_ViewFont) und muss die TextView
+/// gehoert dem Aufrufer (view/view.h) und muss die TextView
 /// ueberleben. RAD_DestroyTextView nullt den Zeiger des Aufrufers.
 ///
 RAD_TextView_t* RAD_CreateTextView(int32_t x, int32_t y, int32_t width, int32_t height, const RAD_Font_t *font);

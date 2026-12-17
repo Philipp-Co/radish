@@ -48,15 +48,17 @@ eintragen, und in `test/CMakeLists.txt`, wenn ein Test sie braucht.
 - **`src/control/`** — aus Eingaben werden Kommandos. Ausgeführt wird erst, was der Server
   bestätigt (`io/net_event_handler/command_response.c`). `visibility.c` und
   `line_of_sight.c` rechnen Regeln aus `radish/game/src/control/` nach (`visibility.c`,
-  `attack_unit.c`) — beide Seiten zusammen ändern. Geländewerte (`terrain.c`) kommen vom
-  Server, hier stehen nur die Anzeigenamen.
+  `attack_unit.c`) — beide Seiten zusammen ändern. Geländewerte kommen vom Server;
+  `terrain.c` rechnet daraus nur Betretkosten und Begehbarkeit.
 - **Log** — über `radish_logging` (`docs/logging.md`, Abschnitt Wasm-Client), kein
   `printf`. Jede Datei, die meldet, legt oben `RAD_<DATEI>_LOG_NAME` fest: ihren Pfad unter
   `src/` ohne Endung. Eine Meldung ist eine Zeile; was aus Teilen besteht, wird vorher
   gebaut (`io/net_event_handler/common.h`: `RAD_IoNetAppendText`).
 - **`src/view/`** — SDL2 auf das Canvas. Rendering-Typen `RAD_Iso*`, bewusst getrennt vom
   Modell; je Tile-Typ eine Datei unter `view/rendering/iso_tile/`; Text aus einem
-  Bitmap-Atlas (`bitmap_font.c`, kein SDL_ttf).
+  Bitmap-Atlas (`bitmap_font.c`, kein SDL_ttf). `view/state/` hält Zustandsmaschinen von
+  Bedienelementen (`button.c`): ohne SDL und ohne andere Module des Projekts, auf dem Host
+  getestet.
 
 ## Assets
 

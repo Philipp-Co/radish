@@ -17,6 +17,7 @@ add_executable(client
     src/main.c
     src/view/rendering/iso_object.c
     src/view/rendering/shapes.c
+    src/view/rendering/icon.c
     src/view/theme.c
     src/view/home_edges.c
     src/view/rendering/iso_map.c
@@ -109,17 +110,16 @@ add_executable(client
 
     src/view/view.c
     src/view/camera_control.c
-    src/view/unit_info_view.c
     src/view/iso_map_view.c
     src/view/text_view.c
-    src/view/typewriter_view.c
-    src/view/context_menu/context_menu_item.c
     src/view/unit_deployment_view.c
     src/view/deployment_view.c
     src/view/move_view.c
     src/view/attack_view.c
     src/view/unit_cancel_button.c
     src/view/unit_status_view.c
+    src/view/state/button.c
+    src/view/button_view.c
     src/view/debug/debug_view.c
     src/view/end_turn_view.c
 )

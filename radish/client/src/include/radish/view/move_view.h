@@ -11,7 +11,8 @@
 ///
 /// Laesst den Spieler eine eigene Einheit ziehen, allein mit Klicks auf die Karte:
 ///
-///   1. Klick auf eine eigene Einheit, die ziehen darf (RAD_ControlMayMove):
+///   1. Kurzer Klick auf eine eigene Einheit, die ziehen darf (RAD_ControlMayMove,
+///      view/view.h):
 ///      sie ist ausgewaehlt, die Felder, die sie erreicht, werden blau markiert.
 ///   2. Klick auf ein blaues Feld: der guenstigste Weg dorthin kommt an den Weg
 ///      (RAD_ControlMovementExtendTo), gelb markiert, das Ende kraeftiger. Von

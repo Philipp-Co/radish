@@ -405,19 +405,6 @@ bool RAD_ClientWorldAddReserveUnit(RAD_ClientWorld_t *world, const RAD_ClientUni
     return RAD_ClientReserveAddUnit(reserve, unit->id);
 }
 
-bool RAD_ClientWorldRemoveReserveUnit(RAD_ClientWorld_t *world, RAD_ClientUnitId_t id)
-{
-    RAD_ClientReserve_t *reserve = RAD_ClientWorldReserveContaining(world, id);
-    if(reserve == NULL)
-    {
-        return false;
-    }
-
-    RAD_ClientReserveRemoveUnit(reserve, id);
-    RAD_ClientUnitRepositoryRemove(&world->units, id);
-    return true;
-}
-
 bool RAD_ClientWorldRemoveUnit(RAD_ClientWorld_t *world, RAD_ClientUnitId_t id, RAD_ClientPosition_t position)
 {
     if(RAD_ClientUnitRepositoryFind(&world->units, id) == NULL)

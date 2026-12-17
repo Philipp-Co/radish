@@ -402,16 +402,6 @@ bool RAD_ClientWorldAddReserveUnit(RAD_ClientWorld_t *world, const RAD_ClientUni
 bool RAD_ClientWorldAddUnit(RAD_ClientWorld_t *world, const RAD_ClientUnit_t *unit);
 
 ///
-/// Nimmt die Einheit mit der Id "id" aus der Reserve, in der sie steht --
-/// gesucht wird in beiden --, und aus der Welt: die Reserve meldet
-/// "unit_removed", danach die Einheit "removed" (RAD_ClientUnitRepositoryRemove).
-/// Die Reserve behaelt ihren Besitzer, auch wenn sie danach leer ist.
-///
-/// false, wenn keine Reserve eine Einheit mit dieser Id hat.
-///
-bool RAD_ClientWorldRemoveReserveUnit(RAD_ClientWorld_t *world, RAD_ClientUnitId_t id);
-
-///
 /// Nimmt die Einheit "id" ganz aus der Welt -- fuer eine, die der Server als
 /// zerstoert gemeldet hat (io/net_event_handler/unit_destroyed.c). Steht sie auf
 /// "position", meldet die Welt zuerst "unit_destroyed", dann wird das Feld frei

@@ -23,11 +23,15 @@ struct RAD_AttackView
 {
     ///
     /// Die ausgewaehlte Einheit, RAD_CLIENT_UNIT_ID_NONE fuer keine, ihr Feld und
-    /// wie weit ihre Waffen reichen, gelesen bei der Auswahl.
+    /// wie weit ihre Waffen reichen, gelesen bei der Auswahl -- keine, wenn sie
+    /// da nicht angreifen durfte.
     ///
     RAD_ClientUnitId_t unit;
     RAD_ClientPosition_t from;
     RAD_ControlAttackRanges_t ranges;
+
+    /// Wer bei der Auswahl am Zug war (RAD_AttackViewDropIfStale).
+    RAD_ClientPlayerId_t turn;
 
     /// Der Knopf mit dem X ueber der ausgewaehlten Einheit.
     RAD_UnitCancelButton_t *cancel_button;
@@ -83,12 +87,23 @@ static void RAD_AttackViewFire(RAD_AttackView_t *attack_view, const RAD_ClientTi
     RAD_AttackViewReset(attack_view);
 }
 
+///
+/// @brief Ob die Auswahl noch gilt: die Einheit steht noch auf ihrem Feld, am Zug
+///        ist noch derselbe wie bei der Auswahl, und das Spiel laeuft.
+///
+static bool RAD_AttackViewStillValid(const RAD_AttackView_t *attack_view)
+{
+    return RAD_AttackViewSelectedUnit(attack_view) != NULL
+           && RAD_ClientWorldCurrentPlayer(attack_view->world) == attack_view->turn
+           && !RAD_ClientWorldIsFinished(attack_view->world);
+}
+
 static void RAD_AttackViewDropIfStale(RAD_AttackView_t *attack_view)
 {
-    if(RAD_AttackViewIsActive(attack_view)
-       && !RAD_ControlMayAttack(attack_view->world, RAD_AttackViewOwnPlayer(attack_view), RAD_AttackViewSelectedUnit(attack_view)))
+    if(RAD_AttackViewIsActive(attack_view) && !RAD_AttackViewStillValid(attack_view))
     {
-        RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "Einheit %d darf nicht mehr angreifen, Auswahl verworfen", (int)attack_view->unit);
+        RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "Auswahl von Einheit %d verworfen: Zug gewechselt oder Einheit fort",
+                     (int)attack_view->unit);
         RAD_AttackViewReset(attack_view);
     }
 }
@@ -138,6 +153,7 @@ RAD_AttackView_t* RAD_CreateAttackView(const RAD_ClientWorld_t *world, RAD_IoNet
         .unit = RAD_CLIENT_UNIT_ID_NONE,
         .from = { .x = 0, .y = 0 },
         .ranges = { .count = 0 },
+        .turn = RAD_CLIENT_PLAYER_NONE,
         .cancel_button = RAD_CreateUnitCancelButton(map),
         .world = world,
         .session = session,
@@ -172,16 +188,34 @@ bool RAD_AttackViewIsActive(const RAD_AttackView_t *attack_view)
     return attack_view->unit != RAD_CLIENT_UNIT_ID_NONE;
 }
 
+///
+/// @brief Die eigene Einheit auf "tile"; NULL, wenn dort keine steht, "tile"
+///        NULL ist oder der Client sich selbst noch nicht kennt.
+///
+static const RAD_ClientUnit_t* RAD_AttackViewOwnUnitOn(const RAD_AttackView_t *attack_view, const RAD_ClientTile_t *tile)
+{
+    const RAD_ClientPlayerId_t own = RAD_AttackViewOwnPlayer(attack_view);
+    const RAD_ClientUnit_t *unit = (tile != NULL) ? tile->unit : NULL;
+    return (unit != NULL && own != RAD_CLIENT_PLAYER_NONE && unit->owner == own) ? unit : NULL;
+}
+
 bool RAD_AttackViewStart(RAD_AttackView_t *attack_view, const RAD_ClientTile_t *tile)
 {
-    if(tile == NULL || !RAD_ControlMayAttack(attack_view->world, RAD_AttackViewOwnPlayer(attack_view), tile->unit))
+    const RAD_ClientUnit_t *unit = RAD_AttackViewOwnUnitOn(attack_view, tile);
+    if(unit == NULL)
     {
         return false;
     }
 
-    attack_view->unit = tile->unit->id;
+    attack_view->unit = unit->id;
     attack_view->from = (RAD_ClientPosition_t){ .x = tile->x, .y = tile->y };
-    RAD_ControlReadAttackRanges(tile->unit, &attack_view->ranges);
+    attack_view->turn = RAD_ClientWorldCurrentPlayer(attack_view->world);
+    // Ohne Waffen trifft sie nichts: keine roten Felder, kein Ziel.
+    attack_view->ranges.count = 0;
+    if(RAD_ControlMayAttack(attack_view->world, RAD_AttackViewOwnPlayer(attack_view), unit))
+    {
+        RAD_ControlReadAttackRanges(unit, &attack_view->ranges);
+    }
     RAD_UnitCancelButtonShowAt(attack_view->cancel_button, tile->x, tile->y);
     RAD_LogDebug(RAD_ATTACK_VIEW_LOG_NAME, "%s (Id %d) auf (%d, %d) ausgewaehlt, %d Waffen",
                  tile->unit->name, (int)tile->unit->id, (int)tile->x, (int)tile->y, (int)attack_view->ranges.count);

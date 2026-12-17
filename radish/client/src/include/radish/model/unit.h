@@ -207,11 +207,6 @@ void RAD_ClientUnitAssign(RAD_ClientUnit_t *unit, const RAD_ClientUnit_t *source
 bool RAD_ClientUnitAddMember(RAD_ClientUnit_t *unit, const RAD_ClientMember_t *member);
 
 ///
-/// Entfernt alle Mitglieder und meldet "changed".
-///
-void RAD_ClientUnitClearMembers(RAD_ClientUnit_t *unit);
-
-///
 /// Meldet "removed" und danach alle Beobachter ab. Fuer den, der die Einheit
 /// haelt, wenn er sie entfernt (RAD_ClientUnitRepositoryRemove); an den Daten
 /// aendert es nichts.
@@ -226,18 +221,5 @@ void RAD_ClientUnitRemove(RAD_ClientUnit_t *unit);
 ///
 bool RAD_ClientUnitSubscribe(const RAD_ClientUnit_t *unit, RAD_ClientUnitObserver_t observer);
 bool RAD_ClientUnitUnsubscribe(const RAD_ClientUnit_t *unit, const void *user_argument);
-
-///
-/// Das Mitglied an Stelle "index", oder false, wenn der Index ausserhalb
-/// [0, number_of_members) liegt. "output" wird nur bei true beschrieben.
-///
-bool RAD_ClientUnitMemberAt(const RAD_ClientUnit_t *unit, size_t index, RAD_ClientMember_t *output);
-
-///
-/// Die Lebenspunkte der ganzen Einheit: in "current" die Summe dessen, was ihre
-/// Mitglieder noch haben, in "maximum" die Summe ihrer Hoechstwerte. Ohne
-/// Mitglieder beide 0. Gedacht fuer RAD_UnitInfoViewSetHitPoints.
-///
-void RAD_ClientUnitHitPoints(const RAD_ClientUnit_t *unit, int32_t *current, int32_t *maximum);
 
 #endif

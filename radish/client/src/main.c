@@ -72,7 +72,7 @@ static RAD_ClientWorld_t world;
 
 ///
 /// Was gerade im Fokus steht (view/focus.h). Schreibt die IsoMapView, liest
-/// die RootView fuer die UnitInfoView; anfangs nichts.
+/// die RootView bei einem Klick; anfangs nichts.
 ///
 static RAD_ClientFocus_t focus = { .tile = NULL };
 

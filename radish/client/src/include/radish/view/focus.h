@@ -11,7 +11,7 @@
 ///
 /// **Nur Daten**: nicht beobachtbar, ohne eigene Funktionen. Angelegt wird es
 /// von main, geschrieben von der IsoMapView (view/iso_map_view.h), gelesen von
-/// der RootView fuer die UnitInfoView (view/view.h).
+/// der RootView bei einem Klick (view/view.h).
 ///
 typedef struct
 {

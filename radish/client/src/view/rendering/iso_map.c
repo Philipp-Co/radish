@@ -76,52 +76,6 @@ RAD_IsoObject_t* RAD_MapAddIsoObject(RAD_IsoMap_t *map, int32_t x, int32_t y)
     return object;
 }
 
-void RAD_ToFlatCoordinates(RAD_IsoMap_t *map, const int32_t screen_x, const int32_t screen_y, int32_t *x, int32_t *y)
-{
-    double sx, sy;
-
-    sx = screen_x - (RAD_ISO_TILE_WIDTH / 2) + map->camera.x;
-    sy = screen_y - (RAD_ISO_TILE_HEIGHT / 2) + map->camera.y;
-
-    *x = round(((sx / RAD_ISO_TILE_WIDTH) - (sy / RAD_ISO_TILE_HEIGHT)));
-    *y = round(((sx / RAD_ISO_TILE_WIDTH) + (sy / RAD_ISO_TILE_HEIGHT)));
-}
-
-void RAD_IsoMapVisibleArea(RAD_IsoMap_t *map, int32_t screen_width, int32_t screen_height,
-                           int32_t *x, int32_t *y, int32_t *w, int32_t *h)
-{
-    const int32_t corners[4][2] = {
-        { 0,            0             },
-        { screen_width, 0             },
-        { 0,            screen_height },
-        { screen_width, screen_height }
-    };
-
-    int32_t min_x = INT32_MAX, min_y = INT32_MAX;
-    int32_t max_x = INT32_MIN, max_y = INT32_MIN;
-    for(int32_t i = 0; i < 4; ++i)
-    {
-        int32_t tile_x = 0, tile_y = 0;
-        RAD_ToFlatCoordinates(map, corners[i][0], corners[i][1], &tile_x, &tile_y);
-        min_x = (tile_x < min_x) ? tile_x : min_x;
-        min_y = (tile_y < min_y) ? tile_y : min_y;
-        max_x = (tile_x > max_x) ? tile_x : max_x;
-        max_y = (tile_y > max_y) ? tile_y : max_y;
-    }
-
-    // Auf das Raster begrenzen; max ist dabei das letzte Feld, nicht das erste
-    // dahinter.
-    min_x = (min_x < 0) ? 0 : min_x;
-    min_y = (min_y < 0) ? 0 : min_y;
-    max_x = (max_x > RAD_ISO_MAP_SIZE - 1) ? RAD_ISO_MAP_SIZE - 1 : max_x;
-    max_y = (max_y > RAD_ISO_MAP_SIZE - 1) ? RAD_ISO_MAP_SIZE - 1 : max_y;
-
-    *x = min_x;
-    *y = min_y;
-    *w = (max_x >= min_x) ? (max_x - min_x + 1) : 0;
-    *h = (max_y >= min_y) ? (max_y - min_y + 1) : 0;
-}
-
 void RAD_IsoMapScreenBounds(const RAD_IsoMap_t *map, int32_t *min_x, int32_t *min_y, int32_t *max_x, int32_t *max_y)
 {
     (void)map;

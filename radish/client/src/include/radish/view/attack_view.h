@@ -11,19 +11,20 @@
 ///
 /// Laesst eine eigene Einheit angreifen:
 ///
-///   1. Rechtsklick auf eine eigene Einheit, die angreifen darf
-///      (RAD_ControlMayAttack, RAD_AttackViewStart): sie ist ausgewaehlt, die
-///      Felder, die sie treffen kann (RAD_ControlAttackRejection), werden rot --
-///      die mit einer gegnerischen Einheit kraeftiger --, und auf ihrem Feld
-///      steht der Knopf mit dem X (view/unit_cancel_button.h).
+///   1. Langer Linksklick auf eine eigene Einheit (view/view.h,
+///      RAD_AttackViewStart): sie ist ausgewaehlt, und auf ihrem Feld steht der
+///      Knopf mit dem X (view/unit_cancel_button.h). Darf sie angreifen
+///      (RAD_ControlMayAttack), werden die Felder, die sie treffen kann
+///      (RAD_ControlAttackRejection), rot -- die mit einer gegnerischen Einheit
+///      kraeftiger. Sonst bleibt es ohne rote Felder, und kein Klick greift an.
 ///   2. Klick auf eine gegnerische Einheit in einem roten Feld
 ///      (RAD_ControlUnitAttackRejection): der Angriff geht an den Server
 ///      (control/attack_unit.h), Auswahl und Markierung verschwinden. Feuern
 ///      laesst die Figur erst die Bestaetigung des Servers (view/iso_map_view.h).
 ///
 /// Ein Klick auf das X oder auf die Einheit selbst bricht ab. Ein Klick auf ein
-/// anderes Feld geht nur ins Log. Darf sie nicht mehr angreifen -- etwa weil der
-/// Zug vorbei ist --, endet die Auswahl von selbst.
+/// anderes Feld geht nur ins Log. Wechselt der Zug, endet das Spiel oder
+/// verschwindet die Einheit von ihrem Feld, endet die Auswahl von selbst.
 ///
 /// **Wer man selbst ist**, liest sie aus der Session (own_player_id), alles
 /// andere aus der Welt. **Feldauswahl und Maus-Ereignisse bekommt sie vom
@@ -52,9 +53,17 @@ void RAD_DestroyAttackView(RAD_AttackView_t **attack_view);
 bool RAD_AttackViewIsActive(const RAD_AttackView_t *attack_view);
 
 ///
-/// Waehlt die Einheit auf "tile" zum Angreifen aus, wenn sie angreifen darf
-/// (siehe oben); eine Auswahl davor ist verworfen. false, wenn nicht -- dann
-/// bleibt alles, wie es war. NULL fuer kein Feld.
+/// @brief Waehlt die eigene Einheit auf einem Feld zum Angreifen aus.
+///
+/// Eine Auswahl davor ist verworfen. Darf die Einheit nicht angreifen
+/// (RAD_ControlMayAttack), ist sie trotzdem ausgewaehlt, nur ohne Waffen: keine
+/// roten Felder, kein Ziel.
+///
+/// @param[in,out] attack_view Die AttackView.
+/// @param[in]     tile        Das Feld; NULL fuer keins.
+///
+/// @return false, wenn dort keine eigene Einheit steht oder der Client sich
+///         selbst noch nicht kennt -- dann bleibt alles, wie es war.
 ///
 bool RAD_AttackViewStart(RAD_AttackView_t *attack_view, const RAD_ClientTile_t *tile);
 

@@ -5,8 +5,9 @@
 # (rendering/iso_effect_sprite.c), die Animationen der Figuren (rendering/animations/unit_animation.c)
 # die Regeln fuer Bewegung, Angriff und Aufstellen (control/movement_reach.c,
 # control/attack_target.c, control/deploy_target.c, control/home_edge.c) und die
-# Meldungen der Welt (model/world.c) und die Correlation-Id der Anfragen
-# (io/correlation_id.c). Die Quellen werden
+# Meldungen der Welt (model/world.c), die Correlation-Id der Anfragen
+# (io/correlation_id.c) und die Zustandsmaschine der Knoepfe
+# (view/state/button.c). Die Quellen werden
 # direkt uebersetzt, es gibt keine Bibliothek des Clients.
 
 set(RAD_CLIENT_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/../src")
@@ -23,6 +24,7 @@ add_executable(test_client
     test_home_edge.c
     test_world.c
     test_correlation_id.c
+    test_button.c
     ${RAD_CLIENT_SOURCE}/control/movement_reach.c
     ${RAD_CLIENT_SOURCE}/control/attack_target.c
     ${RAD_CLIENT_SOURCE}/control/deploy_target.c
@@ -44,6 +46,7 @@ add_executable(test_client
     ${RAD_CLIENT_SOURCE}/view/rendering/animations/unit_animation.c
     ${RAD_CLIENT_SOURCE}/io/jsmn_impl.c
     ${RAD_CLIENT_SOURCE}/io/correlation_id.c
+    ${RAD_CLIENT_SOURCE}/view/state/button.c
 )
 target_include_directories(test_client PRIVATE ${RAD_CLIENT_SOURCE}/include)
 target_link_libraries(test_client PRIVATE unity::framework jsmn::jsmn radish_logging m)

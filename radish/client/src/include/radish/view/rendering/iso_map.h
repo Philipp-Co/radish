@@ -218,8 +218,6 @@ bool RAD_IsoMapHasEffects(const RAD_IsoMap_t *map);
 ///
 float RAD_IsoMapImpactMs(const RAD_IsoMap_t *map, int32_t x, int32_t y, float fallback_ms);
 
-void RAD_ToFlatCoordinates(RAD_IsoMap_t *map, const int32_t screen_x, const int32_t screen_y, int32_t *x, int32_t *y);
-
 ///
 /// Der Mittelpunkt der Raute von Feld (x, y) auf dem Bildschirm, wie
 /// RAD_RenderIsoMap sie gerade zeichnet -- also samt Kamera. false, wenn das
@@ -254,18 +252,5 @@ void RAD_IsoMapGridScreen(const RAD_IsoMap_t *map, float grid_x, float grid_y, f
 /// springt nicht, waehrend eine Discover-Antwort eintrifft.
 ///
 void RAD_IsoMapScreenBounds(const RAD_IsoMap_t *map, int32_t *min_x, int32_t *min_y, int32_t *max_x, int32_t *max_y);
-
-///
-/// Der Ausschnitt des Rasters, den ein Bildschirm von "screen_width" mal
-/// "screen_height" Pixeln bei der jetzigen Kamera zeigt, als Rechteck in Feldern:
-/// linke obere Ecke (x, y), Breite "w", Hoehe "h".
-///
-/// Isometrisch ist das Sichtbare eine Raute im Raster. Heraus kommt das Rechteck
-/// um die vier Bildschirmecken -- es enthaelt damit auch Felder, die gerade nicht
-/// zu sehen sind, aber keines, das zu sehen ist, fehlt. Begrenzt auf das Raster;
-/// liegt es ganz ausserhalb, sind "w" und "h" null.
-///
-void RAD_IsoMapVisibleArea(RAD_IsoMap_t *map, int32_t screen_width, int32_t screen_height,
-                           int32_t *x, int32_t *y, int32_t *w, int32_t *h);
 
 #endif

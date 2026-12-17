@@ -11,22 +11,16 @@
 /// Die Tastatur wertet der Client nicht aus (view/view.c).
 ///
 /// **Rechts und nicht links**, weil die linke Taste der RootView gehoert
-/// (view/view.h): ihr Loslassen waehlt ein Feld aus. Ein Rechtsklick ohne
+/// (view/view.h): mit ihr waehlt der Spieler Felder aus. Einen Rechtsklick ohne
 /// Ziehen -- die Maus bewegt sich zwischen Druecken und Loslassen um weniger als
-/// RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixel -- gehoert ebenfalls der RootView: er
-/// beginnt einen Angriff (view/attack_view.h).
+/// RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixel -- reicht sie weiter; die RootView
+/// verwirft ihn.
 ///
 /// **Die Kamera bleibt an der Karte.** Nach jeder Bewegung wird sie begrenzt:
 /// ist die Karte kleiner als der Bildschirm, laesst sie sich nur so weit
 /// schieben, dass sie ganz zu sehen bleibt; ist sie groesser, nur so weit, dass
 /// der Bildschirm nicht ueber ihren Rand hinaus zeigt.
 ///
-/// **view_changed meldet, wenn eine Bewegung abgeschlossen ist** -- beim
-/// Loslassen der Taste, nicht bei jedem Pixel dazwischen. Dann ist ein anderer Ausschnitt zu sehen, und main.c fragt ihn
-/// beim Server an.
-///
-
-typedef void (*RAD_CameraControlViewChanged_t)(void *user_argument);
 
 typedef struct
 {
@@ -41,18 +35,10 @@ typedef struct
     bool dragging;
 
     ///
-    /// Ob sich die Kamera seit Beginn des Ziehens bewegt hat -- ein Rechtsklick
-    /// ohne Bewegung ist keine neue Ansicht --, und um wie viele Pixel
+    /// Um wie viele Pixel sich die Kamera seit Beginn des Ziehens bewegt hat,
     /// waagerecht plus senkrecht.
     ///
-    bool moved_while_dragging;
     int32_t drag_distance;
-
-    struct
-    {
-        void *user_argument;
-        RAD_CameraControlViewChanged_t view_changed;
-    } subscriber;
 } RAD_CameraControl_t;
 
 ///
@@ -61,23 +47,26 @@ typedef struct
 ///
 RAD_CameraControl_t RAD_CreateCameraControl(RAD_IsoMap_t *map, int32_t viewport_width, int32_t viewport_height);
 
-void RAD_CameraControlSubscribeToViewChanged(
-    RAD_CameraControl_t *control,
-    void *user_argument,
-    RAD_CameraControlViewChanged_t view_changed
-);
-
 ///
 /// Ab wie vielen Pixeln Bewegung aus einem Rechtsklick ein Ziehen wird.
 ///
 #define RAD_CAMERA_CONTROL_CLICK_DISTANCE 4
 
 ///
-/// Wertet ein SDL-Ereignis aus. true, wenn es damit erledigt ist und sonst
-/// niemand es auswerten soll -- das gilt fuer die rechte Maustaste, ausser fuer
-/// ihr Loslassen nach einem Rechtsklick ohne Ziehen (siehe oben).
-/// Mausbewegungen liefern immer false: auch waehrend des Ziehens
-/// soll der Fokus dem Mauszeiger folgen.
+/// @brief Wertet ein SDL-Ereignis aus.
+///
+/// Das Druecken der linken Taste beginnt ein Ziehen, Bewegungen bei gehaltener
+/// Taste verschieben die Kamera. Verschluckt wird nur das Loslassen nach einem
+/// Ziehen -- ab #RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixeln Bewegung --, damit
+/// es kein Klick wird. Das Druecken selbst, jede Bewegung und das Loslassen
+/// ohne Ziehen gehen weiter an die anderen: auch waehrend des Ziehens soll der
+/// Fokus dem Mauszeiger folgen.
+///
+/// @param[in,out] control Die Steuerung.
+/// @param[in]     event   Das Ereignis, wie SDL es liefert.
+///
+/// @return true nur fuer das Loslassen der linken Taste nach einem Ziehen;
+///         dann soll niemand sonst es auswerten.
 ///
 bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event *event);
 

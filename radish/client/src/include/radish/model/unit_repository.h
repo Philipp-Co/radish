@@ -42,12 +42,6 @@ typedef struct
 } RAD_ClientUnitRepository_t;
 
 ///
-/// Bringt "repository" in den Grundzustand: leer. Fuer ein neues Repository --
-/// Einheiten, die noch darin stehen, werden nicht entfernt und melden nichts.
-///
-void RAD_ClientUnitRepositoryInit(RAD_ClientUnitRepository_t *repository);
-
-///
 /// Legt eine neue Einheit an, im Grundzustand von RAD_ClientUnitInit (Id "id",
 /// Besitzer "owner", Name "name", ohne Mitglieder, ohne Beobachter), und gibt
 /// sie zurueck -- zum Befuellen, etwa mit RAD_ClientUnitAddMember.

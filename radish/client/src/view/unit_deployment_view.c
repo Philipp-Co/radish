@@ -157,11 +157,6 @@ void RAD_UnitDeploymentViewSetReserve(RAD_UnitDeploymentView_t *unit_deployment_
     unit_deployment_view->units = units;
 }
 
-void RAD_UnitDeploymentViewSetPosition(RAD_UnitDeploymentView_t *unit_deployment_view, int32_t x, int32_t y)
-{
-    RAD_UnitDeploymentViewLayout(unit_deployment_view, x, y, unit_deployment_view->area.w, unit_deployment_view->area.h);
-}
-
 void RAD_UnitDeploymentViewSetVisible(RAD_UnitDeploymentView_t *unit_deployment_view, bool visible)
 {
     if(visible)
@@ -170,11 +165,6 @@ void RAD_UnitDeploymentViewSetVisible(RAD_UnitDeploymentView_t *unit_deployment_
     }
     unit_deployment_view->visible = visible;
     RAD_UnitDeploymentViewResetInput(unit_deployment_view);
-}
-
-bool RAD_UnitDeploymentViewIsVisible(const RAD_UnitDeploymentView_t *unit_deployment_view)
-{
-    return unit_deployment_view->visible;
 }
 
 const RAD_ClientUnit_t* RAD_UnitDeploymentViewSelectedUnit(const RAD_UnitDeploymentView_t *unit_deployment_view)
@@ -188,11 +178,6 @@ const RAD_ClientUnit_t* RAD_UnitDeploymentViewSelectedUnit(const RAD_UnitDeploym
     }
 
     return RAD_ClientUnitRepositoryFindConst(unit_deployment_view->units, unit_deployment_view->selected_id);
-}
-
-void RAD_UnitDeploymentViewClearSelection(RAD_UnitDeploymentView_t *unit_deployment_view)
-{
-    unit_deployment_view->selected_id = RAD_CLIENT_UNIT_ID_NONE;
 }
 
 bool RAD_UnitDeploymentViewHandleMouseMotion(RAD_UnitDeploymentView_t *unit_deployment_view, const SDL_MouseMotionEvent *motion)
