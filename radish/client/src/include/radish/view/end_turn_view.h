@@ -52,7 +52,7 @@ typedef struct RAD_EndTurnView RAD_EndTurnView_t;
 ///
 /// Legt eine EndTurnView mit der oberen linken Ecke bei (x, y) und width x
 /// height Pixeln an; NULL, wenn kein Speicher da ist. "font" gehoert dem
-/// Aufrufer (view/view.h, RAD_ViewFont) und muss die EndTurnView ueberleben,
+/// Aufrufer (view/view.h) und muss die EndTurnView ueberleben,
 /// ebenso "world" und "session". RAD_DestroyEndTurnView nullt den Zeiger des
 /// Aufrufers.
 ///

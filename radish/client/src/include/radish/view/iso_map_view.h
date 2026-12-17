@@ -35,9 +35,8 @@
 /// das Spiel kennt keine: eine neu aufgestellte schaut zum Gegner, eine ziehende
 /// dreht sich in die Richtung ihres Schrittes, und so bleibt sie danach stehen.
 ///
-/// **Den Turm richtet sie auf Ziele** (RAD_IsoMapViewAim, RAD_IsoMapViewFire,
-/// RAD_IsoMapViewReleaseAim): auf Anweisung des Aufrufers -- etwa, sobald der
-/// Spieler ein Ziel gewaehlt hat -- und bei jedem Angriff, den die Welt meldet
+/// **Den Turm richtet sie auf Ziele** (RAD_IsoMapViewFire,
+/// RAD_IsoMapViewReleaseAim): bei jedem Angriff, den die Welt meldet
 /// ("unit_attacked"). Auch das kennt nur der Client (RAD_IsoEntity_t.aim_angle).
 ///
 /// **Mit dem Schuss explodiert das Zielfeld** (RAD_IsoMapViewFire), wenn der
@@ -102,8 +101,7 @@ void RAD_UpdateIsoMapView(RAD_IsoMapView_t *iso_map_view, SDL_Renderer *renderer
 ///
 /// Ob sie gerade abspielt, was ein Ereignis vom Server ausgeloest hat: einen
 /// Zug, einen Schuss samt Zielen (RAD_IsoMapViewFire), eine Explosion, die
-/// wartet oder laeuft, oder eine Zerstoerung. Ein Zielen ohne Schuss (RAD_IsoMapViewAim) zaehlt nicht
-/// -- das ist die Vorschau, waehrend der Spieler ein Ziel waehlt.
+/// wartet oder laeuft, oder eine Zerstoerung.
 ///
 /// Was durchgelaufen ist, raeumt erst RAD_UpdateIsoMapView ab; bis dahin zaehlt
 /// es noch.
@@ -124,18 +122,9 @@ void RAD_IsoMapViewHandleMouseMotion(RAD_IsoMapView_t *iso_map_view, const SDL_M
 
 ///
 /// Dreht den Turm der Figur von "unit" so, dass sein Rohr auf die Mitte von Feld
-/// (target_x, target_y) zeigt, und laesst ihn dort -- bis RAD_IsoMapViewFire
-/// oder RAD_IsoMapViewReleaseAim. Auf dem kuerzeren Weg, so schnell, wie ihr Bild
+/// (target_x, target_y) zeigt -- auf dem kuerzeren Weg, so schnell, wie ihr Bild
 /// es sagt (RAD_IsoUnitAimMs); zieht sie gerade, erst an ihrem Ziel. Ein
-/// laufendes Zielen ersetzt es.
-///
-/// Ohne Figur, ohne drehbaren Turm (RAD_IsoUnitCanAim) oder mit einem Ziel
-/// auf ihrem eigenen Feld geschieht nichts.
-///
-void RAD_IsoMapViewAim(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit, int32_t target_x, int32_t target_y);
-
-///
-/// Wie RAD_IsoMapViewAim, der Turm bleibt aber nur so lange auf dem Ziel, bis
+/// laufendes Zielen ersetzt es. Der Turm bleibt so lange auf dem Ziel, bis
 /// die Explosion dort durchgelaufen ist -- mindestens RAD_IsoUnitAimHoldMs --,
 /// und laeuft dann nach vorn zurueck: fuer einen Angriff, der ausgefuehrt
 /// wird. Steht der Turm auf dem Ziel, explodiert es;

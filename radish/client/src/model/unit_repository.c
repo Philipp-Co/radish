@@ -1,7 +1,6 @@
 #include <radish/model/unit_repository.h>
 
 #include <stddef.h>
-#include <string.h>
 
 ///
 /// Der Platz der Einheit mit der Id "id", oder -1.
@@ -31,11 +30,6 @@ static int32_t RAD_ClientUnitRepositoryFreeSlot(const RAD_ClientUnitRepository_t
         }
     }
     return -1;
-}
-
-void RAD_ClientUnitRepositoryInit(RAD_ClientUnitRepository_t *repository)
-{
-    memset(repository, 0, sizeof(*repository));
 }
 
 RAD_ClientUnit_t* RAD_ClientUnitRepositoryCreate(RAD_ClientUnitRepository_t *repository,

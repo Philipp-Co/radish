@@ -39,8 +39,8 @@ typedef struct RAD_DebugView RAD_DebugView_t;
 ///
 /// Legt eine DebugView an, die hoechstens die Flaeche mit der oberen linken
 /// Ecke bei (x, y) und width x height Pixeln belegt, alle Werte "-"; NULL, wenn
-/// kein Speicher da ist. "font" gehoert dem Aufrufer (view/view.h,
-/// RAD_ViewFont) und muss die DebugView ueberleben. RAD_DestroyDebugView nullt
+/// kein Speicher da ist. "font" gehoert dem Aufrufer (view/view.h)
+/// und muss die DebugView ueberleben. RAD_DestroyDebugView nullt
 /// den Zeiger des Aufrufers.
 ///
 RAD_DebugView_t* RAD_CreateDebugView(int32_t x, int32_t y, int32_t width, int32_t height, const RAD_Font_t *font);

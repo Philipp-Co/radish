@@ -1,5 +1,6 @@
 #include <radish/view/unit_cancel_button.h>
-#include <radish/view/context_menu/context_menu_item.h>
+#include <radish/view/rendering/icon.h>
+#include <radish/view/rendering/shapes.h>
 #include <stdlib.h>
 
 ///
@@ -13,12 +14,13 @@
 ///
 struct RAD_UnitCancelButton
 {
-    RAD_ContextMenuItem_t *item;
-
     /// Ob er zu sehen sein soll, und auf welchem Feld.
     bool shown;
     int32_t x;
     int32_t y;
+
+    /// Ob die Maus ueber ihm steht (RAD_UnitCancelButtonHandleMouseMotion).
+    bool hovered;
 
     /// Gehoert dem Aufrufer.
     const RAD_IsoMap_t *map;
@@ -26,18 +28,33 @@ struct RAD_UnitCancelButton
 
 
 ///
-/// Setzt ihn auf sein Feld, samt Kamera. false, wenn er versteckt ist oder die
-/// Karte das Feld nicht zeichnet.
+/// @brief Wo er gerade auf dem Bildschirm steht: die Mitte seines Feldes, samt
+///        Kamera.
 ///
-static bool RAD_UnitCancelButtonPlace(RAD_UnitCancelButton_t *button)
+/// @param[in]  button Der Knopf.
+/// @param[out] center Sein Mittelpunkt; bei false unberuehrt.
+///
+/// @return false, wenn er versteckt ist oder die Karte das Feld nicht zeichnet.
+///
+static bool RAD_UnitCancelButtonCenter(const RAD_UnitCancelButton_t *button, SDL_FPoint *center)
 {
     int32_t center_x = 0, center_y = 0;
     if(!button->shown || !RAD_IsoMapTileScreenCenter(button->map, button->x, button->y, &center_x, &center_y))
     {
         return false;
     }
-    RAD_ContextMenuItemSetCenter(button->item, (float)center_x, (float)center_y);
+    *center = (SDL_FPoint){ .x = (float)center_x, .y = (float)center_y };
     return true;
+}
+
+///
+/// @brief Ob der Punkt (x, y) ihn trifft; versteckt nie.
+///
+static bool RAD_UnitCancelButtonContains(const RAD_UnitCancelButton_t *button, int32_t x, int32_t y)
+{
+    SDL_FPoint center;
+    return RAD_UnitCancelButtonCenter(button, &center)
+           && RAD_CircleContains(center.x, center.y, RAD_UNIT_CANCEL_BUTTON_RADIUS, x, y);
 }
 
 static bool RAD_UnitCancelButtonIsLeftClick(const SDL_MouseButtonEvent *event)
@@ -54,38 +71,18 @@ RAD_UnitCancelButton_t* RAD_CreateUnitCancelButton(const RAD_IsoMap_t *map)
     }
 
     *button = (struct RAD_UnitCancelButton){
-        .item = RAD_CreateContextMenuItem(0.0f, RAD_UNIT_CANCEL_BUTTON_RADIUS),
         .shown = false,
         .x = 0,
         .y = 0,
+        .hovered = false,
         .map = map
     };
-    if(button->item == NULL)
-    {
-        RAD_DestroyUnitCancelButton(&button);
-        return NULL;
-    }
-
-    RAD_ContextMenuItemSetAction(button->item, RAD_CONTEXT_MENU_ITEM_ACTION_CLOSE);
     return button;
 }
 
-///
-/// Baut auch einen halb angelegten Knopf ab (RAD_CreateUnitCancelButton im
-/// Fehlerfall).
-///
 void RAD_DestroyUnitCancelButton(RAD_UnitCancelButton_t **button)
 {
-    RAD_UnitCancelButton_t *b = *button;
-    if(b == NULL)
-    {
-        return;
-    }
-    if(b->item != NULL)
-    {
-        RAD_DestroyContextMenuItem(&b->item);
-    }
-    free(b);
+    free(*button);
     *button = NULL;
 }
 
@@ -103,7 +100,7 @@ void RAD_UnitCancelButtonHide(RAD_UnitCancelButton_t *button)
 
 bool RAD_UnitCancelButtonHandleMouseButton(RAD_UnitCancelButton_t *button, const SDL_MouseButtonEvent *event, bool *clicked)
 {
-    if(!RAD_UnitCancelButtonPlace(button) || !RAD_ContextMenuItemHandleMouseButton(button->item, event))
+    if(!RAD_UnitCancelButtonContains(button, event->x, event->y))
     {
         return false;
     }
@@ -113,16 +110,15 @@ bool RAD_UnitCancelButtonHandleMouseButton(RAD_UnitCancelButton_t *button, const
 
 void RAD_UnitCancelButtonHandleMouseMotion(RAD_UnitCancelButton_t *button, const SDL_MouseMotionEvent *motion)
 {
-    if(RAD_UnitCancelButtonPlace(button))
-    {
-        RAD_ContextMenuItemHandleMouseMotion(button->item, motion);
-    }
+    button->hovered = RAD_UnitCancelButtonContains(button, motion->x, motion->y);
 }
 
 void RAD_UpdateUnitCancelButton(RAD_UnitCancelButton_t *button, SDL_Renderer *renderer)
 {
-    if(RAD_UnitCancelButtonPlace(button))
+    SDL_FPoint center;
+    if(RAD_UnitCancelButtonCenter(button, &center))
     {
-        RAD_UpdateContextMenuItem(button->item, renderer);
+        RAD_RenderIconDisc(renderer, RAD_ICON_CLOSE, center.x, center.y, RAD_UNIT_CANCEL_BUTTON_RADIUS,
+                           button->hovered ? RAD_ICON_DISC_HOVERED : RAD_ICON_DISC_NORMAL);
     }
 }

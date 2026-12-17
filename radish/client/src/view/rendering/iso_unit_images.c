@@ -475,12 +475,6 @@ bool RAD_IsoUnitFrameTarget(RAD_IsoUnitSprite_t sprite, int32_t x, int32_t y, SD
     return true;
 }
 
-bool RAD_IsoUnitHasAnimation(RAD_IsoUnitSprite_t sprite, RAD_IsoUnitAnimation_t animation)
-{
-    const RAD_IsoUnitSlot_t *slot = RAD_IsoUnitLoadedSlot(sprite);
-    return (slot != NULL) && RAD_IsoUnitSpriteHasAnimation(&slot->info, animation);
-}
-
 int32_t RAD_IsoUnitLastFrameOf(RAD_IsoUnitSprite_t sprite, RAD_IsoUnitAnimation_t animation, RAD_IsoFacing_t facing,
                                RAD_IsoUnitAtlas_t *atlas)
 {

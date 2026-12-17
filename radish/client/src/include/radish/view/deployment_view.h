@@ -11,7 +11,7 @@
 #include <radish/view/rendering/iso_map.h>
 
 ///
-/// Ein runder Knopf mit dem Deploy-Symbol (view/context_menu/context_menu_item.h),
+/// Ein runder Knopf mit dem Deploy-Symbol (view/rendering/icon.h),
 /// ueber dem sich eine Liste der eigenen Reserve oeffnet
 /// (view/unit_deployment_view.h). Damit stellt der Spieler eine Einheit auf:
 ///
@@ -47,18 +47,37 @@
 typedef struct RAD_DeploymentView RAD_DeploymentView_t;
 
 ///
-/// Legt eine DeploymentView an: den Knopf mit dem Mittelpunkt (center_x,
-/// center_y) und dem Radius "radius", darueber, buendig mit seinem linken Rand,
-/// die Liste mit list_width x list_height Pixeln, geschlossen. "font",
-/// "world", "session" und "map" gehoeren dem Aufrufer und muessen die
-/// DeploymentView ueberleben. NULL, wenn kein Speicher da ist.
-/// RAD_DestroyDeploymentView nullt den Zeiger des Aufrufers; zeigt er schon auf
-/// NULL, tut es nichts.
+/// @brief Legt eine geschlossene DeploymentView an.
+///
+/// Ueber dem Knopf liegt, buendig mit seinem linken Rand, die Liste.
+///
+/// @param[in] center_x    Der Mittelpunkt des Knopfs, waagerecht, in Fensterpixeln.
+/// @param[in] center_y    Der Mittelpunkt des Knopfs, senkrecht, in Fensterpixeln.
+/// @param[in] radius      Der Radius des Knopfs, in Pixeln.
+/// @param[in] list_width  Die Breite der Liste, in Pixeln.
+/// @param[in] list_height Die Hoehe der Liste, in Pixeln.
+/// @param[in] font        Die Schrift der Liste.
+/// @param[in] world       Woraus sie Zug, Reserve und Aufstellzone liest.
+/// @param[in] session     Woraus sie liest, wer man selbst ist; darueber gehen
+///                        die Deploy-Kommandos hinaus.
+/// @param[in] map         Die Karte, auf der sie die Aufstellzone markiert.
+///
+/// "font", "world", "session" und "map" gehoeren dem Aufrufer und muessen die
+/// DeploymentView ueberleben.
+///
+/// @return Die DeploymentView; NULL, wenn kein Speicher da ist.
 ///
 RAD_DeploymentView_t* RAD_CreateDeploymentView(int32_t center_x, int32_t center_y, int32_t radius,
                                                int32_t list_width, int32_t list_height, const RAD_Font_t *font,
                                                const RAD_ClientWorld_t *world, RAD_IoNetSession_t *session,
                                                const RAD_IsoMap_t *map);
+
+///
+/// @brief Baut die DeploymentView ab.
+///
+/// @param[in,out] deployment_view Der Zeiger des Aufrufers; danach NULL. Zeigt er
+///                                schon auf NULL, tut es nichts.
+///
 void RAD_DestroyDeploymentView(RAD_DeploymentView_t **deployment_view);
 
 ///
@@ -74,16 +93,31 @@ bool RAD_DeploymentViewIsOpen(const RAD_DeploymentView_t *deployment_view);
 void RAD_DeploymentViewClose(RAD_DeploymentView_t *deployment_view);
 
 ///
-/// Wertet das Druecken oder Loslassen einer Maustaste aus: zuerst die Liste,
-/// dann der Knopf, der auf das Loslassen der linken Taste reagiert. true, wenn
-/// es eine von beiden trifft -- dann sollte der Aufrufer es nicht an das
-/// weitergeben, was darunter liegt.
+/// @brief Wertet das Druecken oder Loslassen einer Maustaste aus.
+///
+/// Zuerst die Liste, dann der Knopf, der auf das Loslassen der linken Taste
+/// reagiert.
+///
+/// @param[in,out] deployment_view Die DeploymentView.
+/// @param[in]     button          Das Ereignis, in Fensterkoordinaten, wie SDL
+///                                es liefert.
+///
+/// @return true, wenn es Liste oder Knopf trifft -- dann sollte der Aufrufer es
+///         nicht an das weitergeben, was darunter liegt.
 ///
 bool RAD_DeploymentViewHandleMouseButton(RAD_DeploymentView_t *deployment_view, const SDL_MouseButtonEvent *button);
 
 ///
-/// Wertet eine Mausbewegung aus: der Knopf merkt sich, ob die Maus ueber ihm
-/// ist, die Liste laesst sich ziehen. true, wenn die Liste sie nimmt.
+/// @brief Wertet eine Mausbewegung aus.
+///
+/// Sie merkt sich, ob die Maus ueber dem Knopf ist; die Liste laesst sich
+/// ziehen.
+///
+/// @param[in,out] deployment_view Die DeploymentView.
+/// @param[in]     motion          Die Bewegung, in Fensterkoordinaten, wie SDL
+///                                sie liefert.
+///
+/// @return true, wenn die Liste sie nimmt.
 ///
 bool RAD_DeploymentViewHandleMouseMotion(RAD_DeploymentView_t *deployment_view, const SDL_MouseMotionEvent *motion);
 
@@ -95,8 +129,12 @@ bool RAD_DeploymentViewHandleMouseMotion(RAD_DeploymentView_t *deployment_view, 
 void RAD_DeploymentViewOnTileSelected(RAD_DeploymentView_t *deployment_view, const RAD_ClientTile_t *tile);
 
 ///
-/// Zeichnet Knopf und, wenn offen, die Liste mit "renderer". Einmal je Frame
-/// zu rufen.
+/// @brief Zeichnet Knopf und, wenn offen, die Liste. Einmal je Frame zu rufen.
+///
+/// Darf der Spieler nicht mehr deployen, schliesst sie vorher die Liste.
+///
+/// @param[in,out] deployment_view Die DeploymentView.
+/// @param[in]     renderer        Der Renderer, auf den gezeichnet wird.
 ///
 void RAD_UpdateDeploymentView(RAD_DeploymentView_t *deployment_view, SDL_Renderer *renderer);
 

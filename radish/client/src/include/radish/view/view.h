@@ -12,9 +12,8 @@
 
 ///
 /// view/ -- die grafischen Komponenten. RAD_RootView_t ist ihre Grundlage, die
-/// RootView: sie initialisiert SDL, haelt Fenster, Renderer und Schriften
-/// Schrift, genau eine IsoMapView (view/iso_map_view.h), genau eine
-/// UnitInfoView (view/unit_info_view.h), genau eine MoveView
+/// RootView: sie initialisiert SDL, haelt Fenster, Renderer und
+/// Schrift, genau eine IsoMapView (view/iso_map_view.h), genau eine MoveView
 /// (view/move_view.h), genau eine AttackView (view/attack_view.h), genau eine
 /// UnitStatusView (view/unit_status_view.h),
 /// genau eine DeploymentView
@@ -47,11 +46,8 @@
 /// wird, ist dann verworfen, eine offene DeploymentView geschlossen.
 ///
 /// **Die IsoMapView nimmt die ganze Zeichenflaeche ein**
-/// (SDL_GetWindowSizeInPixels). **Die UnitInfoView liegt am unteren rechten
-/// Rand** darueber, so hoch wie ihr Inhalt: genau 200 Pixel breit und
-/// hoechstens so hoch wie die ganze Zeichenflaeche. Ist die Zeichenflaeche
-/// schmaler als 400 Pixel, tritt die halbe Breite an die Stelle der 200 Pixel. Die Grenzen stehen mit RAD_CreateView fest -- das Fenster ist
-/// nicht veraenderbar.
+/// (SDL_GetWindowSizeInPixels). Die Grenzen stehen mit RAD_CreateView fest --
+/// das Fenster ist nicht veraenderbar.
 ///
 /// **Jede eigene Einheit traegt vorn auf ihrem Feld eine Reihe aus drei
 /// Symbolen** (UnitStatusView): ob sie ziehen und angreifen darf und ob sie
@@ -70,18 +66,6 @@
 /// **Die EndTurnView liegt unten mittig** darueber, 320
 /// Pixel breit (hoechstens so breit wie die Zeichenflaeche) und 44 hoch. Sie ist
 /// immer sichtbar: ein Knopf zum Abgeben des Zuges, der zeigt, wer dran ist.
-///
-/// **Die UnitInfoView ist nicht immer sichtbar** (RAD_ViewSetUnitInfoVisible).
-/// An ihrer Stelle ist dann die IsoMapView zu sehen.
-///
-/// **Die UnitInfoView erscheint zudem nur, wenn der Mauszeiger ueber einem
-/// Feld mit Einheit steht**: das Feld im Fokus (view/focus.h).
-/// Steht nichts im Fokus, oder dort keine Einheit (mehr), ist
-/// die UnitInfoView verschwunden -- auch wenn sie eingeschaltet ist. Was in
-/// der MoveView ausgewaehlt ist, spielt keine Rolle. **Sie zeigt die
-/// Einheit auf diesem Feld** und folgt ihr, solange sie dort steht: die
-/// RootView beobachtet sie (model/unit.h) und fuellt die UnitInfoView neu, wenn
-/// sie sich aendert.
 ///
 /// **Die Kamera beginnt auf der Mitte der eigenen Aufstellzone**: meldet die
 /// Welt die eigene Zone (deploy_zone_changed), stellt die RootView sie dorthin
@@ -117,7 +101,7 @@
 /// (RAD_UpdateAttackViewOverlay), die Aufstellzone der DeploymentView
 /// (RAD_UpdateDeploymentViewOverlay) --, die Symbole der UnitStatusView
 /// (RAD_UpdateUnitStatusView), die Knoepfe zum Abbrechen von MoveView und
-/// AttackView (RAD_UpdateMoveView, RAD_UpdateAttackView), die UnitInfoView, wenn sichtbar, die EndTurnView, die
+/// AttackView (RAD_UpdateMoveView, RAD_UpdateAttackView), die EndTurnView, die
 /// DeploymentView, die DebugView, anzeigen.
 ///
 
@@ -137,8 +121,8 @@ typedef struct RAD_RootView RAD_RootView_t;
 /// EndTurnView das Abgeben. Und "world": die IsoMapView beobachtet sie
 /// (view/iso_map_view.h), MoveView und DeploymentView lesen daraus Einheiten,
 /// Reserve und Aufstellzone, die EndTurnView, wer dran ist. Und "focus": die
-/// IsoMapView schreibt ihn, und die RootView liest ihn jeden Frame fuer die
-/// UnitInfoView und bei einem Linksklick als angeklicktes Feld.
+/// IsoMapView schreibt ihn, und die RootView liest ihn bei einem Klick als
+/// angeklicktes Feld.
 ///
 /// NULL, wenn einer der Schritte scheitert -- was bis dahin angelegt war, ist
 /// dann schon wieder abgebaut. RAD_DestroyView nullt den Zeiger des Aufrufers.
@@ -171,16 +155,9 @@ void RAD_UpdateView(RAD_RootView_t *view);
 bool RAD_ViewIsBusy(const RAD_RootView_t *view);
 
 ///
-/// Setzt (true) oder ruecksetzt (false), ob die UnitInfoView sichtbar ist. Sie
-/// braucht dazu noch ein ausgewaehltes Feld mit Einheit (siehe oben).
-///
-void RAD_ViewSetUnitInfoVisible(RAD_RootView_t *view, bool visible);
-
-///
 /// Was zum Zeichnen gebraucht wird. Gehoert der Komponente: nicht freigeben, und
 /// nach RAD_DestroyView nicht mehr benutzen.
 ///
 SDL_Renderer* RAD_ViewRenderer(const RAD_RootView_t *view);
-const RAD_Font_t* RAD_ViewFont(const RAD_RootView_t *view);
 
 #endif

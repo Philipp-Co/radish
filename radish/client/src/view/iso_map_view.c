@@ -410,19 +410,6 @@ static void RAD_IsoMapViewExplode(RAD_IsoMapView_t *iso_map_view, RAD_IsoEffectS
     }
 }
 
-void RAD_IsoMapViewAim(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit, int32_t target_x, int32_t target_y)
-{
-    RAD_LogDebug(RAD_ISO_MAP_VIEW_LOG_NAME, "Einheit %d zielt auf (%d, %d)", (int)unit, (int)target_x, (int)target_y);
-
-    RAD_IsoEntity_t *entity = RAD_IsoMapEntityOf(iso_map_view->map, unit);
-    if(entity != NULL)
-    {
-        RAD_IsoEntityAim(entity, true, target_x, target_y, false,
-                         RAD_IsoMapViewFireHoldMs(entity->sprite, RAD_ISO_EFFECT_SPRITE_NONE),
-                         RAD_IsoMapViewNow(), NULL);
-    }
-}
-
 void RAD_IsoMapViewFire(RAD_IsoMapView_t *iso_map_view, RAD_ClientUnitId_t unit, int32_t target_x, int32_t target_y,
                         bool explode)
 {

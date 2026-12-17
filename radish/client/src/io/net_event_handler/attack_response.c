@@ -31,8 +31,7 @@ void RAD_IoNetOnAttackResponse(void *user_argument, const RAD_NetAttackResponse_
 
     // In die Welt traegt die Antwort nichts ein. Einen angenommenen Angriff
     // bringt das Ereignis (unit_attacked.c). Einen abgelehnten meldet sie den
-    // Beobachtern: der Turm steht schon auf dem Ziel (RAD_IsoMapViewAim) und soll
-    // zurueckdrehen. Die Antwort bekommt nur, wer angegriffen hat.
+    // Beobachtern: steht der Turm schon auf dem Ziel, soll er zurueckdrehen. Die Antwort bekommt nur, wer angegriffen hat.
     if(!response->success)
     {
         RAD_ClientWorldReportAttackRejected(context->world, response->entity);

@@ -58,8 +58,8 @@ typedef struct RAD_UnitDeploymentView RAD_UnitDeploymentView_t;
 ///
 /// Legt eine UnitDeploymentView mit der oberen linken Ecke bei (x, y) und
 /// width x height Pixeln an, unsichtbar, ohne Reserve, nichts ausgewaehlt;
-/// NULL, wenn kein Speicher da ist. "font" gehoert dem Aufrufer (view/view.h,
-/// RAD_ViewFont) und muss die UnitDeploymentView ueberleben.
+/// NULL, wenn kein Speicher da ist. "font" gehoert dem Aufrufer (view/view.h)
+/// und muss die UnitDeploymentView ueberleben.
 /// RAD_DestroyUnitDeploymentView nullt den Zeiger des Aufrufers.
 ///
 RAD_UnitDeploymentView_t* RAD_CreateUnitDeploymentView(int32_t x, int32_t y, int32_t width, int32_t height, const RAD_Font_t *font);
@@ -77,26 +77,18 @@ void RAD_UnitDeploymentViewSetReserve(RAD_UnitDeploymentView_t *unit_deployment_
                                       const RAD_ClientUnitRepository_t *units);
 
 ///
-/// Verschiebt sie: ihre obere linke Ecke kommt nach (x, y), die Groesse
-/// bleibt.
-///
-void RAD_UnitDeploymentViewSetPosition(RAD_UnitDeploymentView_t *unit_deployment_view, int32_t x, int32_t y);
-
-///
-/// Setzt (true) oder ruecksetzt (false), ob sie sichtbar ist, bzw. fragt es ab.
+/// Setzt (true) oder ruecksetzt (false), ob sie sichtbar ist.
 /// Einblenden liest die Reserve neu: die Liste steht danach ganz oben, nichts
 /// ist ausgewaehlt. Beides bricht ein Ziehen ab.
 ///
 void RAD_UnitDeploymentViewSetVisible(RAD_UnitDeploymentView_t *unit_deployment_view, bool visible);
-bool RAD_UnitDeploymentViewIsVisible(const RAD_UnitDeploymentView_t *unit_deployment_view);
 
 ///
 /// Die ausgewaehlte Einheit, aus der Reserve; NULL, wenn keine ausgewaehlt
 /// ist oder sie nicht mehr in der Reserve steht. Der Zeiger gehoert dem
-/// Repository. RAD_UnitDeploymentViewClearSelection nimmt die Auswahl zurueck.
+/// Repository.
 ///
 const RAD_ClientUnit_t* RAD_UnitDeploymentViewSelectedUnit(const RAD_UnitDeploymentView_t *unit_deployment_view);
-void RAD_UnitDeploymentViewClearSelection(RAD_UnitDeploymentView_t *unit_deployment_view);
 
 ///
 /// Wertet eine Mausbewegung aus: zieht die Liste, wenn die linke Maustaste in

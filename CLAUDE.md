@@ -106,7 +106,7 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   (`game/include/radish/game/model/model.h`), `game/src/serialization/world_definition.c`
   und `control/start_game.c`, beide Schemas unter `game/schema/`, `NetTileType` in
   `protobuf/tile.proto`, `game-server-core/src/interface/event.c`, im Client
-  `io/net_codec.c`, `model/tile.c`, `control/terrain.c`, `view/rendering/iso_tile/`
+  `io/net_codec.c`, `model/tile.c`, `view/rendering/iso_tile/`
   (eigene Datei + `CMakeLists.txt`) und `iso_tile_images.c`, im Backend
   `api/models/terrain_code.py` mit Migration und Zeile im Seed-Dump, dazu
   `api/domain/maps/world.py` (sein Zeichen) und `api/domain/maps/rules.py`, wenn ein

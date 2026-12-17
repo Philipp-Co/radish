@@ -55,6 +55,12 @@ void test_world_aufstellzone_meldet_nur_aenderungen(void);
 void test_correlation_id_hat_32_hexzeichen_in_kleinbuchstaben(void);
 void test_correlation_id_ist_jedes_mal_neu(void);
 
+void test_button_klick(void);
+void test_button_hinausziehen_bricht_den_druck_ab(void);
+void test_button_druecken_ausserhalb_klickt_nicht(void);
+void test_button_gesperrt_nimmt_nichts_an_und_merkt_sich_die_maus(void);
+void test_button_trifft_seinen_kreis(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -109,5 +115,11 @@ int main(void)
 
     RUN_TEST(test_correlation_id_hat_32_hexzeichen_in_kleinbuchstaben);
     RUN_TEST(test_correlation_id_ist_jedes_mal_neu);
+
+    RUN_TEST(test_button_klick);
+    RUN_TEST(test_button_hinausziehen_bricht_den_druck_ab);
+    RUN_TEST(test_button_druecken_ausserhalb_klickt_nicht);
+    RUN_TEST(test_button_gesperrt_nimmt_nichts_an_und_merkt_sich_die_maus);
+    RUN_TEST(test_button_trifft_seinen_kreis);
     return UNITY_END();
 }

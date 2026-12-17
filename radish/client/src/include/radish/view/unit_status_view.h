@@ -8,7 +8,7 @@
 
 ///
 /// Eine Reihe aus drei runden Symbolen an jeder eigenen Einheit, vorn auf ihrem
-/// Feld (view/context_menu/context_menu_item.h):
+/// Feld (view/rendering/icon.h):
 ///
 ///   Doppel-Chevron  golden, solange sie ziehen darf (RAD_ControlMayMove)
 ///   Fadenkreuz      golden, solange sie angreifen darf (RAD_ControlMayAttack)
@@ -32,13 +32,25 @@
 typedef struct RAD_UnitStatusView RAD_UnitStatusView_t;
 
 ///
-/// Legt eine UnitStatusView an. "map", "world" und "session" gehoeren dem
-/// Aufrufer und muessen sie ueberleben. NULL, wenn kein Speicher da ist.
-/// RAD_DestroyUnitStatusView nullt den Zeiger des Aufrufers; zeigt er schon auf
-/// NULL, tut es nichts.
+/// @brief Legt eine UnitStatusView an.
+///
+/// @param[in] map     Die Karte mit den Figuren, an denen die Reihen stehen.
+/// @param[in] world   Woraus sie liest, was eine Einheit darf.
+/// @param[in] session Woraus sie liest, wer man selbst ist (own_player_id).
+///
+/// Alle drei gehoeren dem Aufrufer und muessen die UnitStatusView ueberleben.
+///
+/// @return Die UnitStatusView; NULL, wenn kein Speicher da ist.
 ///
 RAD_UnitStatusView_t* RAD_CreateUnitStatusView(RAD_IsoMap_t *map, const RAD_ClientWorld_t *world,
                                                const RAD_IoNetSession_t *session);
+
+///
+/// @brief Baut die UnitStatusView ab.
+///
+/// @param[in,out] unit_status_view Der Zeiger des Aufrufers; danach NULL. Zeigt
+///                                 er schon auf NULL, tut es nichts.
+///
 void RAD_DestroyUnitStatusView(RAD_UnitStatusView_t **unit_status_view);
 
 ///

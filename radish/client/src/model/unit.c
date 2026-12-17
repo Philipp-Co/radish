@@ -67,44 +67,10 @@ bool RAD_ClientUnitAddMember(RAD_ClientUnit_t *unit, const RAD_ClientMember_t *m
     return true;
 }
 
-void RAD_ClientUnitClearMembers(RAD_ClientUnit_t *unit)
-{
-    memset(unit->members, 0, sizeof(unit->members));
-    unit->number_of_members = 0;
-
-    RAD_ClientUnitNotifyChanged(unit);
-}
-
 void RAD_ClientUnitRemove(RAD_ClientUnit_t *unit)
 {
     RAD_ClientUnitNotify(unit, RAD_CLIENT_UNIT_EVENT_REMOVED);
     RAD_ModelObservableClear(&unit->observable);
-}
-
-bool RAD_ClientUnitMemberAt(const RAD_ClientUnit_t *unit, size_t index, RAD_ClientMember_t *output)
-{
-    if(index >= unit->number_of_members)
-    {
-        return false;
-    }
-
-    *output = unit->members[index];
-    return true;
-}
-
-void RAD_ClientUnitHitPoints(const RAD_ClientUnit_t *unit, int32_t *current, int32_t *maximum)
-{
-    int32_t sum_current = 0;
-    int32_t sum_maximum = 0;
-
-    for(uint32_t i = 0; i < unit->number_of_members; ++i)
-    {
-        sum_current += unit->members[i].health;
-        sum_maximum += unit->members[i].health_max;
-    }
-
-    *current = sum_current;
-    *maximum = sum_maximum;
 }
 
 bool RAD_ClientUnitSubscribe(const RAD_ClientUnit_t *unit, RAD_ClientUnitObserver_t observer)
