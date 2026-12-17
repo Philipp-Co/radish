@@ -16,11 +16,11 @@
 
 
 ///
-/// Groesse der EndTurnView (view/view.h), in Pixeln: so breit, hoechstens so
-/// breit wie die Zeichenflaeche, und so hoch.
+/// Der Knopf der EndTurnView (view/view.h): Radius und Abstand zum rechten und
+/// unteren Rand, in Pixeln -- wie der der DeploymentView auf der anderen Seite.
 ///
-#define RAD_VIEW_END_TURN_WIDTH 320
-#define RAD_VIEW_END_TURN_HEIGHT 44
+#define RAD_VIEW_END_TURN_RADIUS 48
+#define RAD_VIEW_END_TURN_MARGIN 16
 
 ///
 /// Breite der DebugView (view/view.h), in Pixeln, und wie lange jede Messung
@@ -253,14 +253,11 @@ RAD_RootView_t* RAD_CreateView(
         return NULL;
     }
 
-    // Unten mittig.
-    const int32_t end_turn_width = (drawable_width >= RAD_VIEW_END_TURN_WIDTH) ? RAD_VIEW_END_TURN_WIDTH : drawable_width;
+    // Unten rechts in der Ecke.
     view->end_turn_view = RAD_CreateEndTurnView(
-        (drawable_width - end_turn_width) / 2,
-        drawable_height - RAD_VIEW_END_TURN_HEIGHT,
-        end_turn_width,
-        RAD_VIEW_END_TURN_HEIGHT,
-        view->font,
+        drawable_width - RAD_VIEW_END_TURN_MARGIN - RAD_VIEW_END_TURN_RADIUS,
+        drawable_height - RAD_VIEW_END_TURN_MARGIN - RAD_VIEW_END_TURN_RADIUS,
+        RAD_VIEW_END_TURN_RADIUS,
         world,
         session
     );

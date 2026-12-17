@@ -11,7 +11,7 @@
 #include <radish/view/rendering/iso_map.h>
 
 ///
-/// Ein runder Knopf mit dem Deploy-Symbol (view/rendering/icon.h),
+/// Ein runder Knopf mit dem Deploy-Symbol (view/state/button.h, view/button_view.h),
 /// ueber dem sich eine Liste der eigenen Reserve oeffnet
 /// (view/unit_deployment_view.h). Damit stellt der Spieler eine Einheit auf:
 ///
@@ -95,8 +95,8 @@ void RAD_DeploymentViewClose(RAD_DeploymentView_t *deployment_view);
 ///
 /// @brief Wertet das Druecken oder Loslassen einer Maustaste aus.
 ///
-/// Zuerst die Liste, dann der Knopf, der auf das Loslassen der linken Taste
-/// reagiert.
+/// Zuerst die Liste, dann der Knopf, der auf einen Klick mit der linken Taste
+/// reagiert (view/button_view.h).
 ///
 /// @param[in,out] deployment_view Die DeploymentView.
 /// @param[in]     button          Das Ereignis, in Fensterkoordinaten, wie SDL

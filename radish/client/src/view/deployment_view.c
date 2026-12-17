@@ -1,7 +1,9 @@
 #include <radish/view/deployment_view.h>
 #include <radish/control/deploy_target.h>
 #include <radish/control/deploy_unit.h>
+#include <radish/view/button_view.h>
 #include <radish/view/rendering/icon.h>
+#include <radish/view/state/button.h>
 #include <radish/view/rendering/shapes.h>
 #include <radish/view/unit_deployment_view.h>
 #include <stdlib.h>
@@ -25,11 +27,11 @@
 ///
 struct RAD_DeploymentView
 {
-    /// Der runde Knopf: sein Mittelpunkt und Radius, in Pixeln, und ob die Maus
-    /// ueber ihm steht (RAD_DeploymentViewHandleMouseMotion).
+    /// Der runde Knopf: sein Verhalten (view/state/button.h) und, zum Zeichnen,
+    /// sein Mittelpunkt und Radius, in Pixeln.
+    RAD_Button_t *button;
     SDL_FPoint button_center;
     float button_radius;
-    bool button_hovered;
 
     RAD_UnitDeploymentView_t *list;
     bool open;
@@ -57,33 +59,13 @@ static const RAD_ClientUnit_t* RAD_DeploymentViewChosenUnit(const RAD_Deployment
     return deployment_view->open ? RAD_UnitDeploymentViewSelectedUnit(deployment_view->list) : NULL;
 }
 
-static bool RAD_DeploymentViewIsLeftClick(const SDL_MouseButtonEvent *button)
-{
-    return button->type == SDL_MOUSEBUTTONUP && button->button == SDL_BUTTON_LEFT;
-}
-
-static bool RAD_DeploymentViewButtonContains(const RAD_DeploymentView_t *deployment_view, int32_t x, int32_t y)
-{
-    return RAD_CircleContains(deployment_view->button_center.x, deployment_view->button_center.y,
-                              deployment_view->button_radius, x, y);
-}
-
 ///
-/// @brief Wie der Knopf aussieht: gold, solange die Liste offen ist, sonst
-///        gedaempft, solange der Spieler nicht deployen darf, sonst oliv unter
-///        der Maus.
+/// @brief Wie der Knopf aussieht: gold, solange die Liste offen ist, sonst wie
+///        sein Zustand es sagt (RAD_ButtonViewDiscStyle).
 ///
-static RAD_IconDiscStyle_t RAD_DeploymentViewButtonStyle(const RAD_DeploymentView_t *deployment_view, bool may_deploy)
+static RAD_IconDiscStyle_t RAD_DeploymentViewButtonStyle(const RAD_DeploymentView_t *deployment_view)
 {
-    if(deployment_view->open)
-    {
-        return RAD_ICON_DISC_HIGHLIGHTED;
-    }
-    if(!may_deploy)
-    {
-        return RAD_ICON_DISC_DIMMED;
-    }
-    return deployment_view->button_hovered ? RAD_ICON_DISC_HOVERED : RAD_ICON_DISC_NORMAL;
+    return deployment_view->open ? RAD_ICON_DISC_HIGHLIGHTED : RAD_ButtonViewDiscStyle(deployment_view->button);
 }
 
 ///
@@ -142,9 +124,9 @@ RAD_DeploymentView_t* RAD_CreateDeploymentView(int32_t center_x, int32_t center_
     }
 
     *deployment_view = (struct RAD_DeploymentView){
+        .button = RAD_CreateButton((float)center_x, (float)center_y, (float)radius),
         .button_center = { .x = (float)center_x, .y = (float)center_y },
         .button_radius = (float)radius,
-        .button_hovered = false,
         .list = RAD_CreateUnitDeploymentView(center_x - radius, center_y - radius - RAD_DEPLOYMENT_VIEW_LIST_GAP - list_height,
                                              list_width, list_height, font),
         .open = false,
@@ -152,7 +134,7 @@ RAD_DeploymentView_t* RAD_CreateDeploymentView(int32_t center_x, int32_t center_
         .session = session,
         .map = map
     };
-    if(deployment_view->list == NULL)
+    if(deployment_view->button == NULL || deployment_view->list == NULL)
     {
         RAD_DestroyDeploymentView(&deployment_view);
         return NULL;
@@ -172,6 +154,7 @@ void RAD_DestroyDeploymentView(RAD_DeploymentView_t **deployment_view)
     {
         return;
     }
+    RAD_DestroyButton(&v->button);
     if(v->list != NULL)
     {
         RAD_DestroyUnitDeploymentView(&v->list);
@@ -199,12 +182,12 @@ bool RAD_DeploymentViewHandleMouseButton(RAD_DeploymentView_t *deployment_view, 
     {
         return true;
     }
-    if(!RAD_DeploymentViewButtonContains(deployment_view, button->x, button->y))
+    if(!RAD_ButtonViewHandleMouseButton(deployment_view->button, button))
     {
         return false;
     }
 
-    if(RAD_DeploymentViewIsLeftClick(button))
+    if(RAD_ButtonState(deployment_view->button) == RAD_BUTTON_STATE_CLICKED)
     {
         RAD_DeploymentViewOnButtonClicked(deployment_view);
     }
@@ -213,7 +196,7 @@ bool RAD_DeploymentViewHandleMouseButton(RAD_DeploymentView_t *deployment_view, 
 
 bool RAD_DeploymentViewHandleMouseMotion(RAD_DeploymentView_t *deployment_view, const SDL_MouseMotionEvent *motion)
 {
-    deployment_view->button_hovered = RAD_DeploymentViewButtonContains(deployment_view, motion->x, motion->y);
+    RAD_ButtonViewHandleMouseMotion(deployment_view->button, motion);
     return RAD_UnitDeploymentViewHandleMouseMotion(deployment_view->list, motion);
 }
 
@@ -251,8 +234,9 @@ void RAD_UpdateDeploymentView(RAD_DeploymentView_t *deployment_view, SDL_Rendere
         RAD_DeploymentViewSetOpen(deployment_view, false);
     }
 
+    RAD_ButtonSetEnabled(deployment_view->button, may_deploy);
     RAD_RenderIconDisc(renderer, RAD_ICON_DEPLOY, deployment_view->button_center.x, deployment_view->button_center.y,
-                       deployment_view->button_radius, RAD_DeploymentViewButtonStyle(deployment_view, may_deploy));
+                       deployment_view->button_radius, RAD_DeploymentViewButtonStyle(deployment_view));
     RAD_UpdateUnitDeploymentView(deployment_view->list, renderer);
 }
 

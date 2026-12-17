@@ -8,7 +8,7 @@
 
 ///
 /// Der runde Knopf mit dem X mittig auf dem Feld einer ausgewaehlten Einheit
-/// (view/rendering/icon.h): wer eine Einheit fuer ein Kommando
+/// (view/state/button.h, view/button_view.h): wer eine Einheit fuer ein Kommando
 /// ausgewaehlt hat, bricht es damit ab (view/move_view.h, view/attack_view.h).
 ///
 /// **Er folgt der Kamera**: wo das Feld gerade auf dem Bildschirm liegt, fragt er
@@ -41,9 +41,15 @@ RAD_UnitCancelButton_t* RAD_CreateUnitCancelButton(const RAD_IsoMap_t *map);
 void RAD_DestroyUnitCancelButton(RAD_UnitCancelButton_t **button);
 
 ///
-/// Zeigt ihn auf Feld (x, y), bzw. versteckt ihn.
+/// Zeigt ihn auf Feld (x, y).
 ///
 void RAD_UnitCancelButtonShowAt(RAD_UnitCancelButton_t *button, int32_t x, int32_t y);
+
+///
+/// @brief Versteckt ihn; ein Druck, der gerade laeuft, verfaellt.
+///
+/// @param[in,out] button Der Knopf.
+///
 void RAD_UnitCancelButtonHide(RAD_UnitCancelButton_t *button);
 
 ///
@@ -51,8 +57,10 @@ void RAD_UnitCancelButtonHide(RAD_UnitCancelButton_t *button);
 ///
 /// @param[in,out] button  Der Knopf.
 /// @param[in]     event   Das Ereignis, in Fensterkoordinaten, wie SDL es liefert.
-/// @param[out]    clicked Ob es das Loslassen der linken Taste war. Trifft es
-///                        den Knopf nicht, bleibt es unberuehrt.
+/// @param[out]    clicked Ob es einen Klick abgeschlossen hat: die linke Taste
+///                        ueber ihm gedrueckt und losgelassen, ohne dass die
+///                        Maus ihn dazwischen verliess (view/state/button.h).
+///                        Trifft es den Knopf nicht, bleibt es unberuehrt.
 ///
 /// @return true, wenn es den Knopf trifft -- dann waehlt es kein Feld aus.
 ///         Versteckt: false.
@@ -70,8 +78,8 @@ void RAD_UnitCancelButtonHandleMouseMotion(RAD_UnitCancelButton_t *button, const
 ///
 /// @brief Zeichnet ihn, wenn er zu sehen ist.
 ///
-/// @param[in] button   Der Knopf.
-/// @param[in] renderer Der Renderer, auf den gezeichnet wird.
+/// @param[in,out] button   Der Knopf.
+/// @param[in]     renderer Der Renderer, auf den gezeichnet wird.
 ///
 void RAD_UpdateUnitCancelButton(RAD_UnitCancelButton_t *button, SDL_Renderer *renderer);
 

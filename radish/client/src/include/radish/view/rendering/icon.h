@@ -16,8 +16,8 @@
 /// Hier steht nur, wie etwas aussieht. Ob die Maus darueber steht und was ein
 /// Klick bewirkt, wertet aus, wer die Scheibe zeichnet -- er waehlt danach ihren
 /// Stil (#RAD_IconDiscStyle_t). So zeigt dieselbe Scheibe einen Knopf
-/// (view/deployment_view.h, view/unit_cancel_button.h) wie einen Zustand
-/// (view/unit_status_view.h).
+/// (view/deployment_view.h, view/unit_cancel_button.h, view/end_turn_view.h) wie
+/// einen Zustand (view/unit_status_view.h).
 ///
 /// @note Den Blend-Modus setzt der Aufrufer (view/rendering/shapes.h).
 ///
@@ -31,7 +31,8 @@ typedef enum
     RAD_ICON_DEPLOY,    ///< Ein Pfeil nach unten auf eine Linie: eine Einheit absetzen.
     RAD_ICON_MOVE,      ///< Zwei Winkel nach rechts, ein Doppel-Chevron: ziehen.
     RAD_ICON_ATTACK,    ///< Ein Fadenkreuz: angreifen.
-    RAD_ICON_PREPARED   ///< Ein Anker: die Einheit hat sich eingerichtet.
+    RAD_ICON_PREPARED,  ///< Ein Anker: die Einheit hat sich eingerichtet.
+    RAD_ICON_END_TURN   ///< Ein Dreieck nach rechts vor einem Strich: weiter, den Zug abgeben.
 } RAD_Icon_t;
 
 ///

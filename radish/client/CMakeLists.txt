@@ -119,6 +119,7 @@ add_executable(client
     src/view/unit_cancel_button.c
     src/view/unit_status_view.c
     src/view/state/button.c
+    src/view/button_view.c
     src/view/debug/debug_view.c
     src/view/end_turn_view.c
 )

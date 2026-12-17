@@ -118,6 +118,17 @@ static void RAD_IconDrawPrepared(const RAD_IconFrame_t *frame)
     RAD_IconLine(frame, 0.0f, 0.5f, 0.42f, 0.24f, 0.13f);
 }
 
+static void RAD_IconDrawEndTurn(const RAD_IconFrame_t *frame)
+{
+    const SDL_FPoint arrow[3] = {
+        RAD_IconPoint(frame, -0.42f, -0.4f),
+        RAD_IconPoint(frame, -0.42f, 0.4f),
+        RAD_IconPoint(frame, 0.2f, 0.0f)
+    };
+    RAD_RenderFillTriangle(frame->renderer, arrow, frame->color);
+    RAD_IconLine(frame, 0.33f, -0.4f, 0.33f, 0.4f, 0.15f);
+}
+
 ///
 /// @brief Je Symbol die Funktion, die es zeichnet, in der Reihenfolge von
 ///        #RAD_Icon_t.
@@ -128,7 +139,8 @@ static const RAD_IconDraw_t RAD_ICON_DRAW[] = {
     [RAD_ICON_DEPLOY] = RAD_IconDrawDeploy,
     [RAD_ICON_MOVE] = RAD_IconDrawMove,
     [RAD_ICON_ATTACK] = RAD_IconDrawAttack,
-    [RAD_ICON_PREPARED] = RAD_IconDrawPrepared
+    [RAD_ICON_PREPARED] = RAD_IconDrawPrepared,
+    [RAD_ICON_END_TURN] = RAD_IconDrawEndTurn
 };
 
 void RAD_RenderIcon(SDL_Renderer *renderer, RAD_Icon_t icon, float center_x, float center_y, float radius,

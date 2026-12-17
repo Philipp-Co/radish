@@ -63,9 +63,10 @@
 /// den Server (control/deploy_unit.h). Ein zweiter Klick auf den Knopf bricht
 /// ab.
 ///
-/// **Die EndTurnView liegt unten mittig** darueber, 320
-/// Pixel breit (hoechstens so breit wie die Zeichenflaeche) und 44 hoch. Sie ist
-/// immer sichtbar: ein Knopf zum Abgeben des Zuges, der zeigt, wer dran ist.
+/// **Die EndTurnView liegt unten rechts** darueber: ein runder Knopf mit 48
+/// Pixeln Radius, 16 Pixel vom Rand, gespiegelt zum Knopf der DeploymentView.
+/// Sie ist immer sichtbar; ihr Knopf gibt den Zug ab und ist gedaempft, solange
+/// man nicht dran ist.
 ///
 /// **Die Kamera beginnt auf der Mitte der eigenen Aufstellzone**: meldet die
 /// Welt die eigene Zone (deploy_zone_changed), stellt die RootView sie dorthin
