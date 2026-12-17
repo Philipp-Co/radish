@@ -53,11 +53,20 @@ RAD_CameraControl_t RAD_CreateCameraControl(RAD_IsoMap_t *map, int32_t viewport_
 #define RAD_CAMERA_CONTROL_CLICK_DISTANCE 4
 
 ///
-/// Wertet ein SDL-Ereignis aus. true, wenn es damit erledigt ist und sonst
-/// niemand es auswerten soll -- das gilt fuer die rechte Maustaste, ausser fuer
-/// ihr Loslassen nach einem Rechtsklick ohne Ziehen (siehe oben).
-/// Mausbewegungen liefern immer false: auch waehrend des Ziehens
-/// soll der Fokus dem Mauszeiger folgen.
+/// @brief Wertet ein SDL-Ereignis aus.
+///
+/// Das Druecken der linken Taste beginnt ein Ziehen, Bewegungen bei gehaltener
+/// Taste verschieben die Kamera. Verschluckt wird nur das Loslassen nach einem
+/// Ziehen -- ab #RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixeln Bewegung --, damit
+/// es kein Klick wird. Das Druecken selbst, jede Bewegung und das Loslassen
+/// ohne Ziehen gehen weiter an die anderen: auch waehrend des Ziehens soll der
+/// Fokus dem Mauszeiger folgen.
+///
+/// @param[in,out] control Die Steuerung.
+/// @param[in]     event   Das Ereignis, wie SDL es liefert.
+///
+/// @return true nur fuer das Loslassen der linken Taste nach einem Ziehen;
+///         dann soll niemand sonst es auswerten.
 ///
 bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event *event);
 

@@ -24,21 +24,22 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
     switch(event->type)
     {
         case SDL_MOUSEBUTTONDOWN:
-            if(event->button.button != SDL_BUTTON_RIGHT)
+            if(event->button.button != SDL_BUTTON_LEFT)
             {
                 return false;
             }
+            // Ob es ein Ziehen wird, zeigt erst die Bewegung: bis dahin kann es
+            // ein Klick sein, der den anderen gehoert.
             control->dragging = true;
             control->drag_distance = 0;
-            return true;
+            return false;
 
         case SDL_MOUSEBUTTONUP:
-            if(event->button.button != SDL_BUTTON_RIGHT)
+            if(event->button.button != SDL_BUTTON_LEFT)
             {
                 return false;
             }
-            // Einen Rechtsklick ohne Ziehen reicht sie weiter; die RootView
-            // verwirft ihn.
+            // Nur nach einem Ziehen ist das Loslassen ihres; ein Klick geht weiter.
             return RAD_CameraControlStopDragging(control);
 
         case SDL_MOUSEMOTION:
@@ -49,7 +50,7 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             // Wird die Taste ausserhalb des Canvas losgelassen, kommt das
             // Loslassen nicht an. Die naechste Bewegung zeigt es trotzdem: die
             // Taste ist dann nicht mehr gedrueckt.
-            if((event->motion.state & SDL_BUTTON_RMASK) == 0)
+            if((event->motion.state & SDL_BUTTON_LMASK) == 0)
             {
                 RAD_CameraControlStopDragging(control);
                 return false;

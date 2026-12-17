@@ -412,7 +412,8 @@ SDL_Renderer* RAD_ViewRenderer(const RAD_RootView_t *view)
 ///
 static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event)
 {
-    // Zuerst die Kamera: die rechte Maustaste gehoert ihr.
+    // Zuerst die Kamera: sie liest mit und nimmt nur das Loslassen nach einem
+    // Ziehen fuer sich.
     if(RAD_CameraControlHandleEvent(&view->camera_control, event))
     {
         return;
