@@ -31,19 +31,21 @@
 /// **Jeder Linksklick auf die Karte ist eine Feldauswahl**: fuer die
 /// DeploymentView, solange sie offen ist (siehe unten), sonst fuer die
 /// AttackView, solange sie eine Einheit gewaehlt hat, sonst fuer die MoveView
-/// (RAD_MoveViewOnTileSelected). Ein Klick auf eine eigene Einheit, die ziehen
-/// darf, waehlt sie aus und markiert, wohin sie kommt; jeder weitere Klick auf
-/// ein erreichbares Feld haengt den guenstigsten Weg dorthin an, ein Klick auf
-/// das Ende des Weges schickt den Zug an den Server (control/move_unit.h), ein
-/// Klick auf den runden Knopf mit dem X ueber der Einheit -- oder auf die
-/// Einheit selbst -- bricht ab.
+/// (RAD_MoveViewOnTileSelected). Er gilt dem Feld, auf dem gedrueckt wurde;
+/// steht die Maus beim Loslassen auf einem anderen, geschieht nichts.
 ///
-/// **Ein Rechtsklick ohne Ziehen auf eine eigene Einheit beginnt einen Angriff**
-/// (RAD_AttackViewStart), wenn sie angreifen darf: die Felder, die sie treffen
-/// kann, werden rot, und der naechste Linksklick auf eine gegnerische Einheit
-/// darin schickt den Angriff an den Server (control/attack_unit.h). Das X oder
-/// ein Klick auf die Einheit bricht ab. Ein Zug, der gerade zusammengeklickt
-/// wird, ist dann verworfen, eine offene DeploymentView geschlossen.
+/// **Ist nichts ausgewaehlt, entscheidet die Dauer** (500 ms): ein kurzer Klick
+/// auf eine eigene Einheit, die ziehen darf, waehlt sie zum Ziehen aus und
+/// markiert, wohin sie kommt; jeder weitere Klick auf ein erreichbares Feld
+/// haengt den guenstigsten Weg dorthin an, ein Klick auf das Ende des Weges
+/// schickt den Zug an den Server (control/move_unit.h), ein Klick auf den runden
+/// Knopf mit dem X ueber der Einheit -- oder auf die Einheit selbst -- bricht ab.
+///
+/// **Ein langer Klick auf eine eigene Einheit beginnt einen Angriff**
+/// (RAD_AttackViewStart): die Felder, die sie treffen kann, werden rot, und der
+/// naechste Linksklick auf eine gegnerische Einheit darin schickt den Angriff an
+/// den Server (control/attack_unit.h). Darf sie nicht angreifen, bleibt es ohne
+/// rote Felder. Das X oder ein Klick auf die Einheit bricht ab.
 ///
 /// **Die IsoMapView nimmt die ganze Zeichenflaeche ein**
 /// (SDL_GetWindowSizeInPixels). Die Grenzen stehen mit RAD_CreateView fest --
@@ -77,15 +79,15 @@
 ///
 /// **Sie haelt die Kamera-Steuerung** (view/camera_control.h) fuer die Iso-Map
 /// und gibt ihr in RAD_UpdateView jedes SDL-Ereignis zuerst: die rechte
-/// Maustaste verschiebt die Kamera; nur ein Rechtsklick ohne Ziehen kommt bei
-/// der RootView an (siehe oben). Die Tastatur wertet sie nicht aus; SDL
+/// Maustaste verschiebt die Kamera; ein Rechtsklick ohne Ziehen kommt bei der
+/// RootView an, die ihn verwirft. Die Tastatur wertet sie nicht aus; SDL
 /// meldet dafuer im Browser gar nicht erst Listener an. **Danach gehen Maustasten an die
 /// DeploymentView** (RAD_DeploymentViewHandleMouseButton), **die EndTurnView**
 /// (RAD_EndTurnViewHandleMouseButton) **und die Knoepfe zum Abbrechen von
 /// MoveView und AttackView** (RAD_MoveViewHandleMouseButton,
 /// RAD_AttackViewHandleMouseButton); was ihre Flaechen trifft, ist damit
-/// erledigt. **Das Loslassen der linken Maustaste waehlt sonst das Feld
-/// darunter aus** -- fuer die DeploymentView oder die MoveView, siehe oben.
+/// erledigt. **Druecken und Loslassen der linken Maustaste waehlen sonst ein
+/// Feld aus** -- siehe oben.
 /// **Die Mausbewegung geht an die EndTurnView** und die Knoepfe von MoveView und
 /// AttackView fuer ihr Mouse-Over (RAD_EndTurnViewHandleMouseMotion,
 /// RAD_MoveViewHandleMouseMotion, RAD_AttackViewHandleMouseMotion), **an die

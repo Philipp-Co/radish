@@ -37,7 +37,8 @@ bool RAD_CameraControlHandleEvent(RAD_CameraControl_t *control, const SDL_Event 
             {
                 return false;
             }
-            // Ein Rechtsklick ohne Ziehen gehoert der RootView.
+            // Einen Rechtsklick ohne Ziehen reicht sie weiter; die RootView
+            // verwirft ihn.
             return RAD_CameraControlStopDragging(control);
 
         case SDL_MOUSEMOTION:

@@ -11,10 +11,10 @@
 /// Die Tastatur wertet der Client nicht aus (view/view.c).
 ///
 /// **Rechts und nicht links**, weil die linke Taste der RootView gehoert
-/// (view/view.h): ihr Loslassen waehlt ein Feld aus. Ein Rechtsklick ohne
+/// (view/view.h): mit ihr waehlt der Spieler Felder aus. Einen Rechtsklick ohne
 /// Ziehen -- die Maus bewegt sich zwischen Druecken und Loslassen um weniger als
-/// RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixel -- gehoert ebenfalls der RootView: er
-/// beginnt einen Angriff (view/attack_view.h).
+/// RAD_CAMERA_CONTROL_CLICK_DISTANCE Pixel -- reicht sie weiter; die RootView
+/// verwirft ihn.
 ///
 /// **Die Kamera bleibt an der Karte.** Nach jeder Bewegung wird sie begrenzt:
 /// ist die Karte kleiner als der Bildschirm, laesst sie sich nur so weit

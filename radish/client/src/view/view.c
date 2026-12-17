@@ -23,6 +23,13 @@
 #define RAD_VIEW_END_TURN_MARGIN 16
 
 ///
+/// Ab wie vielen Millisekunden ein Linksklick auf die Karte lang ist
+/// (RAD_ViewHandleLeftClick): kurz waehlt eine Einheit zum Ziehen, lang zum
+/// Angreifen.
+///
+#define RAD_VIEW_LONG_CLICK_MS 500
+
+///
 /// Breite der DebugView (view/view.h), in Pixeln, und wie lange jede Messung
 /// der RootView laeuft, bevor sie ihr den Durchschnitt gibt, in Millisekunden
 /// (RAD_ViewDebugMetrics_t).
@@ -142,6 +149,16 @@ struct RAD_RootView
     /// Gehoert dem Aufrufer.
     ///
     const RAD_ClientFocus_t *focus;
+
+    ///
+    /// Das Druecken der linken Taste auf der Karte, das noch nicht losgelassen
+    /// ist (RAD_ViewHandleButtonEvent): ob es eines gibt, das Feld im Fokus dabei
+    /// -- NULL neben den Feldern -- und wann, im Zeitstempel der SDL-Ereignisse
+    /// (Millisekunden).
+    ///
+    bool left_pressed;
+    const RAD_ClientTile_t *left_pressed_tile;
+    uint32_t left_pressed_at;
 };
 
 
@@ -149,13 +166,13 @@ static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event);
 static void RAD_ViewObserveWorld(RAD_RootView_t *view);
 static void RAD_ViewHandleMouseMotion(RAD_RootView_t *view, const SDL_MouseMotionEvent *motion);
 static bool RAD_ViewHandleMouseButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
-static void RAD_ViewHandleClick(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
-static void RAD_ViewHandleRightClick(RAD_RootView_t *view);
+static void RAD_ViewHandleButtonEvent(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
+static void RAD_ViewHandleMapClick(RAD_RootView_t *view, uint32_t released_at);
 static bool RAD_ViewGameViewsComplete(const RAD_RootView_t *view);
 static bool RAD_ViewHandleDeploymentButton(RAD_RootView_t *view, const SDL_MouseButtonEvent *button);
 static bool RAD_ViewCreateGameViews(RAD_RootView_t *view, int32_t drawable_width, int32_t drawable_height,
                                 RAD_IoNetSession_t *session, RAD_IsoMap_t *map, const RAD_ClientWorld_t *world);
-static void RAD_ViewHandleLeftClick(RAD_RootView_t *view);
+static void RAD_ViewHandleLeftClick(RAD_RootView_t *view, const RAD_ClientTile_t *tile, bool long_click);
 static void RAD_ViewMeasureFps(RAD_ViewFpsMetric_t *fps, RAD_DebugView_t *debug_view);
 static void RAD_ViewStartUpdateTimeMeasurement(RAD_ViewUpdateTimeMetric_t *update_time);
 static void RAD_ViewEndUpdateTimeMeasurement(RAD_ViewUpdateTimeMetric_t *update_time, RAD_DebugView_t *debug_view);
@@ -197,7 +214,10 @@ RAD_RootView_t* RAD_CreateView(
         },
         .session = session,
         .world = world,
-        .focus = focus
+        .focus = focus,
+        .left_pressed = false,
+        .left_pressed_tile = NULL,
+        .left_pressed_at = 0
     };
 
     // Keine Tastatur: der Client wertet keine Taste aus. Ohne den Hint haengt
@@ -392,22 +412,15 @@ SDL_Renderer* RAD_ViewRenderer(const RAD_RootView_t *view)
 ///
 static void RAD_ViewHandleEvent(RAD_RootView_t *view, const SDL_Event *event)
 {
-    // Zuerst die Kamera: die rechte Maustaste gehoert ihr, ausser einem
-    // Rechtsklick ohne Ziehen.
+    // Zuerst die Kamera: die rechte Maustaste gehoert ihr.
     if(RAD_CameraControlHandleEvent(&view->camera_control, event))
     {
         return;
     }
 
-    if((event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP)
-       && RAD_ViewHandleMouseButton(view, &event->button))
+    if(event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP)
     {
-        return;
-    }
-
-    if(event->type == SDL_MOUSEBUTTONUP)
-    {
-        RAD_ViewHandleClick(view, &event->button);
+        RAD_ViewHandleButtonEvent(view, &event->button);
     }
     else if(event->type == SDL_MOUSEMOTION)
     {
@@ -443,55 +456,83 @@ static void RAD_ViewHandleMouseMotion(RAD_RootView_t *view, const SDL_MouseMotio
 }
 
 ///
-/// Das Loslassen einer Maustaste aus RAD_ViewHandleEvent, das niemand genommen
-/// hat: ein Links- oder Rechtsklick auf das Feld im Fokus.
+/// @brief Ein Maustasten-Ereignis aus RAD_ViewHandleEvent.
 ///
-static void RAD_ViewHandleClick(RAD_RootView_t *view, const SDL_MouseButtonEvent *button)
+/// Zuerst an die Knoepfe (RAD_ViewHandleMouseButton). Fuer die linke Taste
+/// merkt sie sich danach das Druecken auf der Karte -- Feld im Fokus und
+/// Zeitpunkt --, und ein Loslassen dazu wird ein Klick auf die Karte
+/// (RAD_ViewHandleMapClick). Was ein Knopf nimmt, gehoert nicht der Karte:
+/// ein Druecken darauf zaehlt nicht, ein Loslassen darauf verwirft das Druecken.
+/// Andere Tasten verwirft sie.
+///
+static void RAD_ViewHandleButtonEvent(RAD_RootView_t *view, const SDL_MouseButtonEvent *button)
 {
-    if(button->button == SDL_BUTTON_LEFT)
+    const bool taken = RAD_ViewHandleMouseButton(view, button);
+    if(button->button != SDL_BUTTON_LEFT)
     {
-        RAD_ViewHandleLeftClick(view);
+        return;
     }
-    else if(button->button == SDL_BUTTON_RIGHT)
+
+    if(button->type == SDL_MOUSEBUTTONDOWN)
     {
-        RAD_ViewHandleRightClick(view);
+        view->left_pressed = !taken;
+        view->left_pressed_tile = view->focus->tile;
+        view->left_pressed_at = button->timestamp;
+        return;
+    }
+
+    const bool on_map = view->left_pressed && !taken;
+    view->left_pressed = false;
+    if(on_map)
+    {
+        RAD_ViewHandleMapClick(view, button->timestamp);
     }
 }
 
 ///
-/// Ein Linksklick: das angeklickte Feld -- das im Fokus, die Maus steht ja
-/// darauf (RAD_ViewHandleMouseMotion), NULL neben den Feldern -- geht an die
-/// DeploymentView, wenn sie offen ist, sonst an die AttackView, wenn sie eine
-/// Einheit gewaehlt hat, sonst an die MoveView.
+/// @brief Ein Linksklick auf die Karte, losgelassen zum Zeitpunkt "released_at".
 ///
-static void RAD_ViewHandleLeftClick(RAD_RootView_t *view)
+/// Er gilt dem Feld, auf dem gedrueckt wurde. Steht die Maus beim Loslassen
+/// auf einem anderen, geschieht nichts. Lang ist er ab #RAD_VIEW_LONG_CLICK_MS.
+///
+static void RAD_ViewHandleMapClick(RAD_RootView_t *view, uint32_t released_at)
+{
+    const RAD_ClientTile_t *tile = view->left_pressed_tile;
+    if(view->focus->tile != tile)
+    {
+        RAD_LogDebug(RAD_VIEW_LOG_NAME, "Feld zwischen Druecken und Loslassen gewechselt, kein Klick");
+        return;
+    }
+    RAD_ViewHandleLeftClick(view, tile, released_at - view->left_pressed_at >= RAD_VIEW_LONG_CLICK_MS);
+}
+
+///
+/// @brief Ein Linksklick auf das Feld "tile", NULL neben den Feldern.
+///
+/// Er geht an die DeploymentView, wenn sie offen ist, sonst an die AttackView,
+/// wenn sie eine Einheit gewaehlt hat, sonst an die MoveView -- wie lange er
+/// dauerte, zaehlt dann nicht. Nur wenn nichts ausgewaehlt ist, beginnt ein
+/// langer Klick die AttackView mit der eigenen Einheit auf dem Feld
+/// (RAD_AttackViewStart); steht dort keine, geschieht nichts.
+///
+static void RAD_ViewHandleLeftClick(RAD_RootView_t *view, const RAD_ClientTile_t *tile, bool long_click)
 {
     if(RAD_DeploymentViewIsOpen(view->deployment_view))
     {
-        RAD_DeploymentViewOnTileSelected(view->deployment_view, view->focus->tile);
+        RAD_DeploymentViewOnTileSelected(view->deployment_view, tile);
         return;
     }
     if(RAD_AttackViewIsActive(view->attack_view))
     {
-        RAD_AttackViewOnTileSelected(view->attack_view, view->focus->tile);
+        RAD_AttackViewOnTileSelected(view->attack_view, tile);
         return;
     }
-    RAD_MoveViewOnTileSelected(view->move_view, view->focus->tile);
-}
-
-///
-/// Ein Rechtsklick ohne Ziehen: steht auf dem Feld im Fokus eine eigene Einheit,
-/// die angreifen darf, beginnt die AttackView mit ihr -- ein Zug, der gerade
-/// zusammengeklickt wird, ist dann verworfen, eine offene DeploymentView
-/// geschlossen.
-///
-static void RAD_ViewHandleRightClick(RAD_RootView_t *view)
-{
-    if(RAD_AttackViewStart(view->attack_view, view->focus->tile))
+    if(long_click && !RAD_MoveViewIsActive(view->move_view))
     {
-        RAD_MoveViewCancel(view->move_view);
-        RAD_DeploymentViewClose(view->deployment_view);
+        RAD_AttackViewStart(view->attack_view, tile);
+        return;
     }
+    RAD_MoveViewOnTileSelected(view->move_view, tile);
 }
 
 ///
