@@ -34,7 +34,7 @@ const TILES: HubTile[] = [
   {
     link: '/games/how-to',
     title: 'How To',
-    description: 'Wie man Einheiten zieht und angreift.',
+    description: 'Wie das Spiel funktioniert und wie man es steuert.',
   },
 ];
 
