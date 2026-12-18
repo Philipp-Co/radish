@@ -30,7 +30,7 @@ class GameTestCase(ArmyTestCase):
         return serializer.save()
 
     def create_game(
-        self, army_id: int | None = None, points_limit: int = 100, name: str = "spiel"
+        self, army_id: int | None = None, points_limit: int = 500, name: str = "spiel"
     ) -> TestResponse:
         return self.client.post(
             "/api/client/game/",

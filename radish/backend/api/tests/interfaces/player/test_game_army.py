@@ -1,7 +1,7 @@
 from django.contrib.auth.base_user import AbstractBaseUser
 from rest_framework import status
 
-from api.models import Army, Game, GameServer, Player
+from api.models import POINTS_LIMIT_CHOICES, Army, Game, GameServer, Player
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import PLAYER_TOKEN, TestResponse, User, authenticate
 
@@ -35,8 +35,27 @@ class GameArmyTests(GameTestCase):
         self.assertIn("points_limit", response.data)
         self.assertIn("army_id", response.data)
 
+    def test_create_game_accepts_only_points_limit_choices(self) -> None:
+        response: TestResponse = self.create_game(points_limit=600)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["points_limit"], ["Erlaubt sind nur 500, 750, 1000 Punkte."])
+        self.assertFalse(Game.objects.exists())
+
+    def test_create_game_with_each_points_limit_choice(self) -> None:
+        points_limit: int
+        for points_limit in POINTS_LIMIT_CHOICES:
+            with self.subTest(points_limit=points_limit):
+                response: TestResponse = self.create_game(points_limit=points_limit)
+
+                self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+                Game.objects.all().delete()
+                GameServer.objects.update(is_occupied=False)
+
     def test_create_game_rejects_army_over_limit(self) -> None:
-        response: TestResponse = self.create_game(points_limit=35)
+        self._raise_army_cost_to(501)
+
+        response: TestResponse = self.create_game(points_limit=500)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(Game.objects.exists())
@@ -44,7 +63,14 @@ class GameArmyTests(GameTestCase):
         self.assertFalse(self.server.is_occupied)
 
     def test_army_exactly_at_limit_is_allowed(self) -> None:
-        self.assertEqual(self.create_game(points_limit=36).status_code, status.HTTP_201_CREATED)
+        self._raise_army_cost_to(500)
+
+        self.assertEqual(self.create_game(points_limit=500).status_code, status.HTTP_201_CREATED)
+
+    def _raise_army_cost_to(self, total: int) -> None:
+        """Verteuert den Anfuehrer, bis die Standard-Armee (36 Punkte) total kostet."""
+        self.leader.cost += total - 36
+        self.leader.save(update_fields=["cost"])
 
     def test_create_game_rejects_foreign_army(self) -> None:
         other: Player = Player.objects.create(user=User.objects.create(username="other"))
