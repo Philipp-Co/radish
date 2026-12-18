@@ -4,6 +4,13 @@ from api.models.game_server import GameServer
 from api.models.game_status import GameStatus
 from api.models.player import Player
 
+# Die Punktegrenzen, zwischen denen der Host beim Erstellen eines Spiels
+# waehlt (GameCreateSerializer). Das Frontend bietet dieselben Werte im
+# Dropdown an (POINTS_OPTIONS in game-create.component.ts) -- beide zusammen
+# aendern. Bestehende Spiele mit anderen Werten bleiben gueltig, deshalb
+# keine choices am Feld.
+POINTS_LIMIT_CHOICES: tuple[int, ...] = (500, 750, 1000)
+
 
 class Game(models.Model):
     """

@@ -10,7 +10,7 @@ importiert: from api.models import Game.
 from api.models.game_server import GameServer
 from api.models.player import Player
 from api.models.game_status import GameStatus
-from api.models.game import Game
+from api.models.game import POINTS_LIMIT_CHOICES, Game
 
 # ---------------------------------------------------------------------------
 # Armeen
@@ -115,6 +115,7 @@ __all__ = [
     "Player",
     "GameStatus",
     "Game",
+    "POINTS_LIMIT_CHOICES",
     "MAX_NAME_BYTES",
     "MAX_SPRITE_KEY_LENGTH",
     "MAX_UNIT_ENTITIES",

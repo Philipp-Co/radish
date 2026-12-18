@@ -35,16 +35,23 @@ describe('GameJoinComponent', () => {
   const stable = () => harness.fixture.whenStable();
   const text = (el: HTMLElement) => el.textContent?.replace(/\s+/g, ' ') ?? '';
   const submit = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button[type=submit]')!;
-  const radio = (el: HTMLElement, armyName: string) =>
-    Array.from(el.querySelectorAll('li')).find((li) => li.textContent?.includes(armyName))!
-      .querySelector<HTMLInputElement>('input[type=radio]')!;
+  const army = (el: HTMLElement, armyName: string) =>
+    Array.from(el.querySelectorAll<HTMLOptionElement>('select[name=army] option')).find((o) =>
+      o.text.startsWith(`${armyName} ·`),
+    )!;
+
+  async function chooseArmy(el: HTMLElement, armyName: string): Promise<void> {
+    const select = el.querySelector<HTMLSelectElement>('select[name=army]')!;
+    select.value = army(el, armyName).value;
+    select.dispatchEvent(new Event('change'));
+    await stable();
+  }
 
   async function fillIn(el: HTMLElement, password: string, armyName: string): Promise<void> {
     const input = el.querySelector<HTMLInputElement>('input[type=password]')!;
     input.value = password;
     input.dispatchEvent(new Event('input'));
-    radio(el, armyName).click();
-    await stable();
+    await chooseArmy(el, armyName);
   }
 
   beforeEach(() => {
@@ -74,11 +81,11 @@ describe('GameJoinComponent', () => {
 
     expect(api.findGame).toHaveBeenCalledWith('Alpha');
     expect(text(el)).toContain('Gespielt wird mit 500 Punkten (1/2 Spieler).');
-    expect(radio(el, 'Vorhut').disabled).toBe(false);
-    expect(radio(el, 'Hauptmacht').disabled).toBe(true);
-    expect(text(el)).toContain('Kostet 900 Punkte, erlaubt sind 500.');
-    expect(radio(el, 'Leer').disabled).toBe(true);
-    expect(text(el)).toContain('Hat noch keine Einheiten.');
+    expect(army(el, 'Vorhut').disabled).toBe(false);
+    expect(army(el, 'Hauptmacht').disabled).toBe(true);
+    expect(army(el, 'Hauptmacht').text.trim()).toMatch(/^Hauptmacht · 900 Punkte · .* \(mehr als 500 Punkte\)$/);
+    expect(army(el, 'Leer').disabled).toBe(true);
+    expect(army(el, 'Leer').text).toContain('(noch keine Einheiten)');
   });
 
   it('laesst auch ohne gefundenes Spiel beitreten', async () => {
@@ -87,7 +94,7 @@ describe('GameJoinComponent', () => {
 
     expect(text(el)).not.toContain('Gespielt wird mit');
     // Ohne Limit ist auch die teure Armee waehlbar.
-    expect(radio(el, 'Hauptmacht').disabled).toBe(false);
+    expect(army(el, 'Hauptmacht').disabled).toBe(false);
   });
 
   it('braucht Passwort und Armee und geht danach in die Lobby', async () => {

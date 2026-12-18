@@ -7,6 +7,13 @@ import { apiErrorMessage } from '../../../core/api-error';
 import { ApiService } from '../../../core/api.service';
 import { ArmyPickerComponent } from '../army-picker.component';
 
+/**
+ * Punktegrenzen, zwischen denen der Host beim Erstellen eines Spiels wählt.
+ * Das Backend lässt nur dieselben zu (POINTS_LIMIT_CHOICES in
+ * backend/api/models/game.py) -- beide zusammen ändern.
+ */
+export const POINTS_OPTIONS: readonly number[] = [500, 750, 1000];
+
 @Component({
   selector: 'app-game-create',
   imports: [FormsModule, ArmyPickerComponent],
@@ -29,14 +36,12 @@ import { ArmyPickerComponent } from '../army-picker.component';
         </label>
         <label>
           Punkte
-          <input
-            type="number"
-            name="pointsLimit"
-            min="1"
-            placeholder="z.B. 500"
-            [(ngModel)]="pointsLimit"
-            required
-          />
+          <select name="pointsLimit" [(ngModel)]="pointsLimit" required>
+            <option [ngValue]="null" disabled>– Punkte wählen –</option>
+            @for (points of pointsOptions; track points) {
+              <option [ngValue]="points">{{ points }}</option>
+            }
+          </select>
           <span class="muted hint">Keine der beiden Armeen darf mehr Punkte kosten.</span>
         </label>
         <app-army-picker [pointsLimit]="pointsLimit" [(selectedId)]="armyId" />
@@ -69,6 +74,7 @@ export class GameCreateComponent {
 
   readonly creating = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly pointsOptions = POINTS_OPTIONS;
 
   name = '';
   password = '';
