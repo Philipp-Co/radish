@@ -1,5 +1,5 @@
 import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { routes } from './app.routes';
@@ -14,7 +14,9 @@ export const appConfig: ApplicationConfig = {
     // sonst erst beim naechsten Neuzeichnen. zone.js ist deshalb auch keine
     // Abhaengigkeit mehr (package.json).
     provideZonelessChangeDetection(),
-    provideRouter(routes),
+    // Sprungmarken (routerLink mit fragment, etwa im How-To) scrollen zum
+    // Element mit dieser Id.
+    provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled' })),
     provideHttpClient(withInterceptors([authInterceptor])),
   ],
 };
