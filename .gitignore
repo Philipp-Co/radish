@@ -31,3 +31,6 @@ radish/frontend/tmp/architektur/
 
 # Die Passwoerter und Secrets eines Servers (deploy/generate-env.sh).
 deploy/.env
+
+# Ordnerdaten des macOS-Finders, in jedem Verzeichnis.
+.DS_Store
