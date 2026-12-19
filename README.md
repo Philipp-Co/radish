@@ -688,6 +688,33 @@ Für einen öffentlich erreichbaren Server gibt es eine eigene Compose-Datei unt
 Produktionsmodus mit einem Realm ohne Testkonten, Passwörter in einer `.env`. Die
 Anleitung steht in [deploy/README.md](deploy/README.md).
 
+## Im Frontend arbeiten (mit Claude Code)
+
+Aufgaben im Angular-Frontend laufen in fester Reihenfolge: erst Plan, dann Freigabe,
+dann Umsetzung. Gestartet wird mit
+
+```text
+/frontend-aufgabe <aufgabe>
+```
+
+1. **Plan:** Der Frontendarchitekt ([Skill](.claude/skills/frontend-architekt/SKILL.md))
+   liest Code und ADRs, ändert aber nichts. Er legt einen Plan unter
+   `radish/frontend/tmp/architektur/` ab (nicht eingecheckt), mit
+   `Status: Entwurf`, Optionen samt Empfehlung, Fragen an das Backend und
+   Umsetzungsschritten.
+2. **Freigabe:** Der Nutzer trifft die offenen Entscheidungen. Erst nach seinem
+   ausdrücklichen Ja steht der Plan auf `Status: Freigegeben`.
+3. **Umsetzung:** Der Frontendentwickler
+   ([Skill](.claude/skills/angular-frontend/SKILL.md)) setzt je einen Schritt um, prüft
+   ihn mit Tests, `ng lint`, `ng build` und `lizard`, hakt ihn im Plan ab und wartet auf
+   den Nutzer. Nach dem letzten Schritt steht der Plan auf `Umgesetzt`.
+
+Ohne freigegebenen Plan ändert der Entwickler nichts, außer der Nutzer sagt ausdrücklich,
+dass eine Änderung ohne Plan gemacht werden soll. Eine angehaltene Aufgabe geht mit
+`/frontend-aufgabe radish/frontend/tmp/architektur/<plan>.md` weiter. Entscheidungen, die
+über eine Aufgabe hinaus gelten, hält der Architekt nach Rücksprache als ADR unter
+[docs/adrs/](docs/adrs/) fest.
+
 ## Externe Abhängigkeiten
 
 Diese Verzeichnisse gehören nicht ins Repository und sind in der

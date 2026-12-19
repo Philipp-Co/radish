@@ -1,6 +1,6 @@
 ---
 name: angular-frontend
-description: Wie im Angular-Frontend von radish (radish/frontend/, Angular 20, zonenlos, Signals, Vitest) gearbeitet wird. Beschreibt, wie man vorhandene Services, Komponenten und Helfer findet und wiederverwendet, die Aufteilung core/pages/shared mit ihren erlaubten Zugriffen, den Angular-Stil des Projekts, Abstraktion statt Kopie, die Grenze für die zyklomatische Komplexität (höchstens 5), Doxygen-Kommentare nur an öffentlichen Schnittstellen, Namen statt Inline-Kommentare, Unit-Tests mit Vitest und die statische Analyse mit ESLint und lizard. Nutze diesen Skill immer, bevor du Code unter radish/frontend/ planst, schreibst, änderst, reviewst oder testest. Das gilt auch für kleine Bugfixes, neue Seiten, Routen, Formulare, Listen, Dialoge, Services, API-Aufrufe, Guards, Styles oder Specs, selbst wenn „Angular“ oder „Frontend“ nicht ausdrücklich fällt.
+description: Wie im Angular-Frontend von radish (radish/frontend/, Angular 20, zonenlos, Signals, Vitest) gearbeitet wird: umgesetzt wird nur nach einem freigegebenen Plan des Frontendarchitekten. Beschreibt, wie man vorhandene Services, Komponenten und Helfer findet und wiederverwendet, die Aufteilung core/pages/shared mit ihren erlaubten Zugriffen, den Angular-Stil des Projekts, keine Geheimnisse im Repo, Konfiguration über Umgebungsvariablen und /config.json, Abstraktion statt Kopie, die Grenze für die zyklomatische Komplexität (höchstens 5), Doxygen-Kommentare nur an öffentlichen Schnittstellen, Namen statt Inline-Kommentare, Unit-Tests mit Vitest und die statische Analyse mit ESLint und lizard. Nutze diesen Skill immer, bevor du Code unter radish/frontend/ schreibst, änderst, reviewst oder testest. Das gilt auch für kleine Bugfixes, neue Seiten, Routen, Formulare, Listen, Dialoge, Services, API-Aufrufe, Guards, Styles oder Specs, selbst wenn „Angular“ oder „Frontend“ nicht ausdrücklich fällt.
 ---
 
 # Arbeiten im Angular-Frontend
@@ -9,6 +9,23 @@ Gilt für alles unter `radish/frontend/`. Befehle, Aufbau, Seitenschema und die
 Eigenheiten der Tests stehen in `radish/frontend/CLAUDE.md`, die Begründungen in
 `radish/frontend/README.md`. Dieser Skill beschreibt, **wie** man hier Code ändert: erst
 suchen, dann einordnen, einfach umsetzen, testen und prüfen.
+
+## Nur nach freigegebenem Plan
+
+Code unter `radish/frontend/` wird nur nach einem Plan des Frontendarchitekten geändert,
+der unter `radish/frontend/tmp/architektur/` liegt und `Status: Freigegeben` trägt.
+Aufgaben startet der Nutzer mit `/frontend-aufgabe <aufgabe>`; der Befehl führt durch
+Plan, Freigabe und Umsetzung.
+
+- **Gibt es keinen freigegebenen Plan** für den Auftrag, ändere nichts. Sag das und
+  nenne `/frontend-aufgabe <aufgabe>` als Weg. Plane nicht selbst und setz den Status
+  nicht selbst.
+- **Ausnahme nur auf Ansage:** sagt der Nutzer ausdrücklich, dass diese Änderung ohne
+  Plan gemacht werden soll, gilt das für genau diese Änderung.
+- **Mit Plan** ist der Plan der Auftrag: umgesetzt wird der nächste offene Schritt, nichts
+  darüber hinaus. Passt der Plan nicht, halt an und nenne die Stelle, statt im Code
+  umzuplanen. Am Plan änderst du nur die Häkchen `[x]` und am Ende `Status: Umgesetzt`.
+- Lesen, Reviews und Tests laufen lassen, ohne etwas zu ändern, brauchen keinen Plan.
 
 ## Vorgehen
 
@@ -76,6 +93,44 @@ suchen, dann einordnen, einfach umsetzen, testen und prüfen.
   `shared/`.
 - **Routen** stehen in `app.routes.ts`, lazy über `loadComponent`, mit `title:
   'radish -- …'`. Geschützte Bereiche hängen ihren Guard an die Elternroute.
+
+## Geheimnisse und Konfiguration
+
+**Keine Passwörter, Schlüssel, Tokens oder Secrets im Repo**, auch nicht „nur für
+lokal“, in Specs oder in Kommentaren. Im Frontend gilt das doppelt: alles, was im
+Quelltext steht, landet im Bundle und ist für jeden Browser lesbar.
+
+- Das Frontend braucht keine Geheimnisse. Angemeldet wird über den öffentlichen
+  Keycloak-Client `radish-web` mit PKCE, ohne Client-Secret; Tokens holt zur Laufzeit
+  nur der `AuthService` und legt sie in den `sessionStorage`. Braucht eine Funktion ein
+  Geheimnis (z.B. einen API-Schlüssel eines Fremddienstes), gehört sie ins Backend, und
+  das Frontend ruft das Backend.
+- Specs benutzen erkennbar falsche Werte (`'access-token'`, `'kein-echtes-passwort'`),
+  nie echte oder echt aussehende Tokens, Passwörter oder Schlüssel.
+- `.env`-Dateien und andere Dateien mit Werten eines Servers kommen nicht ins Repo
+  (`deploy/.env` steht in `.gitignore`).
+
+**Konfiguration kommt aus Umgebungsvariablen, nicht aus dem Build.** Ein Image läuft
+lokal und auf jedem Server; was sich je Umgebung unterscheidet (Adressen, Realm, Schalter),
+steht deshalb nicht in `src/environments/`, sondern geht diesen Weg:
+
+```
+Umgebungsvariable RADISH_<NAME> ─► radish/backend/config/settings.py (settings.<NAME>)
+  ─► /config.json (backend/web/interfaces/config_view.py, FrontendConfig)
+  ─► loadRuntimeConfig() in app/core/runtime-config.ts (RuntimeConfig, prueft den Wert)
+  ─► inject(RUNTIME_CONFIG)
+```
+
+Vorbild ist der Keycloak-Issuer (`RADISH_KEYCLOAK_BASE_URL`, `RADISH_KEYCLOAK_REALM`).
+Ein neuer Wert braucht alle Glieder zusammen: Variable mit `RADISH_`-Präfix und
+Standardwert für die Entwicklung in `settings.py`, Feld in `FrontendConfig` und
+`RuntimeConfig`, Prüfung in `loadRuntimeConfig()`, Testwert in
+`src/testing/runtime-config.ts` und für den Server in `deploy/docker-compose.yaml`.
+Das ist eine Änderung über die Grenze zum Backend; nenne sie, bevor du sie machst.
+
+In `src/environments/` steht nur, was für jede Umgebung gleich ist (relative Pfade wie
+`/wasm`, die öffentliche Client-Id). Ein Wert, der nie wechselt, bleibt eine Konstante im
+Code und wird nicht konfigurierbar gemacht.
 
 ## Angular-Stil des Projekts
 
@@ -237,6 +292,8 @@ lizard -l typescript -C 5 -a 6 -w <geaenderte .ts-Dateien>
 
 ## Vor dem Abschluss
 
+- Grundlage war ein Plan mit `Status: Freigegeben`, und umgesetzt ist genau ein Schritt,
+  im Plan abgehakt; oder der Nutzer hat ausdrücklich gesagt, ohne Plan zu arbeiten.
 - Vorhandenes ist gesucht und benutzt; nichts ist kopiert, was es schon gibt.
 - Jede geänderte Zeile gehört zum Auftrag; neuer Code ist so kurz, wie er sein kann.
 - Schichten eingehalten: HTTP nur in `ApiService`, `core/` importiert nichts aus
@@ -246,6 +303,9 @@ lizard -l typescript -C 5 -a 6 -w <geaenderte .ts-Dateien>
   grep -rln "HttpClient\b" radish/frontend/src/app | grep -v -e spec -e api.service.ts -e auth.service.ts -e app.config.ts
   grep -rln "from '.*\(pages\|shared\)/" radish/frontend/src/app/core
   ```
+- Keine Passwörter, Schlüssel, Tokens oder Secrets im Diff; Specs nutzen erkennbar
+  falsche Werte. Werte, die je Umgebung wechseln, kommen über `RADISH_`-Variable und
+  `/config.json`, nicht aus `src/environments/`.
 - Asynchroner Zustand steht in Signalen, Abgeleitetes in `computed()`.
 - Öffentliche Schnittstellen haben einen Doxygen-Kommentar mit `@brief`, `@param`,
   `@return`; private und Template-Mitglieder keinen; keine Inline-Kommentare.
