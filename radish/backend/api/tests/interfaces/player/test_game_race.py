@@ -14,18 +14,13 @@ from api.tests.helpers import PLAYER_TOKEN, TestResponse, User, authenticate
 HOLD_SECONDS: float = 0.5
 
 
-class MatchmakingRaceTests(APITransactionTestCase):
+class RaceTestCase(APITransactionTestCase):
     """
-    Zwei gleichzeitige Anfragen desselben Spielers, etwa ein Doppelklick:
-    er darf nur in einem Spiel landen (siehe
-    client_views._lock_player_outside_games).
-
-    Ein zweiter Thread spielt die erste Anfrage: er sperrt die Zeile des
-    Spielers wie die View, wartet HOLD_SECONDS und legt dann ein Spiel mit
-    ihm als Host auf first_server an (schon in setUp belegt, so wie es die
-    erste Anfrage vorher getan haette). Die zweite Anfrage laeuft waehrenddessen ueber die API und muss auf
-    die Sperre warten. APITransactionTestCase, weil der zweite Thread eine
-    eigene Verbindung hat und nur bestaetigte Daten sieht.
+    Gemeinsame Ausgangslage der Race-Tests: ein Spieler mit Armee, ein schon
+    belegter und ein freier Server. _race spielt zwei gleichzeitige Anfragen:
+    die erste in einem zweiten Thread, der eine Sperre haelt, die zweite
+    ueber die API. APITransactionTestCase, weil der zweite Thread eine eigene
+    Verbindung hat und nur bestaetigte Daten sieht.
     """
 
     def setUp(self) -> None:
@@ -57,6 +52,34 @@ class MatchmakingRaceTests(APITransactionTestCase):
         UnitEntity.objects.create(unit=unit, position=0, profile=scout)
         return army
 
+    def _race(
+        self,
+        second_request: Callable[[], TestResponse],
+        first_request: Callable[[threading.Event], None],
+    ) -> TestResponse:
+        locked: threading.Event = threading.Event()
+        first: threading.Thread = threading.Thread(target=first_request, args=(locked,))
+        first.start()
+        self.assertTrue(locked.wait(timeout=5))
+        response: TestResponse = second_request()
+        first.join()
+        return response
+
+
+class MatchmakingRaceTests(RaceTestCase):
+    """
+    Zwei gleichzeitige Anfragen desselben Spielers, etwa ein Doppelklick:
+    er darf nur in einem Spiel landen (siehe
+    domain/games/matchmaking._lock_player_outside_games).
+
+    Ein zweiter Thread spielt die erste Anfrage: er sperrt die Zeile des
+    Spielers wie die View, wartet HOLD_SECONDS und legt dann ein Spiel mit
+    ihm als Host auf first_server an (schon in setUp belegt, so wie es die
+    erste Anfrage vorher getan haette). Die zweite Anfrage laeuft waehrenddessen ueber die API und muss auf
+    die Sperre warten. APITransactionTestCase, weil der zweite Thread eine
+    eigene Verbindung hat und nur bestaetigte Daten sieht.
+    """
+
     def _first_request(self, locked: threading.Event) -> None:
         """Die erste Anfrage im zweiten Thread: sperren, warten, Spiel anlegen."""
         try:
@@ -70,15 +93,6 @@ class MatchmakingRaceTests(APITransactionTestCase):
                 )
         finally:
             connection.close()
-
-    def _race(self, second_request: Callable[[], TestResponse]) -> TestResponse:
-        locked: threading.Event = threading.Event()
-        first: threading.Thread = threading.Thread(target=self._first_request, args=(locked,))
-        first.start()
-        self.assertTrue(locked.wait(timeout=5))
-        response: TestResponse = second_request()
-        first.join()
-        return response
 
     def _create_game(self) -> TestResponse:
         return self.client.post(
@@ -101,7 +115,7 @@ class MatchmakingRaceTests(APITransactionTestCase):
         )
 
     def test_doppelt_erstellen_ergibt_ein_spiel(self) -> None:
-        response: TestResponse = self._race(self._create_game)
+        response: TestResponse = self._race(self._create_game, self._first_request)
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
         self.assertEqual(list(Game.objects.values_list("name", flat=True)), ["erstes"])
@@ -109,8 +123,94 @@ class MatchmakingRaceTests(APITransactionTestCase):
         self.assertFalse(self.second_server.is_occupied)
 
     def test_beitreten_waehrend_erstellen_scheitert(self) -> None:
-        response: TestResponse = self._race(self._join_open_game)
+        response: TestResponse = self._race(self._join_open_game, self._first_request)
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
         open_game: Game = Game.objects.get(name="offen")
         self.assertIsNone(open_game.second_player_id)
+
+
+class ArmyRaceTests(RaceTestCase):
+    """
+    Eine Armee aendern, waehrend ihr Spieler mit ihr einem Spiel beitritt:
+    entweder ist der Beitritt zuerst da und das Aendern scheitert (409), oder
+    das Aendern ist zuerst da und der Beitritt rechnet mit den neuen Kosten
+    (siehe domain/armies/usage.py). Beide
+    sperren dafuer die Zeile der Armee.
+
+    Der zweite Thread spielt jeweils die erste der beiden Anfragen und haelt
+    die Sperre auf die Armee HOLD_SECONDS lang.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        host: Player = Player.objects.create(user=User.objects.create(username="host-user"))
+        GameServer.objects.filter(pk=self.second_server.pk).update(is_occupied=True)
+        self.open_game: Game = Game.objects.create(
+            name="offen", password="geheim", server=self.second_server, host=host,
+            points_limit=500, host_army=self._army_for(host),
+        )
+
+    def _hold_army(self, locked: threading.Event, work: Callable[[], None]) -> None:
+        """Im zweiten Thread: die Armee sperren, warten, dann work() in derselben Transaktion."""
+        try:
+            with transaction.atomic():
+                Army.objects.select_for_update().get(pk=self.army.pk)
+                locked.set()
+                time.sleep(HOLD_SECONDS)
+                work()
+        finally:
+            connection.close()
+
+    def _join_with_army(self) -> None:
+        """Was GameJoinView nach der Sperre tut: die Armee ins Spiel setzen."""
+        Game.objects.filter(pk=self.open_game.pk).update(second_player=self.player, second_player_army=self.army)
+
+    def _make_army_expensive(self) -> None:
+        """Was ein PUT nach der Sperre tun koennte: eine Einheit fuer 600 Punkte dazu."""
+        unit: Unit = self.army.units.get()
+        expensive: EntityProfile = EntityProfile.objects.create(
+            unit_type=unit.unit_type, name="Teurer Spaeher", health=1, armor=2, toughness=3, strength=3,
+            accuracy=3, equipment_slots=0, weapon_slots=0, cost=600,
+        )
+        UnitEntity.objects.create(unit=unit, position=1, profile=expensive)
+
+    def _put_army(self) -> TestResponse:
+        """Ein gueltiges PUT: dieselbe Einheit, nur ein neuer Name."""
+        unit: Unit = self.army.units.get()
+        entity: UnitEntity = unit.entities.get()
+        return self.client.put(
+            f"/api/client/armies/{self.army.id}/",
+            {
+                "name": "Umbenannt",
+                "species_id": self.army.species_id,
+                "units": [{"unit_type_id": unit.unit_type_id, "entities": [{"profile_id": entity.profile_id}]}],
+            },
+            format="json",
+        )
+
+    def _join(self) -> TestResponse:
+        return self.client.post(
+            "/api/client/game/join/",
+            {"name": "offen", "password": "geheim", "army_id": self.army.id},
+            format="json",
+        )
+
+    def test_aendern_waehrend_beitreten_scheitert(self) -> None:
+        response: TestResponse = self._race(
+            self._put_army, lambda locked: self._hold_army(locked, self._join_with_army)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.army.refresh_from_db()
+        self.assertEqual(self.army.name, "Vorhut")
+
+    def test_beitreten_waehrend_aendern_rechnet_mit_neuen_kosten(self) -> None:
+        response: TestResponse = self._race(
+            self._join, lambda locked: self._hold_army(locked, self._make_army_expensive)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn("kostet 608 Punkte", response.data["detail"])
+        self.open_game.refresh_from_db()
+        self.assertIsNone(self.open_game.second_player_id)

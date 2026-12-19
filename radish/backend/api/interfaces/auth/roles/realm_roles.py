@@ -8,7 +8,8 @@ Keycloaks "sub", siehe keycloak.get_or_create_user_from_claims), sondern
 ausschliesslich im validierten Access-Token selbst, in der Klaim
 "realm_access.roles". KeycloakJWTAuthentication (siehe authentication.py)
 sorgt dafuer, dass DRF dieses validierte Token als request.auth bereitstellt
--- genau das liest _realm_roles hier aus.
+-- genau das liest _realm_roles hier aus. Beim WebSocket legt
+KeycloakTokenAuthMiddleware (middleware.py) dasselbe Token als scope["auth"] ab.
 """
 
 from typing import cast
@@ -30,7 +31,14 @@ def _realm_roles(request: Request) -> list[str]:
     """
     # DRF typisiert request.auth mit seinem eigenen authtoken-Token; hier
     # setzt es aber KeycloakJWTAuthentication, also ein simplejwt-Token.
-    token: Token | None = cast(Token | None, request.auth)
+    return realm_roles_of(cast(Token | None, request.auth))
+
+
+def realm_roles_of(token: Token | None) -> list[str]:
+    """
+    Die Realm-Rollen eines validierten Tokens, [] ohne Token. Fuer HTTP ueber
+    _realm_roles, fuer den WebSocket direkt aus scope["auth"] (middleware.py).
+    """
     if token is None:
         return []
     # Token.get ist in simplejwt Any; der Klaim hat die Form von RealmAccess.

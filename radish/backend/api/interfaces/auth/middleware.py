@@ -27,16 +27,19 @@ from api.interfaces.auth.authentication import KeycloakJWTAuthentication
 
 class UserWebSocketScope(WebSocketScope):
     """
-    WebSocket-Scope, wie ihn diese Middleware weitergibt: mit dem User, den
-    die Consumer als self.scope["user"] lesen. NotRequired, weil er beim
-    Eintreffen noch fehlt und erst hier gesetzt wird.
+    WebSocket-Scope, wie ihn diese Middleware weitergibt: mit dem User und dem
+    validierten Token (None ohne gueltiges), die die Consumer als
+    self.scope["user"] und self.scope["auth"] lesen -- wie request.user und
+    request.auth bei HTTP. NotRequired, weil beide beim Eintreffen noch fehlen
+    und erst hier gesetzt werden.
     """
 
     user: NotRequired[User | AnonymousUser]
+    auth: NotRequired[Token | None]
 
 
 @database_sync_to_async
-def _resolve_user(raw_token: str) -> User | AnonymousUser:
+def _resolve(raw_token: str) -> tuple[User | AnonymousUser, Token | None]:
     """
     Validiert (JWKS-Pruefung, siehe SIMPLE_JWT in settings.py) und legt bei
     Bedarf den User an (get_or_create_user_from_claims, siehe keycloak.py) --
@@ -48,9 +51,9 @@ def _resolve_user(raw_token: str) -> User | AnonymousUser:
         # simplejwt annotiert bytes, das Token aus dem Query-String ist aber str
         # -- der Token-Konstruktor und PyJWT verarbeiten beides.
         validated_token: Token = auth.get_validated_token(raw_token)  # type: ignore[arg-type]
-        return auth.get_user(validated_token)
+        return auth.get_user(validated_token), validated_token
     except (InvalidToken, TokenError):
-        return AnonymousUser()
+        return AnonymousUser(), None
 
 
 # ASGI-Middleware: die Schnittstelle besteht nur aus __call__.
@@ -61,10 +64,11 @@ class KeycloakTokenAuthMiddleware:
     nur gegen Keycloak-Tokens statt gegen die Django-Session (die hier fuer
     api/-Endpunkte ohnehin nicht verwendet wird, siehe authentication.py).
 
-    Setzt scope["user"]. Fehlt das Token oder ist es ungueltig, ist das
-    AnonymousUser -- genau wie bei einem nicht eingeloggten HTTP-Request.
-    Ob eine Verbindung ohne authentifizierten User abgelehnt wird, entscheidet
-    der jeweilige Consumer (siehe consumers.py), nicht diese Middleware.
+    Setzt scope["user"] und scope["auth"]. Fehlt das Token oder ist es
+    ungueltig, ist das AnonymousUser bzw. None -- genau wie bei einem nicht
+    eingeloggten HTTP-Request. Ob eine Verbindung abgelehnt wird (ohne
+    angemeldeten User, ohne Rolle), entscheidet der jeweilige Consumer (siehe
+    consumers.py), nicht diese Middleware.
     """
 
     def __init__(self, app: ASGI3Application) -> None:
@@ -79,5 +83,9 @@ class KeycloakTokenAuthMiddleware:
         query_string: str = scope.get("query_string", b"").decode()
         token: str | None = parse_qs(query_string).get("token", [None])[0]
 
-        scope["user"] = await _resolve_user(token) if token else AnonymousUser()
+        user: User | AnonymousUser
+        validated: Token | None
+        user, validated = await _resolve(token) if token else (AnonymousUser(), None)
+        scope["user"] = user
+        scope["auth"] = validated
         return await self.app(scope, receive, send)

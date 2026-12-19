@@ -1,6 +1,7 @@
 import json
 import unittest
 
+import jsonschema
 from django.conf import settings
 from django.test import TestCase
 
@@ -16,11 +17,6 @@ from api.tests.sprite_helpers import (
     create_complete_sprite,
     png_bytes,
 )
-
-try:
-    import jsonschema
-except ImportError:  # wie in test_instance_client: ohne Werkzeug entfaellt nur der Test
-    jsonschema = None  # type: ignore[assignment]
 
 
 class PngSizeTests(unittest.TestCase):
@@ -94,7 +90,6 @@ class SpriteProblemsTests(TestCase):
         self.assertIn("Platz fuer 8 Zellen", " ".join(sprite_problems(sprite)))
 
 
-@unittest.skipUnless(jsonschema is not None, "jsonschema nicht installiert")
 class SpriteDocumentTests(TestCase):
     """Die erzeugte sprite.json gegen das Schema des Clients."""
 

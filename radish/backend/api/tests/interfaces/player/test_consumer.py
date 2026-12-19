@@ -5,12 +5,13 @@ from typing import Any
 
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
+from django.contrib.auth.models import AnonymousUser
 from django.test import TransactionTestCase
 
 from api.domain.servers import access
 from api.interfaces.player.views.consumers import EchoConsumer
 from api.models import Game, GameServer, GameStatus, Player
-from api.tests.helpers import User
+from api.tests.helpers import ADMIN_TOKEN, PLAYER_TOKEN, TestToken, User
 
 
 class ConsumerTests(TransactionTestCase):
@@ -20,6 +21,8 @@ class ConsumerTests(TransactionTestCase):
     TransactionTestCase, weil der Consumer die Datenbank aus einem anderen
     Thread liest (database_sync_to_async).
     """
+
+    consumer_address: tuple[str | Any, int]
 
     def setUp(self) -> None:
         self.user = User.objects.create(username="spieler")
@@ -36,13 +39,19 @@ class ConsumerTests(TransactionTestCase):
         )
 
     async def _listen(self) -> tuple[asyncio.DatagramTransport, asyncio.Queue[bytes]]:
-        """Ein UDP-Empfaenger auf einem freien Port; der Server zeigt dorthin."""
+        """
+        Ein UDP-Empfaenger auf einem freien Port; der Server zeigt dorthin. Die
+        Adresse des letzten Absenders (der UDP-Socket des Consumers) steht
+        danach in self.consumer_address.
+        """
         received: asyncio.Queue[bytes] = asyncio.Queue()
+        test: ConsumerTests = self
 
         class Receiver(asyncio.DatagramProtocol):
             # Any: die Signatur aus typeshed (asyncio.DatagramProtocol); ein
             # engerer Typ fuer addr waere eine Liskov-Verletzung [override].
             def datagram_received(self, data: bytes, addr: tuple[str | Any, int]) -> None:
+                test.consumer_address = addr
                 received.put_nowait(data)
 
         loop: asyncio.AbstractEventLoop = asyncio.get_running_loop()
@@ -52,13 +61,28 @@ class ConsumerTests(TransactionTestCase):
         await database_sync_to_async(GameServer.objects.filter(pk=self.server.pk).update)(port=port)
         return transport, received
 
-    async def _connect(self) -> WebsocketCommunicator:
+    def _communicator(self, token: TestToken | None) -> WebsocketCommunicator:
+        """Ein Client, wie ihn auth/middleware.py durchliesse: User und Claims des Tokens im Scope."""
         communicator: WebsocketCommunicator = WebsocketCommunicator(EchoConsumer.as_asgi(), "/ws/echo/")
         communicator.scope["user"] = self.user
+        communicator.scope["auth"] = token
+        return communicator
+
+    async def _connect(self) -> WebsocketCommunicator:
+        communicator: WebsocketCommunicator = self._communicator(PLAYER_TOKEN)
         connected: bool
         connected, _ = await communicator.connect()
         self.assertTrue(connected)
         return communicator
+
+    async def _refused_with(self, communicator: WebsocketCommunicator) -> int | str | None:
+        """Der Close-Code, mit dem connect() die Verbindung ablehnt."""
+        # connect() liefert (True, Subprotokoll) oder (False, Close-Code).
+        connected: bool
+        code: int | str | None
+        connected, code = await communicator.connect()
+        self.assertFalse(connected)
+        return code
 
     async def test_client_learns_its_public_id_but_not_the_code(self) -> None:
         transport: asyncio.DatagramTransport
@@ -95,12 +119,40 @@ class ConsumerTests(TransactionTestCase):
         await database_sync_to_async(Game.objects.filter(pk=self.game.pk).update)(host_zucchini_code="")
 
 
-        communicator: WebsocketCommunicator = WebsocketCommunicator(EchoConsumer.as_asgi(), "/ws/echo/")
-        communicator.scope["user"] = self.user
-        # connect() liefert (True, Subprotokoll) oder (False, Close-Code).
-        connected: bool
-        code: int | str | None
-        connected, code = await communicator.connect()
+        self.assertEqual(await self._refused_with(self._communicator(PLAYER_TOKEN)), 4409)
 
-        self.assertFalse(connected)
-        self.assertEqual(code, 4409)
+    async def test_ohne_anmeldung_wird_abgelehnt(self) -> None:
+        communicator: WebsocketCommunicator = self._communicator(token=None)
+        communicator.scope["user"] = AnonymousUser()
+
+        self.assertEqual(await self._refused_with(communicator), 4401)
+
+    async def test_ohne_rolle_player_wird_abgelehnt(self) -> None:
+        # Angemeldet und sogar in einem laufenden Spiel, aber das Token traegt
+        # nur Radish-Admin -- wie an den REST-Endpunkten reicht das nicht.
+        self.assertEqual(await self._refused_with(self._communicator(token=ADMIN_TOKEN)), 4403)
+
+    async def test_ereignisse_des_servers_kommen_der_reihe_nach_an(self) -> None:
+        transport: asyncio.DatagramTransport
+        received: asyncio.Queue[bytes]
+        transport, received = await self._listen()
+        communicator: WebsocketCommunicator = await self._connect()
+        await communicator.receive_from()
+        # Ein Kommando, damit der Empfaenger die Adresse des Consumers kennt.
+        await communicator.send_to(text_data=json.dumps({"type": "command", "data": ""}))
+        await asyncio.wait_for(received.get(), timeout=2)
+
+        datagrams: list[bytes] = [bytes([number]) * 3 for number in range(20)]
+        datagram: bytes
+        for datagram in datagrams:
+            transport.sendto(datagram, self.consumer_address)
+        events: list[bytes] = []
+        while len(events) < len(datagrams):
+            message: dict[str, str] = json.loads(await communicator.receive_from(timeout=2))
+            if message["type"] == "event":
+                events.append(base64.b64decode(message["data"]))
+
+        self.assertEqual(events, datagrams)
+
+        await communicator.disconnect()
+        transport.close()

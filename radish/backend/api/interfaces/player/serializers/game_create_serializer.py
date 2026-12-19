@@ -6,17 +6,18 @@ from api.models import POINTS_LIMIT_CHOICES
 class GameCreateSerializer(serializers.Serializer):
     """
     Eingabe fuer das Erstellen eines Spiels: Name und Passwort. Wer der
-    Ersteller ist, kommt nicht mehr vom Client (kein player_identifier
-    mehr) -- die View ermittelt den Player ueber request.user, also ueber
-    das validierte Access-Token. server und host werden ebenfalls von der
-    View zugewiesen/aufgeloest, nicht direkt vom Client gesetzt.
+    Ersteller ist, kommt nicht vom Client -- die View ermittelt den Player
+    ueber das validierte Access-Token. Ob der Name frei ist, prueft
+    matchmaking.create_game.
     """
 
-    name = serializers.CharField()
-    password = serializers.CharField()
+    # max_length wie am Model (Game.name, Game.password): laengere Werte
+    # liessen sonst erst die Datenbank scheitern.
+    name = serializers.CharField(max_length=255)
+    password = serializers.CharField(max_length=255)
     # Mit wie vielen Punkten gespielt wird -- nur einer der Werte aus
     # POINTS_LIMIT_CHOICES -- und die Armee des Erstellers, die dazu passen
-    # muss (siehe client_views._army_for_game).
+    # muss (siehe domain/armies/usage.lock_army_for_game).
     points_limit = serializers.IntegerField()
     army_id = serializers.IntegerField()
 

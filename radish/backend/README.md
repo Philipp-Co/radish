@@ -1,6 +1,6 @@
 # radish-backend
 
-Django-Backend für radish: Matchmaking-API, Armeen und Katalog, Keycloak-Login,
+Django-Backend für radish: Matchmaking-API, Armeen und Katalog, Prüfung der Keycloak-Tokens,
 die technische Schnittstelle zu den Spielinstanzen und der WebSocket, über den
 der Browser mit dem Spielserver spricht. Außerdem liefert es das Frontend
 (`/`) und den Wasm-Client (`/wasm/`) aus. Wie das Backend mit den übrigen
@@ -16,16 +16,19 @@ Bereich ein eigenes Verzeichnis.
 api/
   interfaces/            HTTP- und WebSocket-Schnittstellen
     urls.py, routing.py  URLs (HTTP) und WebSocket-Routen
+    exception_handler.py fachliche Fehler (domain/errors.py) -> HTTP-Antwort
     admin/               Adminbereich (Rolle "Radish-Admin"), /api/admin/...
     player/              Spieler (Rolle "Player"), /api/client/... und ws/
     servers/             Spielinstanzen (Rolle "Technischer-User-Server"), /api/servers/...
-    auth/                Login/Logout, Token-Prüfung, Keycloak, Realm-Rollen
+    auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rollen
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
+    errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed)
+    games/               Matchmaking (erstellen, beitreten, starten, verlassen) und Spielende
+    armies/              Armeen: Regeln des Katalogs, speichern, Kosten laden, Passung und Sperre im Spiel
+    players.py           Player zum angemeldeten User
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
-    army_queries.py      Armeen samt Kosten laden
-    games.py             Ablauf eines Spiels, den mehrere Schnittstellen teilen
   models/                Datenbankmodelle, eine Datei je Model
   migrations/            Migrationen (generiert)
   management/            seed-Kommando (der Dump der Kataloge liegt als seed.sql in der Repo-Wurzel)
@@ -208,7 +211,7 @@ Meldung.
 |---|---|
 | `models` importiert weder `domain` noch `interfaces` | Schichten: nach unten importieren ist erlaubt, nach oben nicht |
 | `domain` importiert nicht `interfaces` | Geschäftslogik kennt kein HTTP |
-| `interfaces.admin`, `.player` und `.servers` importieren einander nicht | die Verantwortungsbereiche bleiben getrennt; was mehrere brauchen, gehört nach `domain/` (z.B. `games.end_started_game`) |
+| `interfaces.admin`, `.player` und `.servers` importieren einander nicht | die Verantwortungsbereiche bleiben getrennt; was mehrere brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`) |
 | `interfaces.auth` importiert keinen dieser Bereiche | alle Bereiche nutzen auth, nicht umgekehrt |
 
 Eine neue Regel ist eine neue Testmethode in dieser Datei.

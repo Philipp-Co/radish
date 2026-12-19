@@ -93,6 +93,21 @@ class GameLobbyTests(GameTestCase):
         self.assertEqual(self.start().status_code, status.HTTP_409_CONFLICT)
         start_game.assert_not_called()
 
+    def test_start_prueft_die_armeen_erneut(self, start_game: mock.MagicMock, cancel_game: mock.MagicMock) -> None:
+        # Nach dem Beitritt wird der Anfuehrer im Katalog teurer: beide Armeen
+        # (je 36 Punkte) kosten jetzt 501, erlaubt sind 500.
+        self.leader.cost += 501 - 36
+        self.leader.save(update_fields=["cost"])
+
+        response: TestResponse = self.start()
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(
+            response.data["detail"], "Die Armee „Erste Kompanie“ kostet 501 Punkte, erlaubt sind hoechstens 500."
+        )
+        start_game.assert_not_called()
+        self.assertEqual(self.current_status(), "lobby")
+
     def test_start_only_once(self, start_game: mock.MagicMock, cancel_game: mock.MagicMock) -> None:
         self.start()
 

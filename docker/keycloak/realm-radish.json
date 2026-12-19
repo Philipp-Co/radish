@@ -50,22 +50,15 @@
     {
       "clientId": "radish-backend",
       "name": "radish django backend",
-      "baseUrl": "http://localhost:8000/",
       "enabled": true,
       "publicClient": false,
       "protocol": "openid-connect",
-      "standardFlowEnabled": true,
+      "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": true,
       "clientAuthenticatorType": "client-secret",
       "secret": "radish-backend-dev-secret",
-      "redirectUris": [
-        "http://localhost:8000/api/login/callback/"
-      ],
-      "webOrigins": [
-        "http://localhost:8000"
-      ],
       "protocolMappers": [
         {
           "name": "audience-radish-game-server",

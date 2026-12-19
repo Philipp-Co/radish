@@ -39,7 +39,7 @@ class Game(models.Model):
     )
 
     # Mit wie vielen Punkten gespielt wird: keine der beiden Armeen darf mehr
-    # kosten (siehe client_views._army_for_game).
+    # kosten (siehe domain/armies/usage.lock_army_for_game).
     points_limit = models.PositiveIntegerField()
     # Die Armeen, mit denen Host und zweiter Spieler antreten. PROTECT: eine
     # Armee in einem laufenden Spiel laesst sich nicht loeschen (und auch

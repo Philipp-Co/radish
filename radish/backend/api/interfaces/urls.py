@@ -7,7 +7,6 @@ from api.interfaces.admin.views import (
     admin_terrain_views,
     admin_views,
 )
-from api.interfaces.auth.views import auth_views
 from api.interfaces.player.views import army_views, client_views, map_views
 from api.interfaces.servers.views import server_views
 
@@ -175,7 +174,4 @@ urlpatterns = [
     ),
     path("admin/maps/", admin_map_views.AdminMapListView.as_view(), name="admin-map-list"),
     path("admin/maps/<str:name>/", admin_map_views.AdminMapDetailView.as_view(), name="admin-map-detail"),
-    path("login/", auth_views.LoginView.as_view(), name="login"),
-    path("login/callback/", auth_views.LoginCallbackView.as_view(), name="login-callback"),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

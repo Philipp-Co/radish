@@ -1,6 +1,6 @@
 import json
-import unittest
 
+import jsonschema
 from django.conf import settings
 from django.test import TestCase
 
@@ -9,11 +9,6 @@ from api.domain.effects.problems import effect_problems
 from api.domain.effects.publishing import published_effect_file, uploaded_effect_manifest
 from api.models import Effect, EffectAtlas
 from api.tests.effect_helpers import EFFECT_SCHEMA_PATH, add_effect_image, create_complete_effect
-
-try:
-    import jsonschema
-except ImportError:  # wie in test_sprites: ohne Werkzeug entfaellt nur der Test
-    jsonschema = None  # type: ignore[assignment]
 
 
 def atlases_of(effect: Effect) -> list[EffectAtlas]:
@@ -66,7 +61,6 @@ class EffectDocumentTests(TestCase):
             },
         )
 
-    @unittest.skipUnless(jsonschema is not None, "jsonschema nicht installiert")
     def test_document_follows_the_schema(self) -> None:
         schema: dict[str, object] = json.loads((settings.BASE_DIR.parent / EFFECT_SCHEMA_PATH).read_text())
         effect: Effect = create_complete_effect()

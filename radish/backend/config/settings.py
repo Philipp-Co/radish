@@ -36,8 +36,8 @@ SECRET_KEY = os.environ.get("RADISH_SECRET_KEY") or (_DEV_SECRET_KEY if DEBUG el
 if not SECRET_KEY:
     raise ImproperlyConfigured("RADISH_SECRET_KEY muss gesetzt sein, wenn RADISH_DEBUG nicht 1 ist.")
 
-# Der Default deckt den Browser (KEYCLOAK_REDIRECT_URI zeigt auf
-# localhost:8000) und lokales `manage.py runserver` ab, ausserdem Aufrufe von
+# Der Default deckt den Browser auf localhost:8000 und lokales
+# `manage.py runserver` ab, ausserdem Aufrufe von
 # anderen Containern im selben Docker-Netz, die den Servicenamen "backend"
 # als Host senden (siehe game-server/register_instance.py, das
 # RADISH_BACKEND_URL="http://backend:8000" gegen genau diesen Host aufruft).
@@ -252,18 +252,17 @@ DJANGO_GUID = {
 }
 
 
-# Keycloak (OpenID Connect, Authorization Code Flow, serverseitig)
-# https://docs.djangoproject.com/en/5.2/ref/settings/ -- eigener Block, kein
-# Standard-Django-Setting. "radish-backend" ist ein confidential Client
-# (siehe docker/keycloak/realm-radish.json); der Secret unten ist ein reiner
-# Dev-Wert, passend zum admin/admin der Keycloak-Instanz -- fuer echten
-# Betrieb ueber Umgebungsvariablen ersetzen.
+# Keycloak (OpenID Connect) -- eigener Block, kein Standard-Django-Setting.
+# Das Backend ist Resource-Server: es prueft die Access-Tokens, mit denen sich
+# das Frontend angemeldet hat (SIMPLE_JWT unten), und meldet sich selbst nur
+# als Service-Account an (Client "radish-backend", Client-Credentials, siehe
+# api/domain/servers/service_token.py) -- fuer die Aufrufe an die Instanzen.
 KEYCLOAK_BASE_URL = os.environ.get("RADISH_KEYCLOAK_BASE_URL", "http://localhost:8081")
-# Serverseitige Aufrufe (Code-Tausch, userinfo, JWKS) laufen -- wenn das
+# Serverseitige Aufrufe (Service-Token, JWKS) laufen -- wenn das
 # Backend selbst im Docker-Netzwerk laeuft -- besser ueber den internen
 # Service-Namen "keycloak:8080" statt ueber den nach aussen veroeffentlichten
-# Port. Der Browser sieht davon nichts: Redirects (Login, Logout) und die
-# Issuer-Pruefung bleiben immer bei KEYCLOAK_BASE_URL, weil Keycloaks
+# Port. Der Browser sieht davon nichts: die Adresse fuer das Frontend
+# (/config.json) und die Issuer-Pruefung bleiben immer bei KEYCLOAK_BASE_URL, weil Keycloaks
 # KC_HOSTNAME (siehe docker-compose.yaml) den Issuer ohnehin fix auf die
 # externe URL setzt, unabhaengig davon, ueber welchen Pfad man Keycloak
 # tatsaechlich erreicht hat. Ausserhalb von Docker (z.B. `manage.py runserver`
@@ -276,26 +275,36 @@ KEYCLOAK_REALM = os.environ.get("RADISH_KEYCLOAK_REALM", "radish")
 # keine Keycloak-Adresse.
 KEYCLOAK_ISSUER = f"{KEYCLOAK_BASE_URL}/realms/{KEYCLOAK_REALM}"
 KEYCLOAK_CLIENT_ID = os.environ.get("RADISH_KEYCLOAK_CLIENT_ID", "radish-backend")
-KEYCLOAK_CLIENT_SECRET = os.environ.get("RADISH_KEYCLOAK_CLIENT_SECRET", "radish-backend-dev-secret")
-KEYCLOAK_REDIRECT_URI = os.environ.get(
-    "RADISH_KEYCLOAK_REDIRECT_URI", "http://localhost:8000/api/login/callback/"
+# Wie SECRET_KEY: der Dev-Wert passt zu docker/keycloak/realm-radish.json und
+# gilt nur mit RADISH_DEBUG=1; ohne Debug-Modus startet das Backend nicht ohne
+# eigenen Wert, statt still mit dem bekannten Secret zu laufen.
+_DEV_KEYCLOAK_CLIENT_SECRET = "radish-backend-dev-secret"
+KEYCLOAK_CLIENT_SECRET = os.environ.get("RADISH_KEYCLOAK_CLIENT_SECRET") or (
+    _DEV_KEYCLOAK_CLIENT_SECRET if DEBUG else None
 )
-KEYCLOAK_POST_LOGOUT_REDIRECT_URI = os.environ.get(
-    "RADISH_KEYCLOAK_POST_LOGOUT_REDIRECT_URI", "http://localhost:8000/"
-)
+if not KEYCLOAK_CLIENT_SECRET:
+    raise ImproperlyConfigured("RADISH_KEYCLOAK_CLIENT_SECRET muss gesetzt sein, wenn RADISH_DEBUG nicht 1 ist.")
 
 
 # DRF-Absicherung der uebrigen Endpunkte (servers/, client/*) ueber
 # djangorestframework-simplejwt -- aber nicht im ueblichen Modus, in dem
 # Django selbst Token-Paare ausstellt. Stattdessen validiert
 # KeycloakJWTAuthentication (siehe api/interfaces/auth/authentication.py) direkt die von
-# Keycloak ausgestellten Access-Tokens: Django ist reiner Resource-Server,
-# das Login/Logout unter api/login/, api/logout/ bleibt unabhaengig davon
-# session-basiert (siehe auth_views.py).
+# Keycloak ausgestellten Access-Tokens: Django ist reiner Resource-Server.
+#
+# Ohne eigene permission_classes ist eine View nicht offen (DRF faellt sonst
+# auf AllowAny zurueck), sondern verlangt wenigstens ein gueltiges Token. Die
+# Rolle setzt jede View selbst; api/tests/architecture/test_permissions.py
+# prueft, dass sie zum URL-Bereich passt.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "api.interfaces.auth.authentication.KeycloakJWTAuthentication",
     ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    # Fachliche Fehler aus api/domain/errors.py werden hier zu Antworten.
+    "EXCEPTION_HANDLER": "api.interfaces.exception_handler.domain_exception_handler",
 }
 
 SIMPLE_JWT = {

@@ -515,7 +515,7 @@ werden soll – Redirect-URIs nach einem neuen Hostnamen, ein neues Passwort fü
 Die Instanz-API des game-servers nimmt nur ein Token des Backends an (Service-Account des
 Clients `radish-backend`, Rolle `Technischer-User-Backend`, Audience `radish-game-server`).
 Ein Realm, der vor dieser Änderung angelegt wurde, kennt das noch nicht. Ohne die
-Schritte hier scheitert jeder Spielstart, das Backend meldet dann „Kein Token für Instanz …“
+Schritte hier scheitert jeder Spielstart, das Backend meldet dann „Kein Token fuer Instanz …“
 oder die Instanz antwortet mit 401. Deshalb **vor** dem Wechsel auf die neuen Images, im
 Realm `radish`:
 
@@ -524,9 +524,36 @@ Realm `radish`:
    einschalten, *Save*.
 3. *Clients → radish-backend → Service accounts roles → Assign role*: nach Realm-Rollen
    filtern, `Technischer-User-Backend` zuweisen.
+   - Die Tabelle im Reiter zeigt nur schon zugewiesene Rollen; die neue Rolle steht dort
+     erst nach dem Zuweisen.
+   - Der Dialog hinter *Assign role* steht anfangs auf *Filter by clients* und zeigt nur
+     Client-Rollen. Das Auswahlfeld oben links auf *Filter by realm roles* umstellen (in
+     manchen Versionen ist *Assign role* ein Menü, dann *Realm roles*), Haken bei
+     `Technischer-User-Backend`, *Assign*.
 4. *Clients → radish-backend → Client scopes → radish-backend-dedicated → Configure a new
-   mapper → Audience*: Name `audience-radish-game-server`, *Included Client Audience*
-   `radish-game-server`, *Add to access token* an, *Add to ID token* aus, *Save*.
+   mapper → By configuration → Audience*: Name `audience-radish-game-server`, *Included
+   Client Audience* `radish-game-server`, *Add to access token* an, *Add to ID token* aus,
+   *Save*.
+   - `radish-backend-dedicated` steht nicht unter *Client scopes* im linken Menü (das
+     zeigt nur die realmweiten Scopes), sondern im Reiter *Client scopes* auf der Seite des
+     Clients, als erste Zeile („Dedicated scope and mappers for this client“).
+   - *By configuration*, nicht *From predefined mappers*: dort gibt es nur „audience
+     resolve“, und der setzt die Audience nicht fest auf `radish-game-server`.
+   - *Included Client Audience* ist eine Suchauswahl. `radish-game-server` eintippen
+     **und den Eintrag in der aufklappenden Liste anklicken**; nur getippt wird nichts
+     gespeichert, und der Mapper fügt keine Audience hinzu.
+
+Was die Fehlermeldung beim Spielstart über einen fehlenden Schritt sagt:
+
+| Meldung | Fehlt |
+|---|---|
+| „Kein Token fuer Instanz …“ | Schritt 2 (Service-Account aus) |
+| 401 `Token abgelehnt: Audience doesn't match` | Schritt 4, meist *Included Client Audience* leer |
+| 403 `Erfordert die Keycloak-Rolle 'Technischer-User-Backend'.` | Schritt 3 |
+
+Nach einem 401 verwirft das Backend sein Token und holt beim nächsten Start ein neues;
+ein Neustart ist dafür nicht nötig. Nach einem 403 hält es das alte Token bis zum Ablauf
+(wenige Minuten) oder bis `sudo docker compose restart backend`.
 
 Ein neu aufgesetzter Server bringt das aus dem Image mit.
 

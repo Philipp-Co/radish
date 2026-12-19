@@ -1,15 +1,15 @@
 """
-Platzhalter-Consumer: zeigt, dass Channels/ASGI/Auth-Middleware
-zusammenspielen (siehe config/asgi.py, api/interfaces/routing.py, api/interfaces/auth/middleware.py).
+Die WebSocket-Bruecke zwischen Browser und Spielserver (Route ws/echo/, siehe
+config/asgi.py, api/interfaces/routing.py, api/interfaces/auth/middleware.py).
 
-Nimmt Textnachrichten entgegen und schickt sie unveraendert zurueck.
-Verbindungen ohne gueltiges Keycloak-Token (scope["user"] ist dann
-AnonymousUser, siehe middleware.py) werden abgelehnt.
+Wie die REST-Endpunkte unter api/client/ nur fuer die Rolle "Player": ohne
+gueltiges Keycloak-Token (scope["user"] ist dann AnonymousUser) schliesst
+connect() mit 4401, ohne die Rolle im Token (scope["auth"]) mit 4403.
 
 Oeffnet beim Verbindungsaufbau ein UDP-Socket zum Spielserver des
 aktuellen Spiels (siehe _get_current_game/_UdpProtocol unten) und
-reicht Daten in beide Richtungen weiter: eingehende UDP-Datagramme an
-den WebSocket-Client (_UdpProtocol.datagram_received), eingehende
+reicht Daten in beide Richtungen weiter: eingehende UDP-Datagramme ueber
+eine Queue an den WebSocket-Client (_UdpProtocol, _forward_loop), eingehende
 WebSocket-Nachrichten an den Spielserver (receive() unten). Schickt
 ausserdem alle 10s einen Text-Ping an den Client (_ping_loop unten) --
 bewusst als text_data statt bytes_data, damit der Client Ping-Nachrichten
@@ -26,9 +26,6 @@ geloggt, nicht weitergereicht.
 Gleich nach dem Verbindungsaufbau bekommt der Client {"type": "identity"}
 mit seiner oeffentlichen Spieler-Id -- den Code nie.
 
-Durch echte Consumer ersetzen/ergaenzen, sobald die eigentliche Logik
-(Lobby-/Matchmaking-Status) feststeht -- die UDP-Bruecke selbst ist oben
-bereits umgesetzt.
 """
 
 import asyncio
@@ -41,9 +38,15 @@ from typing import Any
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
+
+# Nur fuer Type Hints: Djangos Standard-User-Model (kein AUTH_USER_MODEL).
+# pylint: disable-next=imported-auth-user
+from django.contrib.auth.models import AnonymousUser, User
 from django.db.models import Q
+from rest_framework_simplejwt.tokens import Token
 
 from api.domain.servers import access
+from api.interfaces.player.roles.has_player_role import has_player_role
 from api.models import Game, GameServer, GameStatus, Player
 
 logger = logging.getLogger(__name__)
@@ -53,12 +56,13 @@ PING_INTERVAL_SECONDS = 10
 
 class _UdpProtocol(asyncio.DatagramProtocol):
     """
-    Gegenstueck zu loop.create_datagram_endpoint() unten -- reicht
-    eingehende Datagramme an den WebSocket-Client weiter.
+    Gegenstueck zu loop.create_datagram_endpoint() unten -- legt eingehende
+    Datagramme in die Queue des Consumers; _forward_loop schickt sie von dort
+    in derselben Reihenfolge an den WebSocket-Client.
     """
 
-    def __init__(self, consumer: "EchoConsumer") -> None:
-        self.consumer = consumer
+    def __init__(self, outbox: "asyncio.Queue[bytes]") -> None:
+        self.outbox = outbox
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         # asyncio ruft connection_made als Initialisierung des Protokolls auf.
@@ -68,22 +72,13 @@ class _UdpProtocol(asyncio.DatagramProtocol):
     # Any: genau die Signatur von asyncio.DatagramProtocol.datagram_received
     # in typeshed; enger waere eine Liskov-Verletzung.
     def datagram_received(self, data: bytes, addr: tuple[str | Any, int]) -> None:
-        # datagram_received ist keine Coroutine (asyncio ruft sie ganz
-        # normal synchron auf) -- self.consumer.send() dagegen schon,
-        # deshalb ueber create_task statt eines direkten await. Laeuft
-        # trotzdem ohne Thread-Uebergabe, weil derselbe Event-Loop sowohl
-        # dieses Protocol als auch den Consumer bedient.
+        # datagram_received ist keine Coroutine -- send() dagegen schon. Statt
+        # je Datagramm eine Task anzulegen (ohne Referenz kann asyncio sie
+        # verwerfen, und die Reihenfolge waere nicht zugesagt), geht es in die
+        # Queue; dieselbe Event-Loop bedient Protocol und Consumer, es braucht
+        # also keine Thread-Uebergabe.
         logger.debug("Received data from %s: %s", addr, data)
-        asyncio.create_task(
-            self.consumer.send(
-                text_data=dumps(
-                    {
-                        'type': 'event',
-                        'data': b64encode(data).decode(),
-                    }
-                ),
-            )
-        )
+        self.outbox.put_nowait(data)
 
     def error_received(self, exc: Exception) -> None:
         logger.error("UDP-Fehler: %s", exc)
@@ -122,6 +117,25 @@ def _command_payload(text_data: str) -> bytes | None:
         return None
 
 
+def _auth_refusal(user: User | AnonymousUser, token: Token | None) -> int | None:
+    """
+    Der Close-Code, wenn die Anmeldung nicht reicht, sonst None. 4000-4999 sind
+    laut RFC 6455 frei fuer Anwendungen; angelehnt an HTTP, damit der Client
+    den Grund am Code unterscheiden kann:
+    - 4401 (wie 401): kein gueltiges Keycloak-Token, der User (scope["user"])
+      ist AnonymousUser.
+    - 4403 (wie 403): angemeldet, aber ohne die Rolle "Player" im Token
+      (scope["auth"], beides setzt auth/middleware.py) -- etwa ein Admin oder ein Service-Account. Dieselbe
+      Regel wie HasPlayerRole an den REST-Endpunkten.
+    """
+    if not user.is_authenticated:
+        return 4401
+    if not has_player_role(token):
+        logger.warning("WebSocket ohne Rolle Player abgelehnt: %s", user)
+        return 4403
+    return None
+
+
 class EchoConsumer(AsyncWebsocketConsumer):
     async def connect(self) -> None:
         # Channels legt je Verbindung einen Consumer an; connect() ist dessen
@@ -135,23 +149,21 @@ class EchoConsumer(AsyncWebsocketConsumer):
         # muesste stattdessen X-Forwarded-For aus self.scope["headers"]
         # ausgewertet werden, was hier noch nicht passiert). Geloggt, noch
         # bevor Auth/Player/Spiel geprueft sind, damit auch abgelehnte
-        # Verbindungsversuche (4401/4404/4409 unten) mit Adresse auftauchen.
+        # Verbindungsversuche (4401/4403/4404/4409 unten) mit Adresse auftauchen.
         # daphne setzt eine Liste [host, port], die ASGI-Spezifikation nennt
         # ein Tupel -- beides eine Sequence.
         client_address: Sequence[str | int] | None = self.scope.get("client")
         logger.info("WebSocket-Verbindungsversuch von %s: %s", client_address, self.scope["user"])
-        if not self.scope["user"].is_authenticated:
-            # 4401 statt eines Standard-Codes (4000-4999 sind laut RFC 6455
-            # frei fuer Anwendungen) -- angelehnt an HTTP 401, damit der
-            # Client den Grund am Code unterscheiden kann.
-            await self.close(code=4401)
+        refusal: int | None = _auth_refusal(self.scope["user"], self.scope.get("auth"))
+        if refusal is not None:
+            await self.close(code=refusal)
             return
 
         self.player = await self._get_player()
         if self.player is None:
             # 4404, angelehnt an HTTP 404 (gleiche Idee wie 4401 oben) --
-            # kein Player-Profil zu diesem User (siehe client_views.py:
-            # LeaveGameView behandelt das ebenfalls als
+            # kein Player-Profil zu diesem User (domain/games/matchmaking.py:
+            # leave_game behandelt das ebenfalls als
             # harten Fehlerfall statt stillschweigend einen Player
             # anzulegen -- ein frisch angelegter Player waere ohnehin
             # sofort in keinem Spiel).
@@ -160,9 +172,9 @@ class EchoConsumer(AsyncWebsocketConsumer):
 
         game: Game | None = await self._get_current_game()
         if game is None:
-            # 4409, angelehnt an HTTP 409 (siehe client_views.py:
-            # LeaveGameView gibt fuer "Spieler ist in
-            # keinem Spiel" ebenfalls 409 statt 404 zurueck -- kein
+            # 4409, angelehnt an HTTP 409 (domain/games/matchmaking.py:
+            # leave_game meldet fuer "Spieler ist in
+            # keinem Spiel" ebenfalls 409 statt 404 -- kein
             # Spiel zu haben ist kein fehlendes Objekt, sondern ein
             # Zustandskonflikt: ohne laufendes Spiel gibt es keine
             # Serveradresse, zu der dieser Consumer ueberhaupt ein
@@ -182,8 +194,12 @@ class EchoConsumer(AsyncWebsocketConsumer):
 
         server: GameServer = game.server
         loop: asyncio.AbstractEventLoop = asyncio.get_running_loop()
+        # Datagramme, die vor accept() eintreffen, warten hier, bis
+        # _forward_loop laeuft.
+        self._outbox: asyncio.Queue[bytes] = asyncio.Queue()
+        outbox: asyncio.Queue[bytes] = self._outbox
         self.transport, _ = await loop.create_datagram_endpoint(
-            lambda: _UdpProtocol(self),
+            lambda: _UdpProtocol(outbox),
             remote_addr=(server.address, server.port),
         )
 
@@ -197,8 +213,20 @@ class EchoConsumer(AsyncWebsocketConsumer):
         )
 
         # Erst nach accept() starten: send() davor wuerde fehlschlagen,
-        # weil die Verbindung noch nicht offen ist.
-        self._ping_task = asyncio.create_task(self._ping_loop())
+        # weil die Verbindung noch nicht offen ist. Die Referenzen haelt
+        # self._tasks bis disconnect() -- eine Task ohne Referenz darf asyncio
+        # mitten im Lauf verwerfen.
+        self._tasks: list[asyncio.Task[None]] = [
+            asyncio.create_task(self._forward_loop()),
+            asyncio.create_task(self._ping_loop()),
+        ]
+
+    async def _forward_loop(self) -> None:
+        # Schickt die Datagramme des Spielservers der Reihe nach an den Client.
+        # Wie _ping_loop: endet erst mit dem cancel() in disconnect().
+        while True:
+            data: bytes = await self._outbox.get()
+            await self.send(text_data=dumps({"type": "event", "data": b64encode(data).decode()}))
 
     async def _ping_loop(self) -> None:
         # Laeuft als eigener Task neben receive()/disconnect(), siehe
@@ -273,7 +301,8 @@ class EchoConsumer(AsyncWebsocketConsumer):
         # bleibt der Kanalname in der Gruppe haengen, obwohl niemand mehr
         # zuhoert.
         logger.info("disconnect: %s (code=%s)", self.scope["user"], code)
-        if getattr(self, "_ping_task", None) is not None:
-            self._ping_task.cancel()
+        task: asyncio.Task[None]
+        for task in getattr(self, "_tasks", []):
+            task.cancel()
         if getattr(self, "transport", None) is not None:
             self.transport.close()

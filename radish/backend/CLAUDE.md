@@ -1,7 +1,7 @@
 # CLAUDE.md — radish/backend
 
 Django 5.2 mit DRF und Channels (daphne). Zwei Apps: `api` (Matchmaking, Armeen,
-Katalog, Keycloak-Auth, Aufrufe an die Spielinstanzen, WebSocket-Brücke zum Spielserver)
+Katalog, Prüfung der Keycloak-Tokens, Aufrufe an die Spielinstanzen, WebSocket-Brücke zum Spielserver)
 und `web` (liefert das Frontend unter `/`, seine Laufzeit-Konfiguration unter
 `/config.json` und den Wasm-Client unter `/wasm/` aus).
 Ausführlich: `README.md` in diesem Verzeichnis.
@@ -35,13 +35,28 @@ api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,auth}
 
 Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach
 oben importieren; `admin`, `player` und `servers` importieren einander nicht — was mehrere
-brauchen, gehört nach `domain/` (z.B. `games.end_started_game`); `auth` importiert keinen
+brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`); `auth` importiert keinen
 dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 
 - Jeder Bereich unter `interfaces/` hat `views/`, `roles/`, `serializers/`. Rollen sind
   Keycloak-Realm-Rollen: „Player“ → `/api/client/…` und `ws/`, „Radish-Admin“ →
   `/api/admin/…`, „Technischer-User-Server“ → `/api/servers/…`. Der Testnutzer
-  `radish-admin` hat **nur** Radish-Admin, nicht Player.
+  `radish-admin` hat **nur** Radish-Admin, nicht Player. Jede DRF-View nennt
+  `permission_classes = [IsAuthenticated, Has…Role]` ihres Bereichs selbst; ohne greift
+  nur der Standard `IsAuthenticated`. `api/tests/architecture/test_permissions.py`
+  prüft das je URL-Bereich — ein neuer Bereich braucht dort einen Eintrag.
+- Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist
+  Resource-Server: `interfaces/auth/` prüft die Keycloak-Tokens (HTTP und WebSocket)
+  und hat keine Views. `radish-backend` ist nur Service-Account (Client-Credentials,
+  ohne Browser-Flow); `RADISH_KEYCLOAK_CLIENT_SECRET` ist ohne `RADISH_DEBUG=1` Pflicht.
+- Geschäftslogik gehört nach `domain/`, Views und Serializer lesen nur ein, bestimmen
+  den Spieler (`player/views/request_player.py`) und geben aus. Vorbilder:
+  `domain/games/matchmaking.py`, `domain/armies/`, `domain/maps/`. Fachliche Fehler wirft
+  die domain als `DomainError` (`domain/errors.py`: `Invalid` 400, `Forbidden` 403,
+  `NotFound` 404, `Conflict` 409, `ServiceFailed` 502, optional mit `field`);
+  `interfaces/exception_handler.py` macht daraus `{"detail": …}` bzw. `{"<feld>": […]}`.
+  Ein DomainError in einer Transaktion rollt sie zurück. Die domain importiert kein DRF
+  und kein `django.http` (Architekturtest).
 - Ein Model je Datei unter `api/models/`, ein Testmodul je Thema unter `api/tests/`
   (gegliedert wie `interfaces/`, `domain/`, `models/`).
 - `api/interfaces/player/views/consumers.py` (`EchoConsumer`, Route `ws/echo/`): die

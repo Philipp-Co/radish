@@ -104,7 +104,7 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 | `radish/assets/` | Schrift des Clients und die Standardwelt (`worlds/default.json`), auf der eine Instanz spielt, wenn ein Spielstart keine Karte mitbringt. Die Schrift legt der Build einzeln nach `radish/web/assets/`. Einheiten-, Gelände- und Effektbilder und die Karten liegen nicht hier, sondern in der Datenbank (siehe „Startdaten“) |
 | `radish/web/` | Build-Ziel des Wasm-Clients: `client.js` / `client.wasm` und unter `assets/` die Schrift mit Hash im Namen samt `manifest.json`; Einheiten-, Gelände- und Effektbilder ergänzt das Backend zur Laufzeit aus der Datenbank |
 | `radish/frontend/` | Angular-Frontend: Login, Spielübersicht, Lobby mit Kartenwahl, Armeen, Spielansicht, Adminbereich (Rolle „Radish-Admin“, darunter der Karteneditor) — bindet `radish/web/` unter `/wasm/` ein — siehe [radish/frontend/README.md](radish/frontend/README.md) |
-| `radish/backend/` | Django: Matchmaking, Armeen, Katalog, Karten, Keycloak-Login und der WebSocket zum Spielserver (`api/`); liefert `radish/frontend/` und `radish/web/` unter `/` bzw. `/wasm/` mit aus (`web/`) — siehe [radish/backend/README.md](radish/backend/README.md) |
+| `radish/backend/` | Django: Matchmaking, Armeen, Katalog, Karten, Prüfung der Keycloak-Tokens und der WebSocket zum Spielserver (`api/`); liefert `radish/frontend/` und `radish/web/` unter `/` bzw. `/wasm/` mit aus (`web/`) — siehe [radish/backend/README.md](radish/backend/README.md) |
 | `radish/game-server/` | Django im game-server-Container: startet und bricht die Spiele seiner Instanzen ab — siehe [radish/game-server/README.md](radish/game-server/README.md) |
 | `docker/` | Dockerfiles der vier Images (`backend`, `backend-migrate`, `game-server`, `keycloak` für den Server), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
 | `deploy/` | Betrieb auf einem Server: Compose-Datei mit Caddy davor, `.env`-Generator — siehe [deploy/README.md](deploy/README.md) |
@@ -492,7 +492,7 @@ eigener nginx-Container mehr davor.
 
 | Dienst | Port | Aufgabe |
 |---|---|---|
-| `backend` | 8000 → 8000 | Django: liefert `radish/frontend/` unter `/`, `radish/web/` unter `/wasm/` und die Matchmaking-/Login-API unter `/api/` |
+| `backend` | 8000 → 8000 | Django: liefert `radish/frontend/` unter `/`, `radish/web/` unter `/wasm/` und die Matchmaking-API unter `/api/` |
 | `game-server` | 127.0.0.1:8090 → 8000, 9999–10002/udp | vier Instanzen aus Zucchini an der UDP-Strecke und dem Spielserver daran, je ein Port, dazu ihr Django (siehe [Das game-server-Image](#das-game-server-image)) |
 | `backend-db` | 5433 → 5432 | Postgres des Backends (siehe [Datenbank](#datenbank)) |
 | `backend-migrate` | — | bringt das Schema auf Stand und endet; Inhalte lädt er nicht (siehe [Startdaten](#startdaten)) |

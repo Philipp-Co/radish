@@ -18,19 +18,15 @@ def client($id): .clients[] | select(.clientId == $id);
 # und meldet das per X-Forwarded-Proto (KC_PROXY_HEADERS).
 .sslRequired = "external"
 
-# Der Browser-Client (Frontend, PKCE) und der des Backends kehren nur noch zur
-# oeffentlichen Adresse zurueck, nicht mehr zu localhost.
+# Der Browser-Client (Frontend, PKCE) kehrt nur noch zur oeffentlichen Adresse
+# zurueck, nicht mehr zu localhost. Backend und Game-Server sind reine
+# Service-Accounts ohne Browser-Flow; bei ihnen ist nur das Secret geheim.
 | (client("radish-web")) |= (
     .baseUrl = "${RADISH_PUBLIC_URL}/"
     | .redirectUris = ["${RADISH_PUBLIC_URL}/*"]
     | .webOrigins = ["${RADISH_PUBLIC_URL}"]
   )
-| (client("radish-backend")) |= (
-    .baseUrl = "${RADISH_PUBLIC_URL}/"
-    | .redirectUris = ["${RADISH_PUBLIC_URL}/api/login/callback/"]
-    | .webOrigins = ["${RADISH_PUBLIC_URL}"]
-    | .secret = "${RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET}"
-  )
+| (client("radish-backend")).secret = "${RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET}"
 | (client("radish-game-server")).secret = "${RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET}"
 
 # Keine Testkonten. Es bleiben die Service-Accounts der Game-Server (ohne ihn
