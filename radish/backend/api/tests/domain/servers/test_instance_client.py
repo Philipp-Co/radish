@@ -1,7 +1,7 @@
 import json
-import unittest
 from unittest import mock
 
+import jsonschema
 from django_guid import clear_guid, set_guid
 
 from api.domain.maps.saving import create_map
@@ -11,12 +11,6 @@ from api.models import Equipment, Game, GameMap, TerrainCode, TerrainType, Weapo
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import SPIELSTART_SCHEMA, find_by
 from api.tests.map_helpers import save_furt
-
-try:
-    import jsonschema
-except ImportError:  # wie die ctest-Schema-Tests: ohne Werkzeug entfaellt nur der Test
-    # Ohne Werkzeug ist das Modul None; die Tests pruefen das per skipUnless.
-    jsonschema = None  # type: ignore[assignment]
 
 
 # Jede Testmethode zaehlt als oeffentliche Methode.
@@ -153,7 +147,6 @@ class InstanceClientTests(GameTestCase):
         with self.assertNumQueries(7):
             instance_client.game_start_document(game, self.game_map)
 
-    @unittest.skipUnless(jsonschema, "jsonschema nicht installiert")
     def test_document_matches_schema(self) -> None:
         self.game.host.name = "host-name"
         self.game.host.save()

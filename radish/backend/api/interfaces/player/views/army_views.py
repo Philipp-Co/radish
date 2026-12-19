@@ -11,9 +11,8 @@ Den Katalog pflegen spaeter eigene Admin-Schnittstellen (Rollen per OIDC,
 siehe admin/roles/has_admin_role.HasAdminRole) -- hier wird er nur gelesen.
 """
 
-from django.contrib.auth.models import AnonymousUser
-from django.db.models import Count, Q, QuerySet
-from django.db.models.deletion import ProtectedError
+from django.db import transaction
+from django.db.models import Count, QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -21,18 +20,16 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.domain.army_queries import armies_with_costs
+from api.domain.armies.queries import armies_with_costs
+from api.domain.armies.saving import delete_army
+from api.domain.armies.usage import army_for_change
 from api.interfaces.player.roles.has_player_role import HasPlayerRole
 from api.interfaces.player.serializers.army_detail_serializer import ArmyDetailSerializer
 from api.interfaces.player.serializers.army_list_serializer import ArmyListSerializer
 from api.interfaces.player.serializers.army_write_serializer import ArmyWriteSerializer
 from api.interfaces.player.serializers.species_catalog_serializer import SpeciesCatalogSerializer
-from api.interfaces.player.views.client_views import _get_or_create_player
-from api.models import Army, Game, Player, Species
-
-
-def _army_detail_queryset() -> QuerySet[Army]:
-    return armies_with_costs()
+from api.interfaces.player.views.request_player import request_player, request_user
+from api.models import Army, Player, Species
 
 
 class CatalogView(APIView):
@@ -56,47 +53,30 @@ class CatalogView(APIView):
 
 class ArmyListView(APIView):
     """
-    GET listet die eigenen Armeen, POST legt eine neue an (siehe
-    army_write_serializer.ArmyWriteSerializer fuer die Regeln).
+    GET listet die eigenen Armeen, POST legt eine neue an (Regeln in
+    api/domain/armies/rules.py).
 
-    GET legt dabei wie client_views.CurrentGameView KEIN Player-Objekt an --
-    ohne Player gibt es ohnehin keine Armeen.
+    GET legt dabei wie CurrentGameView KEIN Player-Objekt an -- ohne Player
+    gibt es ohnehin keine Armeen.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
 
     def get(self, request: Request) -> Response:
-        # IsAuthenticated laesst keinen AnonymousUser durch.
-        assert not isinstance(request.user, AnonymousUser)
-        armies: QuerySet[Army] = _army_detail_queryset().filter(player__user=request.user).annotate(
-            unit_count=Count("units")
+        armies: QuerySet[Army] = (
+            armies_with_costs().filter(player__user=request_user(request)).annotate(unit_count=Count("units"))
         )
         return Response({"armies": ArmyListSerializer(armies, many=True).data})
 
     def post(self, request: Request) -> Response:
-        player: Player = _get_or_create_player(request)
+        player: Player = request_player(request)
         serializer: ArmyWriteSerializer = ArmyWriteSerializer(data=request.data, context={"player": player})
         serializer.is_valid(raise_exception=True)
         army: Army = serializer.save()
         return Response(
-            ArmyDetailSerializer(_army_detail_queryset().get(pk=army.pk)).data,
+            ArmyDetailSerializer(armies_with_costs().get(pk=army.pk)).data,
             status=status.HTTP_201_CREATED,
         )
-
-
-def _game_using(army: Army) -> Game | None:
-    """Das laufende Spiel, in dem die Armee antritt, oder None."""
-    return Game.objects.filter(Q(host_army=army) | Q(second_player_army=army)).first()
-
-
-def _in_game_response(game: Game) -> Response:
-    return Response(
-        {
-            "detail": f"Die Armee wird im laufenden Spiel „{game.name}“ verwendet und "
-            "kann erst danach geaendert oder geloescht werden."
-        },
-        status=status.HTTP_409_CONFLICT,
-    )
 
 
 class ArmyDetailView(APIView):
@@ -104,10 +84,10 @@ class ArmyDetailView(APIView):
     Eine einzelne eigene Armee: GET liefert sie vollstaendig, PUT ersetzt
     sie durch den mitgeschickten Stand, DELETE loescht sie samt Einheiten.
 
-    Steckt die Armee in einem laufenden Spiel, sind PUT und DELETE gesperrt
-    (409) -- sonst liesse sie sich nachtraeglich ueber das Punktelimit des
-    Spiels bringen. Game.host_army/second_player_army haben dafuer PROTECT
-    als zweite Sicherung.
+    Steckt die Armee in einem Spiel, sind PUT und DELETE gesperrt (409); beide
+    holen sie sich dafuer gesperrt ueber armies/usage.army_for_change, das
+    auch die Gegenseite (Erstellen, Beitreten) beschreibt.
+    Game.host_army/second_player_army haben PROTECT als zweite Sicherung.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
@@ -116,34 +96,21 @@ class ArmyDetailView(APIView):
         return Response(ArmyDetailSerializer(_get_own_army(request, army_id)).data)
 
     def put(self, request: Request, army_id: int) -> Response:
-        army: Army = _get_own_army(request, army_id)
-        game: Game | None = _game_using(army)
-        if game is not None:
-            return _in_game_response(game)
-        serializer: ArmyWriteSerializer = ArmyWriteSerializer(
-            army, data=request.data, context={"player": army.player}
-        )
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
+        with transaction.atomic():
+            army: Army = army_for_change(request_user(request), army_id)
+            serializer: ArmyWriteSerializer = ArmyWriteSerializer(
+                army, data=request.data, context={"player": army.player}
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
         return Response(ArmyDetailSerializer(_get_own_army(request, army_id)).data)
 
     def delete(self, request: Request, army_id: int) -> Response:
-        army: Army = _get_own_army(request, army_id)
-        game: Game | None = _game_using(army)
-        if game is not None:
-            return _in_game_response(game)
-        try:
-            army.delete()
-        except ProtectedError:
-            # Zwischen Pruefung und Loeschen einem Spiel zugeordnet.
-            game = _game_using(army)
-            # ProtectedError heisst: ein Spiel verweist auf die Armee.
-            assert game is not None
-            return _in_game_response(game)
+        with transaction.atomic():
+            delete_army(army_for_change(request_user(request), army_id))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def _get_own_army(request: Request, army_id: int) -> Army:
-    return get_object_or_404(
-        _army_detail_queryset(), pk=army_id, player__user=request.user
-    )
+    """Die eigene Armee samt Kosten; die eines anderen gibt es fuer ihn nicht (404)."""
+    return get_object_or_404(armies_with_costs(), pk=army_id, player__user=request_user(request))

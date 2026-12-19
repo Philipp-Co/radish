@@ -18,16 +18,15 @@ services:
       # (POSTGRES_*, KC_*, KEYCLOAK_ADMIN*), liest fremde Software.
       #
       # RADISH_KEYCLOAK_BASE_URL bleibt die von aussen erreichbare Adresse (fuer
-      # Redirects zum Browser und die Issuer-Pruefung, siehe settings.py);
+      # das Frontend per /config.json und die Issuer-Pruefung, siehe settings.py);
       # RADISH_KEYCLOAK_INTERNAL_BASE_URL nutzt stattdessen den Service-Namen fuer
-      # die serverseitigen Aufrufe (Code-Tausch, userinfo, JWKS).
+      # die serverseitigen Aufrufe (Service-Token, JWKS). Client-Id und Secret
+      # sind die des Service-Accounts (service_token.py).
       RADISH_KEYCLOAK_BASE_URL: "http://localhost:8081"
       RADISH_KEYCLOAK_INTERNAL_BASE_URL: "http://keycloak:8080"
       RADISH_KEYCLOAK_REALM: "radish"
       RADISH_KEYCLOAK_CLIENT_ID: "radish-backend"
       RADISH_KEYCLOAK_CLIENT_SECRET: "radish-backend-dev-secret"
-      RADISH_KEYCLOAK_REDIRECT_URI: "http://localhost:8000/api/login/callback/"
-      RADISH_KEYCLOAK_POST_LOGOUT_REDIRECT_URI: "http://localhost:8000/"
       # Postgres statt sqlite (siehe Service "backend-db" unten und
       # config/database.py) -- backend-db ist der Servicename im
       # Docker-Netzwerk, von aussen (z.B. lokales manage.py) unter

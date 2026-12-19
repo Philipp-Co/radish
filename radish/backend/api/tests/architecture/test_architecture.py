@@ -21,13 +21,23 @@ API_DIR: Path = Path(__file__).resolve().parents[2]
 AREAS: tuple[str, ...] = ("api.interfaces.admin", "api.interfaces.player", "api.interfaces.servers")
 
 
+# Was die domain-Schicht nicht kennt: sie ist HTTP-frei, Fehler wirft sie als
+# DomainError (domain/errors.py), die Antwort baut interfaces/exception_handler.py.
+HTTP_MODULES: list[str] = ["rest_framework", "django.http"]
+
+
 class ArchitectureTests(SimpleTestCase):
     evaluable: EvaluableArchitecture
+    # Dieselbe Architektur samt fremder Bibliotheken, fuer Regeln ueber sie.
+    with_external: EvaluableArchitecture
 
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
         cls.evaluable = get_evaluable_architecture(str(API_DIR), str(API_DIR), exclusions=("*migrations*",))
+        cls.with_external = get_evaluable_architecture(
+            str(API_DIR), str(API_DIR), exclusions=("*migrations*",), exclude_external_libraries=False
+        )
 
     def assert_does_not_import(self, importer: str, importees: list[str]) -> None:
         """Kein Modul unter importer importiert eines unter importees."""
@@ -52,3 +62,11 @@ class ArchitectureTests(SimpleTestCase):
 
     def test_auth_uses_no_area(self) -> None:
         self.assert_does_not_import("api.interfaces.auth", list(AREAS))
+
+    def test_domain_kennt_kein_http(self) -> None:
+        (
+            Rule()
+            .modules_that().are_sub_modules_of("api.domain")
+            .should_not().import_modules_that().are_sub_modules_of(HTTP_MODULES)
+            .assert_applies(self.with_external)
+        )

@@ -10,8 +10,8 @@ class GameArmyTests(GameTestCase):
     """
     Erstellen und Beitreten verlangen eine eigene Armee mit mindestens einer
     Einheit, die hoechstens das Punktelimit des Spiels kostet (siehe
-    client_views._army_for_game). Dazu die Matchmaking-Regel aus
-    GameJoinView.already_in_game: wer schon in einem Spiel ist, darf keinem
+    domain/armies/usage.lock_army_for_game). Dazu die Matchmaking-Regel aus
+    matchmaking._lock_player_outside_games: wer schon in einem Spiel ist, darf keinem
     weiteren beitreten -- auch nicht dem eigenen.
 
     Die Standard-Armee (army_payload: Anfuehrer + Soldat) kostet 36 Punkte.

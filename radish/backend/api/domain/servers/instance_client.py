@@ -26,7 +26,7 @@ from typing import TypedDict
 import requests
 from django_guid import get_guid
 
-from api.domain.army_queries import armies_with_costs
+from api.domain.armies.queries import armies_with_costs
 from api.domain.equipment_modifiers import ProfileValues, WeaponValues, modified_profile, modified_weapon
 from api.domain.maps.world import WorldDocument, world_document
 from api.domain.servers import service_token

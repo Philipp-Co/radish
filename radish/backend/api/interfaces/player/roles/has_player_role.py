@@ -1,8 +1,16 @@
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import Token
 
-from api.interfaces.auth.roles.realm_roles import _realm_roles
+from api.interfaces.auth.roles.realm_roles import _realm_roles, realm_roles_of
+
+PLAYER_ROLE: str = "Player"
+
+
+def has_player_role(token: Token | None) -> bool:
+    """Ob das validierte Token die Realm-Rolle "Player" traegt -- auch fuer den WebSocket (consumers.py)."""
+    return PLAYER_ROLE in realm_roles_of(token)
 
 
 class HasPlayerRole(BasePermission):
@@ -22,4 +30,4 @@ class HasPlayerRole(BasePermission):
     message = "Erfordert die Keycloak-Rolle 'Player'."
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        return "Player" in _realm_roles(request)
+        return PLAYER_ROLE in _realm_roles(request)

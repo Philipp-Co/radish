@@ -78,8 +78,8 @@ services:
     <<: *gehaertet
     image: ghcr.io/philipp-co/radish-backend:${RADISH_IMAGE_TAG:-latest}
     environment:
-      # Die oeffentliche Adresse: Redirects zum Browser, die Issuer-Pruefung und
-      # /config.json fuer das Frontend. Die Aufrufe des Backends selbst gehen
+      # Die oeffentliche Adresse: die Issuer-Pruefung und /config.json fuer das
+      # Frontend. Die Aufrufe des Backends selbst gehen
       # direkt an den Container, dort liegt Keycloak ohne /auth (das nimmt Caddy
       # weg).
       RADISH_KEYCLOAK_BASE_URL: "https://${RADISH_HOST}/auth"
@@ -87,8 +87,6 @@ services:
       RADISH_KEYCLOAK_REALM: "radish"
       RADISH_KEYCLOAK_CLIENT_ID: "radish-backend"
       RADISH_KEYCLOAK_CLIENT_SECRET: ${RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET:?RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET fehlt in deploy/.env}
-      RADISH_KEYCLOAK_REDIRECT_URI: "https://${RADISH_HOST}/api/login/callback/"
-      RADISH_KEYCLOAK_POST_LOGOUT_REDIRECT_URI: "https://${RADISH_HOST}/"
       RADISH_DB_HOST: "db"
       RADISH_DB_PORT: "5432"
       RADISH_DB_NAME: "radish"

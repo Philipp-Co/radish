@@ -1,6 +1,6 @@
 import json
-import unittest
 
+import jsonschema
 from django.conf import settings
 from django.test import TestCase
 
@@ -8,11 +8,6 @@ from api.domain.tiles.document import tile_document
 from api.domain.tiles.publishing import published_tile_file, uploaded_tile_manifest
 from api.models import TerrainDecor, TerrainImage, TerrainType
 from api.tests.tile_helpers import TILE_SCHEMA_PATH, add_terrain_image, dress_like_high_grass
-
-try:
-    import jsonschema
-except ImportError:  # wie in test_sprites: ohne Werkzeug entfaellt nur der Test
-    jsonschema = None  # type: ignore[assignment]
 
 
 def base_of(terrain: TerrainType) -> TerrainImage | None:
@@ -54,7 +49,6 @@ class TileDocumentTests(TestCase):
             {"version": 1, "decor": [{"image": "forest.png", "offset_x": 0, "offset_y": 0, "in_front": False}]},
         )
 
-    @unittest.skipUnless(jsonschema is not None, "jsonschema nicht installiert")
     def test_document_follows_the_schema(self) -> None:
         schema: dict[str, object] = json.loads((settings.BASE_DIR.parent / TILE_SCHEMA_PATH).read_text())
         terrain: TerrainType = high_grass()

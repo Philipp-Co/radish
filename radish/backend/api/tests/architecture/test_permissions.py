@@ -5,8 +5,9 @@ Keycloak-Realm-Rollen“). Ohne eigene permission_classes greift
 DEFAULT_PERMISSION_CLASSES aus config/settings.py, also nur IsAuthenticated --
 das genuegt hier nicht, die Rolle muss jede View selbst nennen.
 
-Ein neuer Bereich unter api/ braucht einen Eintrag in AREA_ROLES, eine neue
-Nicht-DRF-View unter api/ einen in PLAIN_VIEWS -- sonst schlaegt der Test an.
+Ein neuer Bereich unter api/ braucht einen Eintrag in AREA_ROLES. Eine View
+unter api/, die keine DRF-View ist, gibt es nicht: fuer sie griffen weder
+Token-Pruefung noch Rollen -- auch das prueft der Test.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -27,10 +28,6 @@ AREA_ROLES: dict[str, type[BasePermission]] = {
     "api/admin/": HasAdminRole,
     "api/servers/": HasServerRole,
 }
-
-# Die einzigen Views unter api/, die keine DRF-Views sind: der serverseitige
-# Login-Flow mit Session (auth_views.py). DRF-Permissions greifen dort nicht.
-PLAIN_VIEWS: frozenset[str] = frozenset({"api/login/", "api/login/callback/", "api/logout/"})
 
 # Djangos URL-Callbacks haben keine einheitliche Signatur.
 ViewCallback = Callable[..., object]
@@ -96,8 +93,8 @@ class PermissionTests(SimpleTestCase):
         # Gegenprobe: der Test hat in jedem Bereich wirklich Views gefunden.
         self.assertEqual(checked, set(AREA_ROLES))
 
-    def test_unter_api_nur_bekannte_views_ohne_drf(self) -> None:
+    def test_unter_api_nur_drf_views(self) -> None:
         plain: set[str] = {
             route for route, callback in self.routes if route.startswith("api/") and _drf_view(callback) is None
         }
-        self.assertEqual(plain, set(PLAIN_VIEWS))
+        self.assertEqual(plain, set())

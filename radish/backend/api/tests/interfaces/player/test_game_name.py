@@ -2,7 +2,8 @@ from unittest import mock
 
 from rest_framework import status
 
-from api.interfaces.player.serializers.game_create_serializer import NAME_TAKEN, GameCreateSerializer
+from api.domain.games import matchmaking
+from api.domain.games.matchmaking import NAME_TAKEN
 from api.models import Game, GameServer
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import TestResponse
@@ -37,18 +38,16 @@ class GameNameTests(GameTestCase):
         self.assertFalse(self.free_server.is_occupied)
 
     def test_gleichzeitig_vergebener_name_gibt_den_server_frei(self) -> None:
-        # Die Pruefung im Serializer ist schon vorbei, als das andere Spiel
+        # Die erste Pruefung (_check_name_free) ist schon vorbei, als das andere Spiel
         # entsteht: erst der Constraint beim Anlegen bemerkt den Konflikt.
         self.open_game()
 
         response: TestResponse
-        validate: mock.MagicMock
-        with mock.patch.object(
-            GameCreateSerializer, "validate_name", side_effect=lambda value: value
-        ) as validate:
+        check: mock.MagicMock
+        with mock.patch.object(matchmaking, "_check_name_free") as check:
             response = self.create_game(name="offen")
 
-        validate.assert_called_once_with("offen")
+        check.assert_called_once_with("offen")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data, {"name": [NAME_TAKEN]})
         self.assertEqual(Game.objects.count(), 1)

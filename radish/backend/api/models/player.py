@@ -26,7 +26,7 @@ class Player(models.Model):
     Spieler-Handle in API-Antworten (siehe game_detail_serializer.GameDetailSerializer),
     kann aber anders als frueher nicht mehr vom Client vorgegeben werden:
     welcher Player gemeint ist, ergibt sich zwingend aus dem validierten
-    Access-Token (siehe client_views._get_or_create_player).
+    Access-Token (siehe domain/players.player_for_user).
     """
 
     user = models.OneToOneField(
@@ -35,7 +35,7 @@ class Player(models.Model):
     identifier = models.CharField(max_length=8, unique=True, editable=False)
     # Keycloak-Benutzername ("preferred_username" im Access-Token). Wird bei
     # jedem Aufruf nachgezogen, der den Player aufloest (siehe
-    # client_views._sync_player_name) -- der Name gehoert Keycloak, hier
+    # domain/players.sync_player_name) -- der Name gehoert Keycloak, hier
     # steht nur eine Kopie, etwa fuer die Spieldaten beim Start (siehe
     # instance_client.game_start_document). Leer, solange er noch nie
     # mitkam.
