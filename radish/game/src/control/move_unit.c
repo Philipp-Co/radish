@@ -55,19 +55,20 @@ bool RAD_GameMoveUnit(RAD_Game_t *game, RAD_UnitId_t id, const RAD_Path_t *path,
     return true;
 }
 
-RAD_GameResult_t RAD_GameCheckMoveUnit(const RAD_Game_t *game, RAD_UnitId_t unit)
+///
+/// Was an der Einheit haengt, ohne zu fragen, wer befiehlt: sie steht, ist nicht
+/// eben aufgestellt und ist in diesem Zug noch nicht gezogen. Gemeinsam fuer die
+/// Regel (RAD_GameCheckMoveUnit) und die Kurzform fuer Anzeigen
+/// (RAD_GameUnitCanMove).
+///
+static RAD_GameResult_t RAD_GameCheckUnitMayMove(const RAD_Unit_t *unit)
 {
-    if(RAD_GameIsFinished(game))
-    {
-        return RAD_GAME_ERROR_FINISHED;
-    }
-    const RAD_Unit_t *candidate = RAD_UnitPoolUnitById(game->unit_pool, unit);
-    const RAD_GameResult_t may_act = RAD_GameCheckUnitMayAct(candidate);
+    const RAD_GameResult_t may_act = RAD_GameCheckUnitMayAct(unit);
     if(may_act != RAD_GAME_OK)
     {
         return may_act;
     }
-    if(candidate->turn.moved)
+    if(unit->turn.moved)
     {
         return RAD_GAME_ERROR_UNIT_ALREADY_MOVED;
     }
@@ -75,9 +76,21 @@ RAD_GameResult_t RAD_GameCheckMoveUnit(const RAD_Game_t *game, RAD_UnitId_t unit
     return RAD_GAME_OK;
 }
 
-RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UnitId_t unit, const RAD_Path_t *path)
+RAD_GameResult_t RAD_GameCheckMoveUnit(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit)
 {
-    const RAD_GameResult_t may_move = RAD_GameCheckMoveUnit(game, unit);
+    // Erst wer (control/unit_turn.h), dann die Einheit.
+    const RAD_GameResult_t may_command = RAD_GameCheckUnitCommand(game, user, unit);
+    if(may_command != RAD_GAME_OK)
+    {
+        return may_command;
+    }
+
+    return RAD_GameCheckUnitMayMove(RAD_UnitPoolUnitById(game->unit_pool, unit));
+}
+
+RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit, const RAD_Path_t *path)
+{
+    const RAD_GameResult_t may_move = RAD_GameCheckMoveUnit(game, user, unit);
     if(may_move != RAD_GAME_OK)
     {
         return may_move;
@@ -140,7 +153,11 @@ int32_t RAD_TileMovementCost(const RAD_Tile_t *tile)
 
 bool RAD_GameUnitCanMove(const RAD_Game_t *game, RAD_UnitId_t unit)
 {
-    return RAD_GameCheckMoveUnit(game, unit) == RAD_GAME_OK;
+    if(RAD_GameIsFinished(game))
+    {
+        return false;
+    }
+    return RAD_GameCheckUnitMayMove(RAD_UnitPoolUnitById(game->unit_pool, unit)) == RAD_GAME_OK;
 }
 
 ///
@@ -195,7 +212,7 @@ static void RAD_GameLogMoved(const RAD_CommandMoveUnit_t *move, const RAD_Path_t
                 shortened ? ", danach war der Weg besetzt" : "");
 }
 
-void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
+void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_UserId_t user, RAD_CommandMoveUnit_t *move)
 {
     int32_t result = -1;
     // Warum der Zug nicht ging, fuers Log. Jeder Weg nach "end" setzt ihn; dort
@@ -215,7 +232,9 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
     // Wer davon erfaehrt, entscheidet sich hier und nicht in der Welt. Den ganzen
     // Weg -- und einen abgelehnten Zug -- bekommt nur der Besitzer; wer ihm sonst
     // zusieht, bekommt nach dem Zug, was er davon sah (RAD_GameNotifyObservers).
-    // Ohne Einheit bleibt die Liste leer.
+    // Schickt ein anderer das Kommando, bleibt die Liste leer: der Besitzer hat
+    // nichts gesendet und wartet auf keine Antwort, und dem Absender wird ueber
+    // eine fremde Einheit nichts verraten. Ohne Einheit bleibt sie ebenso leer.
     //
     RAD_Recipients_t recipients = {0};
     if(NULL == unit)
@@ -223,15 +242,20 @@ void RAD_GameHandleMoveCommand(RAD_Game_t *game, RAD_CommandMoveUnit_t *move)
         refusal = "die Einheit gibt es nicht";
         goto end;
     }
-    RAD_RecipientsAdd(&recipients, unit->owner);
+    if(unit->owner == user)
+    {
+        RAD_RecipientsAdd(&recipients, user);
+    }
     //
-    // Nur was auf dem Feld steht, kann ziehen -- eine Einheit in der Reserve oder
-    // eine zerstoerte hat keine Position --, und nur einmal je Zug, nicht im Zug
-    // ihres Aufstellens, ueber einen Weg von Nachbar zu Nachbar, der begehbar ist
-    // und in ihre Bewegung passt (RAD_GameCheckMovePath). Der Server hat das
-    // schon gefragt; geschrieben wird trotzdem nur, was hier geprueft ist.
+    // Ziehen darf nur, wer dran ist, und nur mit seiner eigenen Einheit
+    // (RAD_GameCheckUnitCommand). Und nur was auf dem Feld steht, kann ziehen --
+    // eine Einheit in der Reserve oder eine zerstoerte hat keine Position --, und
+    // nur einmal je Zug, nicht im Zug ihres Aufstellens, ueber einen Weg von
+    // Nachbar zu Nachbar, der begehbar ist und in ihre Bewegung passt
+    // (RAD_GameCheckMovePath). Der Server hat das schon gefragt; geschrieben
+    // wird trotzdem nur, was hier geprueft ist.
     //
-    const RAD_GameResult_t allowed = RAD_GameCheckMovePath(game, move->unit, &move->path);
+    const RAD_GameResult_t allowed = RAD_GameCheckMovePath(game, user, move->unit, &move->path);
     if(RAD_GAME_OK != allowed)
     {
         refusal = RAD_GameResultText(allowed);

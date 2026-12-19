@@ -167,8 +167,11 @@ void test_game_move_kommando_veroeffentlicht_ein_ereignis(void)
     RAD_Game_t *game = RAD_CreateGame(events, (RAD_UserId_t)0x4711);
     TEST_ASSERT_NOT_NULL(game);
 
+    // Ziehen darf nur, wer mitspielt und dran ist, mit seiner eigenen Figur.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, (RAD_UserId_t)0x4711));
     const RAD_UnitId_t id = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, 2, 2, NULL);
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, id);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, (RAD_UserId_t)0x4711, id));
     // Eine gespawnte Figur hat keine Bewegung; ohne kommt sie kein Feld weit.
     RAD_WorldUnitById(&game->world, id)->movement = 1;
 

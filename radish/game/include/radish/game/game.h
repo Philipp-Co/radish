@@ -339,9 +339,10 @@ void RAD_GameUnbindUnit(RAD_Game_t *game, RAD_UnitId_t unit);
 /// Darf dieser Benutzer diese Figur anfassen?
 ///
 /// **Herrenlos ist nicht fremd:** eine Figur, die niemandem gehoert, laesst diese
-/// Frage durch. Sonst waere heute jede Bewegung abgelehnt -- zugeordnet wird eine
-/// Figur ueber RAD_GameBindUnit, und das ruft noch niemand. Sobald das Setzen
-/// einer Figur sie ihrem Benutzer anhaengt, greift die Pruefung von selbst.
+/// Frage durch. Gefragt wird sie nur noch vom Server, fuer die Kommandos, die das
+/// Spiel nicht selbst ausfuehrt. Aufstellen, Ziehen und Angreifen pruefen den
+/// Besitz in ihrer Regel und strenger: dort muss die Einheit genau dem Absender
+/// gehoeren (RAD_GameCheckDeployUnit, RAD_GameCheckMoveUnit, RAD_GameCheckAttack).
 ///
 /// Nur der Besitz, sonst nichts: ob der Benutzer mitspielt, ob er dran ist und ob
 /// es die Figur ueberhaupt gibt, sind eigene Fragen mit eigenen Antworten.
@@ -376,8 +377,10 @@ RAD_GameResult_t RAD_GameAddUnit(RAD_Game_t *game, RAD_UserId_t owner, const RAD
 /// hinter RAD_COMMAND_TYPE_DEPLOY_UNIT, an einer Stelle: der Server fragt sie, bevor
 /// er das Kommando annimmt, und das Spiel noch einmal, bevor es schreibt.
 ///
+///     RAD_GAME_ERROR_FINISHED        das Spiel ist vorbei
 ///     RAD_GAME_ERROR_NO_USER         "user" ist RAD_USER_NONE
 ///     RAD_GAME_ERROR_NOT_PLAYING     "user" spielt nicht mit
+///     RAD_GAME_ERROR_NOT_YOUR_TURN   ein anderer ist dran
 ///     RAD_GAME_ERROR_NO_UNIT         die Einheit gibt es nicht
 ///     RAD_GAME_ERROR_NOT_OWNED       sie gehoert nicht genau "user"
 ///     RAD_GAME_ERROR_NOT_IN_RESERVE  sie steht schon oder ist zerstoert
@@ -393,30 +396,36 @@ RAD_GameResult_t RAD_GameAddUnit(RAD_Game_t *game, RAD_UserId_t owner, const RAD
 /// anfassen. Eine Einheit aus der Reserve kam aber mit einer Armee, und aufstellen
 /// darf sie nur, wem die Armee gehoert.
 ///
-/// Wer dran ist, prueft diese Regel nicht: das gilt fuer jedes Kommando und steht
-/// beim Server (RAD_ControlExecuteCommand). Kosten hat das Aufstellen keine.
+/// Die ersten sechs Fragen sind dieselben wie beim Ziehen und Angreifen, in
+/// derselben Reihenfolge. Kosten hat das Aufstellen keine.
 ///
 RAD_GameResult_t RAD_GameCheckDeployUnit(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit, int32_t x, int32_t y);
 
 ///
-/// Darf die Einheit "unit" in diesem Zug noch ziehen? Die Regel hinter
-/// RAD_COMMAND_TYPE_MOVE_UNIT, soweit sie an der Einheit haengt (RAD_Unit_t.turn):
-/// der Server fragt sie, bevor er das Kommando annimmt, und das Spiel noch einmal,
-/// bevor es schreibt.
+/// Darf "user" seine Einheit "unit" in diesem Zug noch ziehen lassen? Die Regel
+/// hinter RAD_COMMAND_TYPE_MOVE_UNIT ohne den Weg: der Server fragt sie, bevor er
+/// das Kommando annimmt, und das Spiel noch einmal, bevor es schreibt -- mit dem
+/// Absender aus dem Kopf des Kommandos.
 ///
+///     RAD_GAME_ERROR_FINISHED              das Spiel ist vorbei
+///     RAD_GAME_ERROR_NO_USER               "user" ist RAD_USER_NONE
+///     RAD_GAME_ERROR_NOT_PLAYING           "user" spielt nicht mit
+///     RAD_GAME_ERROR_NOT_YOUR_TURN         ein anderer ist dran
 ///     RAD_GAME_ERROR_NO_UNIT               die Einheit gibt es nicht
+///     RAD_GAME_ERROR_NOT_OWNED             sie gehoert nicht genau "user" --
+///                                          auch eine herrenlose nicht
 ///     RAD_GAME_ERROR_UNIT_NOT_DEPLOYED     sie steht nicht auf dem Feld
 ///     RAD_GAME_ERROR_UNIT_JUST_DEPLOYED    sie ist in diesem Zug aufgestellt worden
 ///     RAD_GAME_ERROR_UNIT_ALREADY_MOVED    sie ist in diesem Zug schon gezogen
 ///
-/// Besitz und Zug prueft sie nicht -- das sind eigene Fragen
-/// (RAD_GameMayControlUnit, RAD_GameIsUsersTurn), und der Server stellt sie vorher.
-/// Ob der Weg taugt, fragt RAD_GameCheckMovePath.
+/// Die ersten sechs Fragen sind dieselben wie beim Aufstellen und Angreifen
+/// (RAD_GameCheckDeployUnit, RAD_GameCheckAttack). Ob der Weg taugt, fragt
+/// RAD_GameCheckMovePath.
 ///
-RAD_GameResult_t RAD_GameCheckMoveUnit(const RAD_Game_t *game, RAD_UnitId_t unit);
+RAD_GameResult_t RAD_GameCheckMoveUnit(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit);
 
 ///
-/// Darf die Einheit "unit" in diesem Zug den Weg "path" ziehen? Die ganze Regel
+/// Darf "user" seine Einheit "unit" in diesem Zug den Weg "path" ziehen lassen? Die ganze Regel
 /// hinter RAD_COMMAND_TYPE_MOVE_UNIT: zuerst RAD_GameCheckMoveUnit, dann der
 /// Weg. Ein Zug, der hier scheitert, wird als Ganzes abgelehnt.
 ///
@@ -440,13 +449,18 @@ RAD_GameResult_t RAD_GameCheckMoveUnit(const RAD_Game_t *game, RAD_UnitId_t unit
 /// wie bisher. Bezahlt ist trotzdem der ganze Weg -- er muss als Ganzes in die
 /// Bewegung passen.
 ///
-RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UnitId_t unit, const RAD_Path_t *path);
+RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit, const RAD_Path_t *path);
 
 ///
-/// Darf die Einheit "unit" in diesem Zug noch das Feld (x, y) angreifen? Die Regel
-/// hinter RAD_COMMAND_TYPE_ATTACK, wie RAD_GameCheckMoveUnit:
+/// Darf "user" mit seiner Einheit "unit" in diesem Zug noch das Feld (x, y)
+/// angreifen? Die Regel hinter RAD_COMMAND_TYPE_ATTACK, wie RAD_GameCheckMoveUnit:
 ///
+///     RAD_GAME_ERROR_FINISHED               das Spiel ist vorbei
+///     RAD_GAME_ERROR_NO_USER                "user" ist RAD_USER_NONE
+///     RAD_GAME_ERROR_NOT_PLAYING            "user" spielt nicht mit
+///     RAD_GAME_ERROR_NOT_YOUR_TURN          ein anderer ist dran
 ///     RAD_GAME_ERROR_NO_UNIT                die Einheit gibt es nicht
+///     RAD_GAME_ERROR_NOT_OWNED              sie gehoert nicht genau "user"
 ///     RAD_GAME_ERROR_UNIT_NOT_DEPLOYED      sie steht nicht auf dem Feld
 ///     RAD_GAME_ERROR_UNIT_JUST_DEPLOYED     sie ist in diesem Zug aufgestellt worden
 ///     RAD_GAME_ERROR_UNIT_ALREADY_ATTACKED  sie hat in diesem Zug schon angegriffen
@@ -470,12 +484,12 @@ RAD_GameResult_t RAD_GameCheckMovePath(const RAD_Game_t *game, RAD_UnitId_t unit
 /// **Die Sicht:** angegriffen wird nur ein Feld, das der Besitzer der Einheit
 /// sieht -- irgendeine seiner Einheiten, in ihrer Sichtweite und Sichtlinie
 /// (RAD_GameIsTileVisible), wie der Nebel. Eine Einheit ohne Besitzer greift
-/// deshalb nie an. Dazu zaehlt die Sichtlinie der Einheit selbst je Waffe: hat
+/// ohnehin nie an: sie gehoert keinem Absender. Dazu zaehlt die Sichtlinie der Einheit selbst je Waffe: hat
 /// sie eine, darf jede Waffe feuern, die reicht; sonst nur eine, die indirekt
 /// feuert (RAD_Weapon_t.indirect_fire) -- dann ist eine andere eigene Einheit
 /// der Beobachter.
 ///
-RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UnitId_t unit, int32_t x, int32_t y);
+RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit, int32_t x, int32_t y);
 
 ///
 /// Sieht das Feld (from_x, from_y) das Feld (to_x, to_y)? Die Sichtlinie hinter
@@ -499,8 +513,10 @@ bool RAD_GameHasLineOfSight(const RAD_Game_t *game, int32_t from_x, int32_t from
 
 ///
 /// Kurzform fuer Anzeigen: true, wenn die Einheit in diesem Zug noch ziehen bzw.
-/// angreifen darf, soweit es an ihr haengt -- RAD_GameCheckMoveUnit liefert
-/// RAD_GAME_OK bzw. RAD_GameCheckAttack auf ein Feld in der Welt wuerde es.
+/// angreifen darf, soweit es an ihr haengt: das Spiel laeuft noch, und sie
+/// besteht die Fragen, die in RAD_GameCheckMoveUnit bzw. RAD_GameCheckAttack auf
+/// den Besitz folgen. Wer ihr befehlen darf und ob er dran ist, fragt die
+/// Kurzform nicht.
 ///
 bool RAD_GameUnitCanMove(const RAD_Game_t *game, RAD_UnitId_t unit);
 bool RAD_GameUnitCanAttack(const RAD_Game_t *game, RAD_UnitId_t unit);

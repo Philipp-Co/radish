@@ -1,6 +1,7 @@
 #include <radish/game/game.h>
 #include <radish/game/model/game.h>
 #include <radish/game/control/commands.h>
+#include <radish/game/control/unit_turn.h>
 #include <radish/game/control/visibility.h>
 #include <radish/logging/logging.h>
 #include <inttypes.h>
@@ -43,29 +44,15 @@ bool RAD_GameDeployUnit(RAD_Game_t *game, RAD_UnitId_t unit, int16_t x, int16_t 
 
 RAD_GameResult_t RAD_GameCheckDeployUnit(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit, int32_t x, int32_t y)
 {
-    // In der Reihenfolge der Fragen: wer, was, wohin -- und vorher, ob ueberhaupt.
-    if(RAD_GameIsFinished(game))
+    // In der Reihenfolge der Fragen: ob ueberhaupt, wer, was, wohin. Die ersten
+    // beiden sind dieselben wie beim Ziehen und Angreifen (control/unit_turn.h).
+    const RAD_GameResult_t may_command = RAD_GameCheckUnitCommand(game, user, unit);
+    if(may_command != RAD_GAME_OK)
     {
-        return RAD_GAME_ERROR_FINISHED;
-    }
-    if(user == RAD_USER_NONE)
-    {
-        return RAD_GAME_ERROR_NO_USER;
-    }
-    if(!RAD_GameIsPlaying(game, user))
-    {
-        return RAD_GAME_ERROR_NOT_PLAYING;
+        return may_command;
     }
 
     const RAD_Unit_t *candidate = RAD_UnitPoolUnitById(game->unit_pool, unit);
-    if(candidate == NULL)
-    {
-        return RAD_GAME_ERROR_NO_UNIT;
-    }
-    if(candidate->owner != user)
-    {
-        return RAD_GAME_ERROR_NOT_OWNED;
-    }
     if(candidate->state != RAD_UNIT_STATE_RESERVE)
     {
         return RAD_GAME_ERROR_NOT_IN_RESERVE;

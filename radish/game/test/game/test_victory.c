@@ -234,8 +234,8 @@ void test_victory_nach_dem_ende_wird_alles_abgelehnt(void)
 
     TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_FINISHED, RAD_GameEndTurn(game, host));
     TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_FINISHED, RAD_GameCheckDeployUnit(game, host, reserve, 0, 0));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_FINISHED, RAD_GameCheckMoveUnit(game, stehend));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_FINISHED, RAD_GameCheckAttack(game, stehend, 2, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_FINISHED, RAD_GameCheckMoveUnit(game, host, stehend));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_FINISHED, RAD_GameCheckAttack(game, host, stehend, 2, 2));
 
     RAD_Command_t command;
     memset(&command, 0, sizeof(command));

@@ -91,13 +91,13 @@ void RAD_GameExecuteCommand(RAD_Game_t *game, RAD_Command_t *command)
     switch(command->header.type)
     {
         case RAD_COMMAND_TYPE_MOVE_UNIT:
-            RAD_GameHandleMoveCommand(game, &command->command.move_unit);
+            RAD_GameHandleMoveCommand(game, command->header.user, &command->command.move_unit);
             break;
         case RAD_COMMAND_TYPE_DEPLOY_UNIT:
             RAD_GameHandleDeployCommand(game, command->header.user, &command->command.deploy_unit);
             break;
         case RAD_COMMAND_TYPE_ATTACK:
-            RAD_GameHandleAttackCommand(game, &command->command.attack);
+            RAD_GameHandleAttackCommand(game, command->header.user, &command->command.attack);
             break;
         case RAD_COMMAND_TYPE_END_TURN:
             RAD_GameHandleEndTurnCommand(game, command->header.user);

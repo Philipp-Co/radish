@@ -49,7 +49,9 @@ demselben Namen (aus dem `zucchini/`-Klon, nicht Teil dieses Builds). Im Contain
   Correlation-Id aus dem Log (`RAD_LogCorrelationId`).
 - **`src/control/`** — Bedeutung: `execute.c` ist die **einzige** Stelle, die entscheidet,
   ob ein Kommando gilt — erst darf-er-das (spielt mit, ist am Zug, Figur gehört ihm, Einheit
-  darf in diesem Zug noch ziehen/angreifen), dann `RAD_GameExecuteCommand`. `loader.c`
+  darf in diesem Zug noch ziehen/angreifen), dann `RAD_GameExecuteCommand`. Die Regeln
+  von Aufstellen, Ziehen und Angreifen samt Besitz und Zug fragt sie beim Spiel
+  (`RAD_GameCheck*` mit dem Absender); das Spiel prüft sie beim Ausführen noch einmal. `loader.c`
   legt das Spiel an bzw. neu an (`RAD_ControlCreateGame`, `RAD_ControlResetGame`) und
   besitzt dessen Event-Manager. Dazu `message_timing.c` und `events/tiles.c`.
 - **Log** — die Bibliothek `radish_logging` (`radish/logging/`, siehe dort und

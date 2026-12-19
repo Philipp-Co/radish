@@ -3,6 +3,43 @@
 #include <stddef.h>
 
 ///
+/// Wer, dann was: erst ob "user" jetzt ueberhaupt etwas befehlen darf, dann ob
+/// die Einheit seine ist. Dieselbe Reihenfolge fuer jedes Kommando, das eine
+/// Einheit anfasst, damit dieselbe Lage dieselbe Antwort gibt.
+///
+RAD_GameResult_t RAD_GameCheckUnitCommand(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit)
+{
+    if(RAD_GameIsFinished(game))
+    {
+        return RAD_GAME_ERROR_FINISHED;
+    }
+    if(user == RAD_USER_NONE)
+    {
+        return RAD_GAME_ERROR_NO_USER;
+    }
+    if(!RAD_GameIsPlaying(game, user))
+    {
+        return RAD_GAME_ERROR_NOT_PLAYING;
+    }
+    if(!RAD_GameIsUsersTurn(game, user))
+    {
+        return RAD_GAME_ERROR_NOT_YOUR_TURN;
+    }
+
+    const RAD_Unit_t *candidate = RAD_UnitPoolUnitById(game->unit_pool, unit);
+    if(candidate == NULL)
+    {
+        return RAD_GAME_ERROR_NO_UNIT;
+    }
+    if(candidate->owner != user)
+    {
+        return RAD_GAME_ERROR_NOT_OWNED;
+    }
+
+    return RAD_GAME_OK;
+}
+
+///
 /// Was Ziehen und Angreifen gemeinsam verlangen: die Einheit gibt es, sie steht
 /// auf dem Feld und ist nicht in diesem Zug aufgestellt worden.
 ///
