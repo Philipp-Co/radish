@@ -40,7 +40,7 @@ import { AuthService } from '../../core/auth.service';
       }
     </header>
 
-    <main class="page">
+    <main class="site-page">
       <router-outlet />
     </main>
   `,
@@ -50,14 +50,6 @@ import { AuthService } from '../../core/auth.service';
       .logout {
         flex-shrink: 0;
         padding: 0.45rem 0.9rem;
-      }
-      .page {
-        max-width: 640px;
-        margin: 0 auto;
-        padding: 1.5rem 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
       }
     `,
   ],

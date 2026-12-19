@@ -92,33 +92,28 @@ const LICENSES: LicenseEntry[] = [
 @Component({
   selector: 'app-lizenzen',
   template: `
-    <main class="legal-page">
-      <h1>Lizenzen</h1>
-      <p class="muted">Diese Schriften und Bibliotheken liefert radish an deinen Browser aus.</p>
+    <h1>Lizenzen</h1>
+    <p class="muted">Diese Schriften und Bibliotheken liefert radish an deinen Browser aus.</p>
 
-      <section class="card">
-        <ul class="entry-list">
-          @for (entry of licenses; track entry.name) {
-            <li class="entry">
-              <div class="entry-info">
-                <span class="entry-title">{{ entry.name }}</span>
-                <span class="entry-meta">{{ entry.license }} · {{ entry.usage }}</span>
-              </div>
-              <div class="entry-actions">
-                <a [href]="entry.licenseUrl" rel="noopener noreferrer">Lizenztext</a>
-              </div>
-            </li>
-          }
-        </ul>
-      </section>
-    </main>
+    <section class="card">
+      <ul class="entry-list">
+        @for (entry of licenses; track entry.name) {
+          <li class="entry">
+            <div class="entry-info">
+              <span class="entry-title">{{ entry.name }}</span>
+              <span class="entry-meta">{{ entry.license }} · {{ entry.usage }}</span>
+            </div>
+            <div class="entry-actions">
+              <a [href]="entry.licenseUrl" rel="noopener noreferrer">Lizenztext</a>
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
   `,
   styles: [
     `
-      .legal-page {
-        max-width: 640px;
-        margin: 0 auto;
-        padding: 1.5rem 1rem;
+      :host {
         display: flex;
         flex-direction: column;
         gap: 1rem;

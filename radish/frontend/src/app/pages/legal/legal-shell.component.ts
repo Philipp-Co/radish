@@ -5,7 +5,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
  * @brief Rahmen um die Rechtsseiten Impressum, Datenschutz und Lizenzen (siehe app.routes.ts).
  *
  * Oben die Kopfleiste im Look der uebrigen Seiten (.site-topbar in src/styles.css) mit
- * einem Link zur Startseite "/", darunter die Seite. Ohne Logout, weil die Seiten auch
+ * einem Link zur Startseite "/", darunter die Seite im Rahmen .site-page. Ohne Logout, weil die Seiten auch
  * ohne Anmeldung erreichbar sind; "radish" steht bewusst nicht als h1, die Ueberschrift
  * gehoert der Seite.
  */
@@ -18,7 +18,9 @@ import { RouterLink, RouterOutlet } from '@angular/router';
       <a class="site-topbar-link" routerLink="/">← Zur Startseite</a>
     </header>
 
-    <router-outlet />
+    <main class="site-page">
+      <router-outlet />
+    </main>
   `,
 })
 export class LegalShellComponent {}

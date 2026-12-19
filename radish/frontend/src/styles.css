@@ -221,6 +221,41 @@ input[type="text"], input[type="password"], input[type="number"], select {
   }
 }
 
+/* Seitenrahmen unter der Kopfleiste: Breite und Innenabstand. Die Seite darin
+   ordnet ihren Inhalt selbst (:host als Spalte). Benutzt von GamesShellComponent und
+   LegalShellComponent. */
+.site-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Karte mit Fliesstext: Ueberschrift (h2) klein, Absaetze, Adressen und Listen ohne
+   Aussenabstand und mit Zeilenhoehe fuer lange Texte (Impressum, Datenschutz).
+   Zusammen mit .card benutzen. */
+.text-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.text-card p,
+.text-card address,
+.text-card ul {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.text-card address {
+  font-style: normal;
+}
+
+.text-card ul {
+  padding-left: 1.25rem;
+}
+
 .card {
   background: var(--bg-elevated);
   border: 1px solid var(--border);

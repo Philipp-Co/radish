@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
@@ -16,15 +17,20 @@ describe('LegalShellComponent', () => {
     return harness.fixture.nativeElement;
   }
 
-  it('zeigt ueber den Rechtsseiten die Kopfleiste mit dem Link zur Startseite', async () => {
-    const root = await open('/datenschutz');
+  it.each([
+    ['/impressum', 'app-impressum', 'Impressum'],
+    ['/datenschutz', 'app-datenschutz', 'Datenschutz'],
+    ['/lizenzen', 'app-lizenzen', 'Lizenzen'],
+  ])('zeigt unter %s ohne Anmeldung die Kopfleiste, die Seite und ihren Titel', async (url, page, heading) => {
+    const root = await open(url);
 
     const link = root.querySelector<HTMLAnchorElement>('app-legal-shell .site-topbar a')!;
-    const page = root.querySelector('app-legal-shell app-datenschutz')!;
+    const h1 = root.querySelector(`app-legal-shell ${page} h1`)!;
 
     expect(link.textContent).toContain('Zur Startseite');
     expect(link.getAttribute('href')).toBe('/');
-    expect(page.querySelector('h1')!.textContent).toBe('Datenschutz');
+    expect(h1.textContent!.replace(/\u00AD/g, '')).toBe(heading);
+    expect(TestBed.inject(Title).getTitle()).toBe(`radish -- ${heading}`);
   });
 
   it('laesst die Startseite "/" bei der Landing', async () => {
