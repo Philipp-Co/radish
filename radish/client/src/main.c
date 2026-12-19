@@ -306,18 +306,48 @@ int main(void)
 
     RAD_LogInfo(RAD_CLIENT_LOG_NAME, "Zucchini-Client gestartet.");
 
+    // Kehrt nicht zurueck: Emscripten wickelt den Stack ab und ruft danach nur
+    // noch RAD_EMCC_OnNewFrame. Freigegeben wird in RAD_ClientShutdown.
     emscripten_set_main_loop(RAD_EMCC_OnNewFrame, 0, 1);
+    return 0;
+}
 
+///
+/// Gibt frei, was main() angelegt hat, und nullt die Zeiger: danach verwirft
+/// RAD_OnMessageReceived alles, und zuc_on_connection_state fragt nichts mehr an.
+///
+static void RAD_ClientRelease(void)
+{
     // Vor der View: die Texturen haengen an ihrem Renderer.
     RAD_IsoTileImagesFree();
     RAD_IsoUnitImagesFree();
     RAD_IsoEffectImagesFree();
+    // Beendet auch SDL; das meldet seine Listener an Canvas, Dokument und Fenster ab.
     RAD_DestroyView(&view);
     // Nach der RootView: ihre IsoMapView legt laufende Zuege noch auf die Map zurueck.
     RAD_DestroyIsoMap(&map);
     RAD_DestroyNetEventManager(&net_event_manager);
     RAD_DestroyIoNetInbox(&net_inbox);
+}
 
+///
+/// Haelt den Client an, wenn die einbettende Seite ihn verlaesst
+/// (frontend/.../game-canvas.component.ts, ngOnDestroy): beendet die
+/// Hauptschleife und gibt Views, SDL, Map, Net-Event-Manager und Inbox frei.
+/// Ohne das liefe die Schleife nach dem Verlassen der Seite weiter.
+///
+/// Tut nichts, wenn der Client nicht laeuft: main() hat abgebrochen, oder er
+/// ist schon angehalten.
+///
+EMSCRIPTEN_KEEPALIVE
+void RAD_ClientShutdown(void)
+{
+    if(view == NULL)
+    {
+        return;
+    }
+
+    emscripten_cancel_main_loop();
+    RAD_ClientRelease();
     RAD_LogInfo(RAD_CLIENT_LOG_NAME, "Bye Bye!");
-    return 0;
 }

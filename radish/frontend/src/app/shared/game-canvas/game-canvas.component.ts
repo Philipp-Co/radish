@@ -46,6 +46,48 @@ declare global {
 const ZUC_STATE_OPEN = 1;
 const ZUC_STATE_CLOSED = 2;
 
+/*
+ * client.js legt nur die Fabrik an (window.createZucchiniModule). Geladen wird
+ * es einmal je Seite, jede Spielansicht legt damit ihr eigenes Modul an und
+ * beendet es beim Verlassen (RAD_ClientShutdown). Scheitert das Laden, versucht
+ * es der naechste Besuch erneut.
+ */
+let clientScript: Promise<NonNullable<Window['createZucchiniModule']>> | null = null;
+
+function loadClientScript(): Promise<NonNullable<Window['createZucchiniModule']>> {
+  if (clientScript) {
+    return clientScript;
+  }
+  clientScript = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    // Von radish/client/CMakeLists.txt (RUNTIME_OUTPUT_DIRECTORY) nach
+    // radish/web/ gebaut -- unter environment.wasmBaseUrl eingehaengt,
+    // siehe radish/backend/web/ (liefert es unter /wasm/ aus, sowohl im
+    // Container als auch bei lokalem `manage.py runserver`) und
+    // proxy.conf.json (`ng serve`, reicht /wasm ebenfalls dorthin durch).
+    script.src = `${environment.wasmBaseUrl}/client.js`;
+    script.onload = () => {
+      if (window.createZucchiniModule) {
+        resolve(window.createZucchiniModule);
+      } else {
+        reject(new Error('createZucchiniModule steht nach dem Laden von client.js nicht zur Verfuegung.'));
+      }
+    };
+    script.onerror = () => reject(new Error(`${script.src} konnte nicht geladen werden.`));
+    document.body.appendChild(script);
+  });
+  clientScript.catch(() => {
+    clientScript = null;
+  });
+  return clientScript;
+}
+
+/** Haelt den Client an und gibt ihn frei (RAD_ClientShutdown, client/src/main.c). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function shutdownWasmModule(module: any): void {
+  module.ccall('RAD_ClientShutdown', null, [], []);
+}
+
 @Component({
   selector: 'app-game-canvas',
   template: `
@@ -78,7 +120,12 @@ export class GameCanvasComponent implements AfterViewInit, OnDestroy {
   @Input() gameName = '';
 
   private readonly gameSocket = inject(GameSocketService);
-  private scriptEl: HTMLScriptElement | null = null;
+  /*
+   * Gesetzt in ngOnDestroy. ngAfterViewInit wartet auf das Modul und kann erst
+   * danach weiterlaufen -- ist die Ansicht dann schon weg, beendet es das Modul
+   * gleich wieder, statt Handler am GameSocketService anzumelden.
+   */
+  private destroyed = false;
   /*
    * Ergebnis von loadWasmModule() (Module.ccall/._malloc/.HEAPU8/... aus der
    * Emscripten-Laufzeit, siehe Kommentar bei Window.createZucchiniModule
@@ -92,7 +139,12 @@ export class GameCanvasComponent implements AfterViewInit, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     try {
-      this.wasmModule = await this.loadWasmModule();
+      const module = await this.loadWasmModule();
+      if (this.destroyed) {
+        shutdownWasmModule(module);
+        return;
+      }
+      this.wasmModule = module;
       // Wird von zuc_js_send() (client/src/main.c) aufgerufen, wenn der
       // WASM-Client ein Kommando ans Backend schicken will.
       this.wasmModule.sendToChannel = (bytes: Uint8Array | ArrayBuffer) => this.sendToBackend(bytes);
@@ -109,10 +161,15 @@ export class GameCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.gameSocket.setWasmEventHandler(null);
     this.gameSocket.setPlayerIdHandler(null);
     this.gameSocket.setConnectionStateHandler(null);
-    this.scriptEl?.remove();
+    // Sonst liefe die Hauptschleife des Clients nach dem Verlassen weiter.
+    if (this.wasmModule) {
+      shutdownWasmModule(this.wasmModule);
+      this.wasmModule = null;
+    }
   }
 
   /**
@@ -208,48 +265,23 @@ export class GameCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private loadWasmModule(): Promise<any> {
+  private async loadWasmModule(): Promise<any> {
     // Parallel zu client.js, nicht erst danach.
     const assets = this.loadAssets();
     // Ohne das gaelte ein Fehler hier als unbehandelt, solange client.js noch
-    // laedt; gemeldet wird er unten ueber reject.
+    // laedt; gemeldet wird er beim await unten.
     assets.catch(() => undefined);
 
-    return new Promise((resolve, reject) => {
-      // Ohne tabindex und Fokus: der Client wertet keine Tastatur aus, und
-      // SDL meldet dafuer keine Listener an (client/src/view/view.c).
-      const canvas = this.canvasRef.nativeElement;
-
-      const script = document.createElement('script');
-      // Von radish/client/CMakeLists.txt (RUNTIME_OUTPUT_DIRECTORY) nach
-      // radish/web/ gebaut -- unter environment.wasmBaseUrl eingehaengt,
-      // siehe radish/backend/web/ (liefert es unter /wasm/ aus, sowohl im
-      // Container als auch bei lokalem `manage.py runserver`) und
-      // proxy.conf.json (`ng serve`, reicht /wasm ebenfalls dorthin durch).
-      script.src = `${environment.wasmBaseUrl}/client.js`;
-      script.onload = () => {
-        if (!window.createZucchiniModule) {
-          reject(
-            new Error('createZucchiniModule steht nach dem Laden von client.js nicht zur Verfuegung.'),
-          );
-          return;
-        }
-        const createModule = window.createZucchiniModule;
-        assets
-          .then((loaded) =>
-            createModule({
-              canvas,
-              print: console.log,
-              printErr: console.error,
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              preRun: [(module: any) => this.writeAssets(module, loaded)],
-            }),
-          )
-          .then(resolve, reject);
-      };
-      script.onerror = () => reject(new Error(`${script.src} konnte nicht geladen werden.`));
-      document.body.appendChild(script);
-      this.scriptEl = script;
+    const createModule = await loadClientScript();
+    const loaded = await assets;
+    // Ohne tabindex und Fokus: der Client wertet keine Tastatur aus, und
+    // SDL meldet dafuer keine Listener an (client/src/view/view.c).
+    return createModule({
+      canvas: this.canvasRef.nativeElement,
+      print: console.log,
+      printErr: console.error,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      preRun: [(module: any) => this.writeAssets(module, loaded)],
     });
   }
 }
