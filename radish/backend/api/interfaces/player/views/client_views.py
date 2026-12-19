@@ -112,6 +112,37 @@ def _army_for_game(
     return army, None
 
 
+def _lock_player_outside_games(player: Player) -> Response | None:
+    """
+    Sperrt die Zeile des Spielers bis zum Ende der laufenden Transaktion und
+    prueft erst dann, dass er in keinem Spiel Host oder Mitspieler ist.
+    Liefert die Fehler-Response oder None.
+
+    Nur GameCreateView und GameJoinView setzen einen Spieler in ein Spiel,
+    und beide holen sich zuerst diese Sperre: zwei gleichzeitige Anfragen
+    desselben Spielers (etwa ein Doppelklick) laufen so nacheinander, die
+    zweite sieht das Spiel der ersten. Ein Constraint kann die Regel nicht
+    ausdruecken, sie geht ueber zwei Spalten (host, second_player).
+
+    no_key=True (FOR NO KEY UPDATE): zwei solche Sperren schliessen sich
+    aus, die Schluesselsperre, die Postgres beim Einfuegen eines
+    Fremdschluessels auf den Spieler nimmt (Game.host, Army.player), aber
+    nicht. Ein einfaches FOR UPDATE liesse solche Einfuegungen warten und
+    kann mit einer Server-Sperre zur Verklemmung werden. Niemand sonst
+    sperrt Player-Zeilen, und beide Views sperren sie vor allem anderen.
+    """
+    Player.objects.select_for_update(no_key=True).get(pk=player.pk)
+    already_in_game: bool = Game.objects.filter(
+        Q(host=player) | Q(second_player=player)
+    ).exists()
+    if already_in_game:
+        return Response(
+            {"detail": "Spieler ist bereits in einem Spiel."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return None
+
+
 class GameCreateView(APIView):
     """
     Erstellt ein neues Spiel.
@@ -124,8 +155,10 @@ class GameCreateView(APIView):
     - Die gewaehlte Armee passt zum Punktelimit des Spiels (siehe
       _army_for_game).
 
-    select_for_update() beim Serversuchen + transaction.atomic(), damit
-    zwei gleichzeitige Anfragen sich nicht denselben freien Server
+    Alles in einer Transaktion: erst die Sperre auf den Spieler samt
+    Pruefung (_lock_player_outside_games), damit derselbe Spieler nicht
+    zweimal gleichzeitig ein Spiel erstellt; dann select_for_update() beim
+    Serversuchen, damit zwei Anfragen sich nicht denselben freien Server
     schnappen koennen.
     """
 
@@ -140,22 +173,17 @@ class GameCreateView(APIView):
 
         player: Player = _get_or_create_player(request)
 
-        already_in_game: bool = Game.objects.filter(
-            Q(host=player) | Q(second_player=player)
-        ).exists()
-        if already_in_game:
-            return Response(
-                {"detail": "Spieler ist bereits in einem Spiel."},
-                status=status.HTTP_409_CONFLICT,
-            )
-
         army: Army | None
         error: Response | None
-        army, error = _army_for_game(player, serializer.validated_data["army_id"], points_limit)
-        if error is not None:
-            return error
-
         with transaction.atomic():
+            error = _lock_player_outside_games(player)
+            if error is not None:
+                return error
+
+            army, error = _army_for_game(player, serializer.validated_data["army_id"], points_limit)
+            if error is not None:
+                return error
+
             server: GameServer | None = (
                 GameServer.objects.select_for_update()
                 .filter(is_occupied=False)
@@ -217,10 +245,10 @@ class GameJoinView(APIView):
     - Die gewaehlte Armee passt zum Punktelimit des Spiels (siehe
       _army_for_game).
 
-    select_for_update() auf das gefundene Game + transaction.atomic(),
-    damit nicht zwei Spieler gleichzeitig denselben freien zweiten Platz
-    belegen koennen (dieselbe Ueberlegung wie bei der Serverzuteilung in
-    GameCreateView).
+    Alles in einer Transaktion: erst die Sperre auf den Spieler samt
+    Pruefung (_lock_player_outside_games, wie in GameCreateView), dann
+    select_for_update() auf das gefundene Game, damit nicht zwei Spieler
+    gleichzeitig denselben freien zweiten Platz belegen koennen.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
@@ -233,19 +261,14 @@ class GameJoinView(APIView):
 
         player: Player = _get_or_create_player(request)
 
-        already_in_game: bool = Game.objects.filter(
-            Q(host=player) | Q(second_player=player)
-        ).exists()
-        if already_in_game:
-            return Response(
-                {"detail": "Spieler ist bereits in einem Spiel."},
-                status=status.HTTP_409_CONFLICT,
-            )
-
         game: Game
         army: Army | None
         error: Response | None
         with transaction.atomic():
+            error = _lock_player_outside_games(player)
+            if error is not None:
+                return error
+
             try:
                 game = Game.objects.select_for_update().get(name=name)
             except Game.DoesNotExist:
