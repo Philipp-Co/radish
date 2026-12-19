@@ -25,7 +25,7 @@ from config.log_config import (
     log_level_from_environment,
     warn_unknown_log_level,
 )
-from instances.tests.helpers import TestResponse
+from instances.tests.helpers import TestResponse, authenticate_as_backend
 
 CORRELATION_ID: str = "3f2a9c0e5b7d41e800000000000002a1"
 HEX_32: re.Pattern[str] = re.compile(r"^[0-9a-f]{32}$")
@@ -107,6 +107,7 @@ class LogLevelTests(SimpleTestCase):
 class CorrelationIdTests(APISimpleTestCase):
     def setUp(self) -> None:
         self.url: str = reverse("instances:game-cancel", args=["game-instance-1"])
+        authenticate_as_backend(self)
 
     def tearDown(self) -> None:
         clear_guid()

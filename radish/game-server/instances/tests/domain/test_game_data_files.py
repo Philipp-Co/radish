@@ -10,7 +10,15 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APISimpleTestCase
 
-from instances.tests.helpers import CODES, SPIELDATEN, SPIELDATEN_MIT_WELT, START, START_MIT_WELT, TestResponse
+from instances.tests.helpers import (
+    CODES,
+    SPIELDATEN,
+    SPIELDATEN_MIT_WELT,
+    START,
+    START_MIT_WELT,
+    TestResponse,
+    authenticate_as_backend,
+)
 
 
 class GameDataFileTests(APISimpleTestCase):
@@ -32,6 +40,7 @@ class GameDataFileTests(APISimpleTestCase):
         (self.directory / "radish_server.pid").write_text("4711\n")
         self.start_url: str = reverse("instances:game-start", args=["game-instance-1"])
         self.cancel_url: str = reverse("instances:game-cancel", args=["game-instance-1"])
+        authenticate_as_backend(self)
 
         self.kill: mock.MagicMock = self.enterContext(mock.patch("instances.domain.game_files.os.kill"))
 

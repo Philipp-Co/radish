@@ -50,7 +50,9 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 - `api/domain/servers/instance_client.py`: Start (synchron) und Abbruch eines Spiels an
   der Instanz-API in `radish/game-server/`; das Startdokument folgt
   `radish/game/schema/spielstart.schema.json`. Änderungen an der Instanz-API betreffen
-  beide Seiten.
+  beide Seiten. Jeder Aufruf trägt ein Token aus `api/domain/servers/service_token.py`
+  (Client-Credentials mit `radish-backend`, Rolle „Technischer-User-Backend“, je Prozess
+  zwischengespeichert).
 - **Log:** dasselbe Zeilenformat wie game-server und C-Server
   (`[zeitstempel][loglevel][correlation-id][backend][logger-name]: text`), gebaut aus dem
   `logging`-Paket in `config/log_config.py` — einer Kopie der Datei im game-server, beide

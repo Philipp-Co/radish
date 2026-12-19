@@ -22,9 +22,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 # Spiel steckt.
 #
 # Schnittstelle Backend -> Instanzen: instances/interfaces/ nimmt Aufrufe des
-# Backends entgegen (Spiel starten/abbrechen), bislang aber nur als leere
-# Huellen ohne Logik und ohne Auth -- die Instanzverwaltung selbst kommt in
-# einem spaeteren Schritt.
+# Backends entgegen (Spiel starten/abbrechen), nur mit einem Keycloak-Token
+# des Backends (siehe KEYCLOAK_* unten).
 
 import os
 from pathlib import Path
@@ -125,7 +124,7 @@ USE_TZ = True
 # Nur JSON: die API ruft ausschliesslich das Backend auf. DRFs Browsable API
 # braeuchte Templates und Static-Files (staticfiles), die es hier nicht gibt.
 #
-# UNAUTHENTICATED_USER None: ohne Anmeldung (siehe instances/interfaces/
+# UNAUTHENTICATED_USER None: ohne gueltiges Token (siehe instances/interfaces/
 # instance_api_view.py, InstanceAPIView) setzte DRF sonst request.user auf
 # django.contrib.auth.models.AnonymousUser -- und braeuchte dafuer die App
 # django.contrib.auth samt Datenbank.
@@ -133,6 +132,27 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "UNAUTHENTICATED_USER": None,
 }
+
+# Keycloak: die Instanz-API nimmt nur Access-Tokens des Backends an
+# (instances/interfaces/auth/). Geprueft wird wie im Backend
+# (radish/backend/config/settings.py, SIMPLE_JWT): RS256 gegen Keycloaks
+# oeffentliche Schluessel, Issuer, Audience und die Realm-Rolle.
+#
+# Die Variablen heissen wie im Backend. KEYCLOAK_BASE_URL ist die Adresse, die
+# Keycloak in die Tokens schreibt ("iss"); die Schluessel holt dieser Container
+# ueber KEYCLOAK_INTERNAL_BASE_URL, im Compose-Netz also ueber den Servicenamen.
+KEYCLOAK_BASE_URL = os.environ.get("RADISH_KEYCLOAK_BASE_URL", "http://localhost:8081")
+KEYCLOAK_INTERNAL_BASE_URL = os.environ.get("RADISH_KEYCLOAK_INTERNAL_BASE_URL", KEYCLOAK_BASE_URL)
+KEYCLOAK_REALM = os.environ.get("RADISH_KEYCLOAK_REALM", "radish")
+KEYCLOAK_ISSUER = f"{KEYCLOAK_BASE_URL}/realms/{KEYCLOAK_REALM}"
+KEYCLOAK_JWK_URL = f"{KEYCLOAK_INTERNAL_BASE_URL}/realms/{KEYCLOAK_REALM}/protocol/openid-connect/certs"
+# Der Audience-Mapper am Client "radish-backend" (docker/keycloak/realm-radish.json)
+# schreibt diesen Wert in die Tokens des Backends; Tokens fuer andere Empfaenger,
+# etwa die des Service-Accounts radish-game-server ("aud": "radish-backend"),
+# lehnt die Instanz-API damit ab.
+KEYCLOAK_AUDIENCE = "radish-game-server"
+# Die Realm-Rolle des Service-Accounts von "radish-backend".
+KEYCLOAK_BACKEND_ROLE = "Technischer-User-Backend"
 
 # Das Log: eine Zeile je Meldung im Format der C-Server desselben Containers,
 # Stufe aus RADISH_LOG_LEVEL -- Aufbau und Begruendung in config/log_config.py,

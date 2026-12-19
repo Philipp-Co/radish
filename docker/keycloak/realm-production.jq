@@ -33,10 +33,13 @@ def client($id): .clients[] | select(.clientId == $id);
   )
 | (client("radish-game-server")).secret = "${RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET}"
 
-# Keine Testkonten. Es bleiben der Service-Account der Game-Server (ohne ihn
-# melden sich keine Instanzen an) und radish-admin mit eigenem Passwort.
-# Spieler registrieren sich selbst.
-| .users |= map(select(.username == "service-account-radish-game-server" or .username == "radish-admin"))
+# Keine Testkonten. Es bleiben die Service-Accounts der Game-Server (ohne ihn
+# melden sich keine Instanzen an) und des Backends (ohne ihn startet kein
+# Spiel, siehe radish/backend/api/domain/servers/service_token.py) und
+# radish-admin mit eigenem Passwort. Spieler registrieren sich selbst.
+| .users |= map(select(.username | IN(
+    "service-account-radish-game-server", "service-account-radish-backend", "radish-admin"
+  )))
 | (.users[] | select(.username == "radish-admin")).credentials = [
     {"type": "password", "value": "${RADISH_ADMIN_PASSWORD}", "temporary": false}
   ]
@@ -47,6 +50,7 @@ def client($id): .clients[] | select(.clientId == $id);
 | if (tojson | test("localhost|dev-secret")) then
     error("Der Produktions-Realm enthaelt noch Entwicklungswerte (localhost, *-dev-secret).")
   else . end
-| if ([.users[].username] | sort) != ["radish-admin", "service-account-radish-game-server"] then
-    error("Im Produktions-Realm fehlt radish-admin oder der Service-Account der Game-Server.")
+| if ([.users[].username] | sort)
+    != ["radish-admin", "service-account-radish-backend", "service-account-radish-game-server"] then
+    error("Im Produktions-Realm fehlt radish-admin oder ein Service-Account (Backend, Game-Server).")
   else . end

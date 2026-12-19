@@ -3,7 +3,10 @@
 Django-Projekt (App `instances`) im game-server-Container. Daneben laufen dort vier Paare
 `zucchini_server` + `radish_server` (`game-instance-1` bis `-4`, UDP 9999–10002), alle
 unter supervisord (`docker/game-server/supervisord.conf`). Dieses Django setzt Spiele
-seiner Instanzen auf und bricht sie ab. Keine Datenbank, keine Models, noch keine Auth.
+seiner Instanzen auf und bricht sie ab. Keine Datenbank, keine Models. Nur das Backend
+darf aufrufen: Keycloak-JWT mit Audience `radish-game-server` und Realm-Rolle
+`Technischer-User-Backend` (`instances/interfaces/auth/`, PyJWT statt simplejwt, weil
+simplejwt `django.contrib.auth` samt DB braucht).
 Ausführlich: `README.md` in diesem Verzeichnis.
 
 ## Befehle
@@ -59,4 +62,6 @@ Python Style mit Zeilenlänge 120, absolute Importe, Type Hints auch für lokale
 deutsche Kommentare. Schichtung `models` ← `domain` ← `interfaces`, geprüft in
 `instances/tests/architecture/test_architecture.py`. Views sind klassenbasiert, eine Datei
 je View unter `instances/interfaces/`, die Logik in `instances/domain/`. Tests ersetzen
-`prepare_game` bzw. Signal und Admin-Client per `mock.patch`.
+`prepare_game` bzw. Signal und Admin-Client per `mock.patch`; angemeldet wird mit
+`authenticate_as_backend(self)` aus `instances/tests/helpers.py` (eigener RSA-Schluessel
+statt Keycloaks JWKS).

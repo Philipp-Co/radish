@@ -185,6 +185,10 @@ services:
       RADISH_KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/radish/protocol/openid-connect/token"
       RADISH_KEYCLOAK_CLIENT_ID: "radish-game-server"
       RADISH_KEYCLOAK_CLIENT_SECRET: ${RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET:?RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET fehlt in deploy/.env}
+      # Pruefung der Tokens, mit denen das Backend die Instanz-API aufruft: wie beim Backend.
+      RADISH_KEYCLOAK_BASE_URL: "https://${RADISH_HOST}/auth"
+      RADISH_KEYCLOAK_INTERNAL_BASE_URL: "http://keycloak:8080"
+      RADISH_KEYCLOAK_REALM: "radish"
       RADISH_GAME_SERVER_ID: "gs1"
       # Unter diesem Namen schickt das Backend die UDP-Pakete der Spieler.
       RADISH_GAME_SERVER_ADDRESS: "game-server"
