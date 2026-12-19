@@ -208,7 +208,7 @@ target_link_options(client PRIVATE
     # Ohne --embed-file sieht emcc keine eingebetteten Dateien mehr; das volle
     # Dateisystem soll trotzdem sicher mitkommen, das Frontend schreibt hinein.
     "-sFORCE_FILESYSTEM"
-    "-sEXPORTED_FUNCTIONS=['_main','_RAD_OnMessageReceived','_zuc_on_connection_state','_RAD_ClientSetPlayerId','_malloc','_free']"
+    "-sEXPORTED_FUNCTIONS=['_main','_RAD_OnMessageReceived','_zuc_on_connection_state','_RAD_ClientSetPlayerId','_RAD_ClientShutdown','_malloc','_free']"
     "-sEXPORTED_RUNTIME_METHODS=['ccall','HEAPU8','FS','createContext']"
     "-sMODULARIZE=1"
     "-sEXPORT_NAME=createZucchiniModule"

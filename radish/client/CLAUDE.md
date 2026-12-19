@@ -26,7 +26,8 @@ eintragen, und in `test/CMakeLists.txt`, wenn ein Test sie braucht.
 ## Brücke zum Frontend
 
 - JS ruft C nur über die Funktionen in `-sEXPORTED_FUNCTIONS` (`CMakeLists.txt`):
-  `RAD_OnMessageReceived`, `zuc_on_connection_state`, `RAD_ClientSetPlayerId`. Eine neue
+  `RAD_OnMessageReceived`, `zuc_on_connection_state`, `RAD_ClientSetPlayerId`,
+  `RAD_ClientShutdown` (beim Verlassen der Spielansicht). Eine neue
   Funktion für JS muss dort hinein; aufgerufen wird sie per `ccall` in
   `radish/frontend/src/app/shared/game-canvas/game-canvas.component.ts`.
 - C ruft JS über `EM_JS` `zuc_js_send` (`src/io/net_transport.c`) → `Module.sendToChannel`.
