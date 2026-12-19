@@ -15,6 +15,8 @@ from instances.tests.helpers import (
     START,
     START_MIT_WELT,
     TestResponse,
+    authenticate_as_backend,
+    backend_token,
 )
 
 
@@ -22,6 +24,7 @@ from instances.tests.helpers import (
 class GameStartViewTests(APISimpleTestCase):
     def setUp(self) -> None:
         self.url = reverse("instances:game-start", args=["game-instance-1"])
+        authenticate_as_backend(self)
 
     def test_post_prepares_game_and_reports_ready(self, prepare_game: mock.MagicMock) -> None:
         response: TestResponse = self.client.post(self.url, START, format="json")
@@ -85,5 +88,6 @@ class GameStartViewTests(APISimpleTestCase):
     def test_post_without_csrf_token(self, prepare_game: mock.MagicMock) -> None:
         # Das Backend ruft ohne CSRF-Token auf (Server zu Server).
         client: APIClient = APIClient(enforce_csrf_checks=True)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {backend_token()}")
         response: TestResponse = client.post(self.url, START, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)

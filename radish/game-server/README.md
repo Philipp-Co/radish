@@ -41,8 +41,9 @@ benachrichtigt", nicht "Prozess hat sie gelesen". Nur wenn es gar keinen
 laufenden `radish_server` gibt (PID-Datei fehlt oder ist veraltet), antwortet
 `game/start/` mit 500 -- das Spiel bleibt dann in der Lobby.
 
-Kein Modell, keine Auth an den eigenen Endpunkten; die Instanzverwaltung
-(starten, stoppen ueber supervisord) kommt in einem spaeteren Schritt. Unter
+Kein Modell; die Endpunkte nehmen nur Aufrufe des Backends an (siehe
+[Anmeldung](#anmeldung)). Die Instanzverwaltung (starten, stoppen ueber
+supervisord) kommt in einem spaeteren Schritt. Unter
 welcher URL das Backend diese Endpunkte erreicht, meldet die Instanz beim
 Registrieren mit (`RADISH_GAME_SERVER_CONTROL_URL`, siehe
 [`docker-compose.yaml`](../../docker-compose.yaml)).
@@ -71,8 +72,31 @@ diesem Container, wie `docker/game-server/supervisord.conf` ihn vergibt (z.B.
 | POST    | `/api/instances/<name>/game/start/`   | `GameStartView`  | 200 + `{"instance": ..., "status": "ready"}`, 400 ohne zwei Spieler unter `spieldaten`, ohne Liste unter `gelaende` oder mit einer `welt`, die kein Objekt ist, 500 wenn die Datei nicht zu schreiben ist oder kein `radish_server` laeuft |
 | POST    | `/api/instances/<name>/game/cancel/`  | `GameCancelView` | 204, loescht die Spielstart-Datei und benachrichtigt `radish_server` |
 
-Ohne Authentifizierung und ohne CSRF-Pruefung -- nur fuer Dev, die Auth
-kommt in `InstanceAPIView` hinzu.
+### Anmeldung
+
+Jeder Aufruf braucht im Header `Authorization: Bearer <token>` ein
+Keycloak-Access-Token des Backends. Das Backend holt es per
+Client-Credentials-Grant mit dem Client `radish-backend`
+([`service_token.py`](../backend/api/domain/servers/service_token.py)) --
+dasselbe Verfahren wie in der Gegenrichtung, wo sich die Instanzen mit
+`radish-game-server` beim Backend melden.
+
+`InstanceAPIView` haengt dafuer zwei Klassen an alle Endpunkte
+([`instances/interfaces/auth/`](instances/interfaces/auth/)):
+
+- `KeycloakJWTAuthentication` prueft wie das Backend die Signatur (RS256 gegen
+  Keycloaks JWKS-Endpunkt), den Ablauf, den Issuer (`RADISH_KEYCLOAK_BASE_URL`)
+  und die Audience `radish-game-server`, die ein Audience-Mapper am Client
+  `radish-backend` ins Token schreibt. Die Schluessel holt sie ueber
+  `RADISH_KEYCLOAK_INTERNAL_BASE_URL`. PyJWT direkt statt simplejwt wie im
+  Backend: simplejwt braucht `django.contrib.auth` samt Datenbank.
+- `HasBackendRole` verlangt die Realm-Rolle `Technischer-User-Backend`, die nur
+  der Service-Account von `radish-backend` traegt.
+
+Ohne Token oder mit einem ungueltigen antwortet die API mit 401, mit einem
+gueltigen ohne die Rolle mit 403. Tokens des Service-Accounts
+`radish-game-server` haben die Audience `radish-backend` und kommen deshalb
+nicht durch. Eine CSRF-Pruefung gibt es nicht (keine Session, kein Browser).
 
 Der Container selbst faehrt aber schon Django und die Game-Instanzen
 nebeneinander und haelt alle am Leben: [`supervisord`](../../docker/game-server/supervisord.conf)
@@ -133,8 +157,19 @@ und geht in der Antwort zurueck. Die Stufe setzt `RADISH_LOG_LEVEL` (`debug`, `i
 docker compose up --build game-server
 ```
 
-Danach ist die Instanz-API unter <http://localhost:8090/api/> erreichbar
-(Port-Mapping siehe [`docker-compose.yaml`](../../docker-compose.yaml)). Das
+Danach ist die Instanz-API unter <http://localhost:8090/api/> erreichbar, nur
+vom eigenen Rechner aus (Port-Mapping auf `127.0.0.1`, siehe
+[`docker-compose.yaml`](../../docker-compose.yaml)). Fuer einen Aufruf von Hand
+ein Token holen wie das Backend:
+
+```bash
+TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=radish-backend -d client_secret=radish-backend-dev-secret http://localhost:8081/realms/radish/protocol/openid-connect/token | jq -r .access_token)
+```
+
+```bash
+curl -i -X POST -H "Authorization: Bearer $TOKEN" http://localhost:8090/api/instances/game-instance-1/game/cancel/
+```
+ Das
 Image laeuft im Produktionsmodus (`RADISH_DEBUG=0`, gunicorn statt
 `runserver`) und braucht `RADISH_SECRET_KEY`; Compose setzt dafuer einen
 Entwicklungswert.

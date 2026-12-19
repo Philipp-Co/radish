@@ -2,21 +2,23 @@
 Gemeinsame Basis der Instanz-Endpunkte (siehe die Klasse selbst).
 """
 
-from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
+
+from instances.interfaces.auth.has_backend_role import HasBackendRole
+from instances.interfaces.auth.keycloak_authentication import KeycloakJWTAuthentication
 
 
 class InstanceAPIView(APIView):
     """
-    Gemeinsame Basis aller Instanz-Endpunkte, damit die Auth spaeter an
-    genau einer Stelle eingehaengt wird.
+    Gemeinsame Basis aller Instanz-Endpunkte, damit die Auth an genau einer
+    Stelle haengt.
 
-    Vorerst ohne Auth: keine Authentifizierung, jeder darf. Hier kommt
-    spaeter z.B. eine Keycloak-JWT-Pruefung wie im Backend hin (siehe
-    radish/backend/api/interfaces/auth/authentication.py). Ohne SessionAuthentication
-    erzwingt DRF auch kein CSRF -- Aufrufe des Backends (Server zu Server,
-    kein Browser) kommen deshalb ohne CSRF-Token durch. Nur fuer Dev.
+    Nur das Backend darf die Instanzen steuern: es schickt ein Keycloak-Token
+    seines Service-Accounts (radish/backend/api/domain/servers/service_token.py),
+    hier geprueft von KeycloakJWTAuthentication und HasBackendRole. Ohne
+    SessionAuthentication erzwingt DRF kein CSRF -- die Aufrufe kommen von
+    Server zu Server, nicht aus einem Browser.
     """
 
-    authentication_classes = []
-    permission_classes = [AllowAny]
+    authentication_classes = [KeycloakJWTAuthentication]
+    permission_classes = [HasBackendRole]

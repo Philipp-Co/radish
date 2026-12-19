@@ -9,8 +9,10 @@ Armeen, das Gelaende (TerrainType) und die Karte, die der Host gewaehlt hat
 
 Der Start ist synchron: die Instanz setzt das Spiel noch im Aufruf auf
 (eine Datei schreiben, den C-Prozess benachrichtigen) und antwortet erst
-danach -- 200 heisst, das Spiel ist bereit. Noch ohne Auth, wie die
-Instanz-API selbst.
+danach -- 200 heisst, das Spiel ist bereit.
+
+Jeder Aufruf traegt ein Keycloak-Access-Token des Backends (service_token.py)
+im Header Authorization; die Instanz-API nimmt nur dieses an.
 
 Jeder Aufruf traegt die Correlation-Id der Anfrage, in der er geschieht, im
 Header X-Correlation-Id (siehe DJANGO_GUID in config/settings.py). Der
@@ -27,6 +29,7 @@ from django_guid import get_guid
 from api.domain.army_queries import armies_with_costs
 from api.domain.equipment_modifiers import ProfileValues, WeaponValues, modified_profile, modified_weapon
 from api.domain.maps.world import WorldDocument, world_document
+from api.domain.servers import service_token
 from api.models import (
     Army,
     Equipment,
@@ -149,10 +152,35 @@ def _url(server: GameServer, action: str) -> str:
     return f"{server.control_url.rstrip('/')}/api/instances/{server.instance_name}/game/{action}/"
 
 
-def _headers() -> dict[str, str]:
-    """Der Header mit der Correlation-Id der laufenden Anfrage; ausserhalb einer Anfrage keiner."""
+def _headers(token: str) -> dict[str, str]:
+    """Die Anmeldung und die Correlation-Id der laufenden Anfrage (ausserhalb einer Anfrage keine)."""
+    headers: dict[str, str] = {"Authorization": f"Bearer {token}"}
     correlation_id: str | None = get_guid()
-    return {"X-Correlation-Id": correlation_id} if correlation_id else {}
+    if correlation_id:
+        headers["X-Correlation-Id"] = correlation_id
+    return headers
+
+
+def _post(server: GameServer, action: str, body: GameStartRequest | None = None) -> requests.Response:
+    """
+    Schickt den Auftrag "action" an die Instanz. Wirft InstanceError, wenn
+    kein Token zu bekommen oder die Instanz nicht erreichbar war; die Antwort
+    selbst wertet der Aufrufer aus.
+    """
+    try:
+        token: str = service_token.access_token()
+    except service_token.ServiceTokenError as exc:
+        raise InstanceError(f"Kein Token fuer Instanz '{server.name}': {exc}") from exc
+    try:
+        response: requests.Response = requests.post(
+            _url(server, action), json=body, headers=_headers(token), timeout=TIMEOUT_SECONDS
+        )
+    except requests.RequestException as exc:
+        raise InstanceError(f"Instanz '{server.name}' nicht erreichbar: {exc}") from exc
+    if response.status_code == 401:
+        # Etwa nach einem Schluesselwechsel in Keycloak: beim naechsten Mal ein frisches Token.
+        service_token.forget()
+    return response
 
 
 def _reachable(server: GameServer) -> bool:
@@ -306,15 +334,7 @@ def start_game(game: Game, game_map: GameMap) -> None:
             f"Instanz '{server.name}' hat keine Steuer-URL oder keinen Instanznamen gemeldet."
         )
 
-    try:
-        response: requests.Response = requests.post(
-            _url(server, "start"),
-            json=game_start_request(game, game_map),
-            headers=_headers(),
-            timeout=TIMEOUT_SECONDS,
-        )
-    except requests.RequestException as exc:
-        raise InstanceError(f"Instanz '{server.name}' nicht erreichbar: {exc}") from exc
+    response: requests.Response = _post(server, "start", game_start_request(game, game_map))
     if response.status_code != 200:
         raise InstanceError(
             f"Instanz '{server.name}' lehnt den Start ab ({response.status_code}): {response.text}"
@@ -330,10 +350,8 @@ def cancel_game(server: GameServer) -> None:
     if not _reachable(server):
         return
     try:
-        response: requests.Response = requests.post(
-            _url(server, "cancel"), headers=_headers(), timeout=TIMEOUT_SECONDS
-        )
-    except requests.RequestException as exc:
+        response: requests.Response = _post(server, "cancel")
+    except InstanceError as exc:
         logger.warning("Abbruch auf Instanz '%s' fehlgeschlagen: %s", server.name, exc)
         return
     if not response.ok:

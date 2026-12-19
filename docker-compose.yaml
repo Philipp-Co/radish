@@ -172,6 +172,12 @@ services:
       # reiner Dev-Wert.
       RADISH_KEYCLOAK_CLIENT_ID: "radish-game-server"
       RADISH_KEYCLOAK_CLIENT_SECRET: "radish-game-server-dev-secret"
+      # Fuer die Gegenrichtung: die Instanz-API (radish/game-server/) nimmt nur
+      # Tokens des Backends an und prueft sie wie das Backend -- Issuer aus der
+      # aeusseren Adresse, Schluessel ueber den Servicenamen (siehe dort).
+      RADISH_KEYCLOAK_BASE_URL: "http://localhost:8081"
+      RADISH_KEYCLOAK_INTERNAL_BASE_URL: "http://keycloak:8080"
+      RADISH_KEYCLOAK_REALM: "radish"
       # Kennung dieses Containers, ueber alle Game-Server-Container
       # eindeutig. Die Namen der Instanzen sind es nur im Container; beim
       # Backend meldet sich jede deshalb als "<Kennung>-<Instanzname>", z.B.
@@ -213,7 +219,10 @@ services:
       # Wie die Secrets oben nur ein Wert fuer die lokale Entwicklung.
       RADISH_SECRET_KEY: "radish-game-server-dev-django-secret-key-nicht-produktiv-verwenden"
     ports:
-      - "8090:8000"
+      # Die Instanz-API nur vom eigenen Rechner aus (Aufrufe von Hand, siehe
+      # radish/game-server/README.md), nicht aus dem LAN. Das Backend braucht
+      # den Port nicht, es ruft ueber das Compose-Netz auf.
+      - "127.0.0.1:8090:8000"
       # Je Instanz ihr UDP-Port aus supervisord.conf.
       - "9999-10002:9999-10002/udp"
     depends_on:

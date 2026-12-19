@@ -61,7 +61,8 @@ WASM-Client ⇄ Angular GameSocketService ⇄ WS /ws/echo/?token=… ⇄ backend
 - Spieler-Id = Spielerkennung, Zeichen für Zeichen in eine `uint64_t` gepackt
   (`RAD_UserIdFromIdentifier`).
 
-**Spielstart:** Lobby → Backend (`api/domain/servers/instance_client.py`) → game-server
+**Spielstart:** Lobby → Backend (`api/domain/servers/instance_client.py`, mit Token des
+Service-Accounts von `radish-backend`, Rolle `Technischer-User-Backend`) → game-server
 `POST /api/instances/<name>/game/start/` → Codes in die Whitelist, `spielstart.json`
 schreiben, `SIGUSR1` → `server` setzt das Spiel zurück und richtet es neu ein. Die Karte,
 die der Host gewählt hat, reist als `welt` (Weltdefinition wie `world.schema.json`) im

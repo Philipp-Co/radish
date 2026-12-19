@@ -59,8 +59,9 @@ RUN cmake -S radish -B build/radish -DCMAKE_BUILD_TYPE=Release \
 # Zweite Stufe auf einem Python- statt einem reinen Alpine-Image: die
 # Binaries oben sind gegen musl gelinkt, python:3.12-alpine ist ebenfalls
 # Alpine-basiert und damit lauffaehig kompatibel. Kein Build-Stage-Umweg wie
-# in docker/backend/Dockerfile noetig -- game-server braucht (noch) kein
-# Paket mit nativen Extensions, siehe requirements.txt.
+# in docker/backend/Dockerfile noetig: das einzige Paket mit nativen
+# Extensions (cryptography samt cffi, fuer die Token-Pruefung mit PyJWT, siehe
+# requirements.txt) gibt es als musllinux-Wheel, ohne Compiler im Image.
 FROM python:3.12-alpine
 
 # Im Ziel-Image heisst das Programm radish_server, im Quellbaum (unter

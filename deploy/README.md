@@ -510,6 +510,26 @@ Den Realm liest Keycloak nur beim allerersten Start aus dem Image. Was danach ge
 werden soll – Redirect-URIs nach einem neuen Hostnamen, ein neues Passwort für
 `radish-admin`, Mailversand –, geht über die Konsole.
 
+### Token des Backends für die Instanz-API nachziehen
+
+Die Instanz-API des game-servers nimmt nur ein Token des Backends an (Service-Account des
+Clients `radish-backend`, Rolle `Technischer-User-Backend`, Audience `radish-game-server`).
+Ein Realm, der vor dieser Änderung angelegt wurde, kennt das noch nicht. Ohne die
+Schritte hier scheitert jeder Spielstart, das Backend meldet dann „Kein Token für Instanz …“
+oder die Instanz antwortet mit 401. Deshalb **vor** dem Wechsel auf die neuen Images, im
+Realm `radish`:
+
+1. *Realm roles → Create role*: Name `Technischer-User-Backend`.
+2. *Clients → radish-backend → Settings → Capability config*: *Service accounts roles*
+   einschalten, *Save*.
+3. *Clients → radish-backend → Service accounts roles → Assign role*: nach Realm-Rollen
+   filtern, `Technischer-User-Backend` zuweisen.
+4. *Clients → radish-backend → Client scopes → radish-backend-dedicated → Configure a new
+   mapper → Audience*: Name `audience-radish-game-server`, *Included Client Audience*
+   `radish-game-server`, *Add to access token* an, *Add to ID token* aus, *Save*.
+
+Ein neu aufgesetzter Server bringt das aus dem Image mit.
+
 ## Aktualisieren
 
 Die CI schiebt jeden grünen Stand von `main` als `sha-<commit>` und `latest`. Aus

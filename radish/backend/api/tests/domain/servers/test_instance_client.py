@@ -6,7 +6,7 @@ from django_guid import clear_guid, set_guid
 
 from api.domain.maps.saving import create_map
 from api.domain.maps.world import world_document
-from api.domain.servers import instance_client
+from api.domain.servers import instance_client, service_token
 from api.models import Equipment, Game, GameMap, TerrainCode, TerrainType, Weapon
 from api.tests.game_test_case import GameTestCase
 from api.tests.helpers import SPIELSTART_SCHEMA, find_by
@@ -19,6 +19,8 @@ except ImportError:  # wie die ctest-Schema-Tests: ohne Werkzeug entfaellt nur d
     jsonschema = None  # type: ignore[assignment]
 
 
+# Jede Testmethode zaehlt als oeffentliche Methode.
+# pylint: disable-next=too-many-public-methods
 class InstanceClientTests(GameTestCase):
     """instance_client.start_game: Ziel-URL, Payload und Fehlerfaelle."""
 
@@ -30,6 +32,10 @@ class InstanceClientTests(GameTestCase):
         # Ein Feld Wiese: steht auf keinem Tile-Typ, den ein Test hier loescht.
         self.game_map: GameMap = create_map(
             {"name": "Wiese", "rows": [["meadow"]], "heights": [[0]], "victory_tiles": []}
+        )
+        # Das Token des Backends fuer die Instanz-API (service_token, eigene Tests).
+        self.access_token: mock.MagicMock = self.enterContext(
+            mock.patch("api.domain.servers.service_token.access_token", return_value="backend-token")
         )
 
     def document(self) -> instance_client.GameStartDocument:
@@ -193,14 +199,17 @@ class InstanceClientTests(GameTestCase):
             instance_client.start_game(self.game, self.game_map)
         finally:
             clear_guid()
-        self.assertEqual(post.call_args.kwargs["headers"], {"X-Correlation-Id": "3f2a9c0e5b7d41e800000000000002a1"})
+        self.assertEqual(
+            post.call_args.kwargs["headers"],
+            {"Authorization": "Bearer backend-token", "X-Correlation-Id": "3f2a9c0e5b7d41e800000000000002a1"},
+        )
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
     def test_start_without_request_sends_no_correlation_id(self, post: mock.MagicMock) -> None:
         post.return_value = mock.Mock(status_code=200)
         clear_guid()
         instance_client.start_game(self.game, self.game_map)
-        self.assertEqual(post.call_args.kwargs["headers"], {})
+        self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer backend-token"})
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
     def test_cancel_passes_correlation_id_on(self, post: mock.MagicMock) -> None:
@@ -210,7 +219,35 @@ class InstanceClientTests(GameTestCase):
             instance_client.cancel_game(self.server)
         finally:
             clear_guid()
-        self.assertEqual(post.call_args.kwargs["headers"], {"X-Correlation-Id": "3f2a9c0e5b7d41e800000000000002a1"})
+        self.assertEqual(
+            post.call_args.kwargs["headers"],
+            {"Authorization": "Bearer backend-token", "X-Correlation-Id": "3f2a9c0e5b7d41e800000000000002a1"},
+        )
+
+    @mock.patch("api.domain.servers.instance_client.requests.post")
+    def test_start_ohne_token_scheitert(self, post: mock.MagicMock) -> None:
+        self.access_token.side_effect = service_token.ServiceTokenError("Keycloak nicht erreichbar")
+
+        with self.assertRaises(instance_client.InstanceError):
+            instance_client.start_game(self.game, self.game_map)
+        post.assert_not_called()
+
+    @mock.patch("api.domain.servers.instance_client.requests.post")
+    def test_abbruch_ohne_token_wird_nur_geloggt(self, post: mock.MagicMock) -> None:
+        self.access_token.side_effect = service_token.ServiceTokenError("Keycloak nicht erreichbar")
+
+        with self.assertLogs("api.domain.servers.instance_client", "WARNING"):
+            instance_client.cancel_game(self.server)
+        post.assert_not_called()
+
+    @mock.patch("api.domain.servers.service_token.forget")
+    @mock.patch("api.domain.servers.instance_client.requests.post")
+    def test_abgelehntes_token_wird_verworfen(self, post: mock.MagicMock, forget: mock.MagicMock) -> None:
+        post.return_value = mock.Mock(status_code=401, text="Token abgelehnt")
+
+        with self.assertRaises(instance_client.InstanceError):
+            instance_client.start_game(self.game, self.game_map)
+        forget.assert_called_once_with()
 
     @mock.patch("api.domain.servers.instance_client.requests.post")
     def test_start_without_terrain_type_fails(self, post: mock.MagicMock) -> None:

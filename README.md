@@ -493,7 +493,7 @@ eigener nginx-Container mehr davor.
 | Dienst | Port | Aufgabe |
 |---|---|---|
 | `backend` | 8000 → 8000 | Django: liefert `radish/frontend/` unter `/`, `radish/web/` unter `/wasm/` und die Matchmaking-/Login-API unter `/api/` |
-| `game-server` | 8090 → 8000, 9999–10002/udp | vier Instanzen aus Zucchini an der UDP-Strecke und dem Spielserver daran, je ein Port, dazu ihr Django (siehe [Das game-server-Image](#das-game-server-image)) |
+| `game-server` | 127.0.0.1:8090 → 8000, 9999–10002/udp | vier Instanzen aus Zucchini an der UDP-Strecke und dem Spielserver daran, je ein Port, dazu ihr Django (siehe [Das game-server-Image](#das-game-server-image)) |
 | `backend-db` | 5433 → 5432 | Postgres des Backends (siehe [Datenbank](#datenbank)) |
 | `backend-migrate` | — | bringt das Schema auf Stand und endet; Inhalte lädt er nicht (siehe [Startdaten](#startdaten)) |
 | `keycloak` | 8081 → 8080 | Login, Rollen und Tokens für Spieler, Admins und Spielserver |

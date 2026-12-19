@@ -57,7 +57,7 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
-      "serviceAccountsEnabled": false,
+      "serviceAccountsEnabled": true,
       "clientAuthenticatorType": "client-secret",
       "secret": "radish-backend-dev-secret",
       "redirectUris": [
@@ -65,6 +65,19 @@
       ],
       "webOrigins": [
         "http://localhost:8000"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience-radish-game-server",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "radish-game-server",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
       ]
     },
     {
@@ -111,6 +124,10 @@
       {
         "name": "Technischer-User-Server",
         "description": "Technischer Service-Account fuer Server-zu-Server-Aufrufe, kein menschlicher Nutzer."
+      },
+      {
+        "name": "Technischer-User-Backend",
+        "description": "Service-Account des Backends fuer die Instanz-API der game-server (Spiele starten und abbrechen)."
       },
       {
         "name": "Radish-Admin",
@@ -198,6 +215,14 @@
       "serviceAccountClientId": "radish-game-server",
       "realmRoles": [
         "Technischer-User-Server"
+      ]
+    },
+    {
+      "username": "service-account-radish-backend",
+      "enabled": true,
+      "serviceAccountClientId": "radish-backend",
+      "realmRoles": [
+        "Technischer-User-Backend"
       ]
     },
     {
