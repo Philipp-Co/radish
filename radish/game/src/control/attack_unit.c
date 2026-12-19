@@ -5,6 +5,7 @@
 #include <radish/game/control/dice.h>
 #include <radish/game/control/visibility.h>
 #include <radish/logging/logging.h>
+#include <inttypes.h>
 #include <stddef.h>
 
 /// Unter diesem Namen meldet die Datei ins Log (radish/logging/logging.h, Feld name).
@@ -115,12 +116,14 @@ bool RAD_GameAttack(RAD_Game_t *game, RAD_UnitId_t id, int16_t x, int16_t y, RAD
     return true;
 }
 
-RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UnitId_t unit, int32_t x, int32_t y)
+RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit, int32_t x, int32_t y)
 {
-    // In der Reihenfolge der Fragen: ob ueberhaupt, wer, dann wohin.
-    if(RAD_GameIsFinished(game))
+    // In der Reihenfolge der Fragen: ob ueberhaupt, wer (control/unit_turn.h),
+    // womit, dann wohin.
+    const RAD_GameResult_t may_command = RAD_GameCheckUnitCommand(game, user, unit);
+    if(may_command != RAD_GAME_OK)
     {
-        return RAD_GAME_ERROR_FINISHED;
+        return may_command;
     }
     const RAD_Unit_t *candidate = RAD_UnitPoolUnitById(game->unit_pool, unit);
     const RAD_GameResult_t may_act = RAD_GameCheckUnitMayAct(candidate);
@@ -160,25 +163,31 @@ RAD_GameResult_t RAD_GameCheckAttack(const RAD_Game_t *game, RAD_UnitId_t unit, 
 
 bool RAD_GameUnitCanAttack(const RAD_Game_t *game, RAD_UnitId_t unit)
 {
+    // Wie RAD_GameUnitCanMove: nur was an der Einheit haengt, und vorbei ist vorbei.
+    if(RAD_GameIsFinished(game))
+    {
+        return false;
+    }
     const RAD_Unit_t *candidate = RAD_UnitPoolUnitById(game->unit_pool, unit);
     return (RAD_GameCheckUnitMayAct(candidate) == RAD_GAME_OK) && !candidate->turn.attacked;
 }
 
 ///
 /// Eine Einheit greift ein Feld an. Die Regel steht in RAD_GameCheckAttack und
-/// gilt hier noch einmal, wie beim Aufstellen. Abgelehnt wird still -- ohne
+/// gilt hier noch einmal, wie beim Aufstellen -- mit dem Absender "user": ob er
+/// dran ist und ob die Einheit seine ist, entscheidet das Spiel selbst. Abgelehnt wird still -- ohne
 /// Ereignis, nur mit einer Zeile im Log, wie auch das Ergebnis eines Angriffs.
 ///
 /// Angenommen zaehlt der Angriff, bevor geschossen wird (RAD_Unit_t.turn), und
 /// gemeldet wird er danach, mit dem, was er bewirkt hat (RAD_AttackResult_t).
 ///
-void RAD_GameHandleAttackCommand(RAD_Game_t *game, const RAD_CommandAttack_t *attack)
+void RAD_GameHandleAttackCommand(RAD_Game_t *game, RAD_UserId_t user, const RAD_CommandAttack_t *attack)
 {
-    const RAD_GameResult_t allowed = RAD_GameCheckAttack(game, attack->unit, attack->x, attack->y);
+    const RAD_GameResult_t allowed = RAD_GameCheckAttack(game, user, attack->unit, attack->x, attack->y);
     if(allowed != RAD_GAME_OK)
     {
-        RAD_LogInfo(RAD_ATTACK_UNIT_LOG_NAME, "Einheit %d greift (%d,%d) nicht an: %s",
-                    (int)attack->unit, (int)attack->x, (int)attack->y, RAD_GameResultText(allowed));
+        RAD_LogInfo(RAD_ATTACK_UNIT_LOG_NAME, "Spieler 0x%" PRIx64 ": Einheit %d greift (%d,%d) nicht an: %s",
+                    user, (int)attack->unit, (int)attack->x, (int)attack->y, RAD_GameResultText(allowed));
         return;
     }
 

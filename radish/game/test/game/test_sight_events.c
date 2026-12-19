@@ -146,9 +146,22 @@ static void ziehe_waagerecht(RAD_UnitId_t figur, int16_t x0, int16_t x1, int16_t
         }
     }
 
+    // Absender ist der Besitzer: ziehen darf nur er, und nur in seinem Zug
+    // (RAD_GameCheckMoveUnit). Die Fabrik schreibt den lokalen Benutzer hinein.
     RAD_Command_t command = {0};
     TEST_ASSERT_TRUE(RAD_GameMoveUnit(game, figur, &weg, &command));
+    command.header.user = RAD_GameUnitOwner(game, figur);
     RAD_GameExecuteCommand(game, &command);
+}
+
+///
+/// Ich gebe ab, der Gegner ist dran -- vor mitschreiben(), damit der
+/// Zugwechsel in keiner Mitschrift steht.
+///
+static void gegner_ist_dran(void)
+{
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ich));
+    TEST_ASSERT_TRUE(RAD_GameIsUsersTurn(game, gegner));
 }
 
 ///
@@ -212,6 +225,7 @@ void test_sicht_fremder_zug_hinein(void)
     // kommt (7, 4) als Randfeld.
     figur(ich, 5, 6, 3);
     const RAD_UnitId_t fremde = figur(gegner, 9, 4, 0);
+    gegner_ist_dran();
     mitschreiben();
 
     ziehe_waagerecht(fremde, 9, 5, 4);
@@ -239,6 +253,7 @@ void test_sicht_fremder_zug_hinaus(void)
     aufbauen();
     figur(ich, 2, 5, 2);
     const RAD_UnitId_t fremde = figur(gegner, 2, 4, 0);
+    gegner_ist_dran();
     mitschreiben();
 
     ziehe_waagerecht(fremde, 2, 7, 4);
@@ -294,6 +309,7 @@ void test_sicht_aufstellen_meldet_kein_in_sicht(void)
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddUnit(game, gegner, &values, &fremde));
     int32_t min_x = 0, min_y = 0, max_x = 0, max_y = 0;
     TEST_ASSERT_TRUE(RAD_GameDeployZone(game, gegner, &min_x, &min_y, &max_x, &max_y));
+    gegner_ist_dran();
     mitschreiben();
 
     // Am naechsten Feld der Zone, das ich sehe; die Zone liegt am anderen Rand.
@@ -370,6 +386,7 @@ void test_sicht_vom_rand_hinaus_faehrt_in_den_nebel(void)
     aufbauen();
     figur(ich, 2, 5, 1);
     const RAD_UnitId_t fremde = figur(gegner, 2, 4, 0);
+    gegner_ist_dran();
     mitschreiben();
 
     ziehe_waagerecht(fremde, 2, 4, 4);

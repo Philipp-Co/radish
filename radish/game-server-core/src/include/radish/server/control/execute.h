@@ -373,10 +373,12 @@ bool RAD_ControlTileAtFor(RAD_Control_t control, RAD_UserId_t user, int32_t x, i
 /// an, muss sie ihm gehoeren (RAD_CONTROL_ERROR_NOT_OWNED). Alles daran ist eine
 /// Frage des Protokolls und mit den Lesefunktionen des Spiels zu beantworten.
 ///
-/// Bei Ziehen und Angreifen dazu, ob die Einheit das in diesem Zug noch darf
-/// (RAD_GameCheckMoveUnit, RAD_GameCheckAttack): nicht frisch aufgestellt, nicht
-/// schon gezogen bzw. angegriffen. Das ist eine Regel des Spiels; sie wird hier
-/// nur vorab gefragt, damit der Absender den Grund erfaehrt.
+/// Bei Aufstellen, Ziehen und Angreifen fragt sie die ganze Regel des Spiels, den
+/// Besitz eingeschlossen (RAD_GameCheckDeployUnit, RAD_GameCheckMovePath,
+/// RAD_GameCheckAttack): die Einheit gehoert genau dem Absender, ist nicht frisch
+/// aufgestellt, nicht schon gezogen bzw. angegriffen. Das Spiel prueft dieselbe
+/// Regel beim Ausfuehren noch einmal; hier wird sie nur vorab gefragt, damit der
+/// Absender den Grund erfaehrt.
 ///
 /// **"value" sagt sonst nur, dass das Kommando angenommen wurde.**
 /// RAD_GameExecuteCommand gibt void zurueck, also kommt aus dem Spiel beim

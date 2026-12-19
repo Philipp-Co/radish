@@ -129,7 +129,7 @@ void test_attack_frisch_aufgestellt_greift_nicht_an(void)
     TEST_ASSERT_TRUE(RAD_GameDeployUnit(game, figur, 3, 4, &deploy));
     RAD_GameExecuteCommand(game, &deploy);
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_JUST_DEPLOYED, RAD_GameCheckAttack(game, figur, 5, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_JUST_DEPLOYED, RAD_GameCheckAttack(game, angreifer, figur, 5, 4));
     TEST_ASSERT_FALSE(RAD_GameUnitCanAttack(game, figur));
 
     greife_an(figur, 5, 4);
@@ -153,16 +153,16 @@ void test_attack_nur_einmal_je_zug(void)
     aufbauen();
 
     const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     greife_an(figur, 4, 2);
     TEST_ASSERT_TRUE(hat_angegriffen(figur));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_ALREADY_ATTACKED, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_ALREADY_ATTACKED, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
     TEST_ASSERT_FALSE(RAD_GameUnitCanAttack(game, figur));
 
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, angreifer));
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     abbauen();
 }
@@ -219,18 +219,18 @@ void test_attack_ohne_gueltiges_ziel_oder_figur_zaehlt_nicht(void)
     const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 20);
     const int16_t draussen = (int16_t)RAD_WORLD_WIDTH;
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUT_OF_BOUNDS, RAD_GameCheckAttack(game, figur, draussen, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUT_OF_BOUNDS, RAD_GameCheckAttack(game, angreifer, figur, draussen, 2));
     greife_an(figur, draussen, 2);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
     RAD_Unit_t values = { .number_of_members = 1 };
     RAD_UnitId_t reserve = RAD_UNIT_NONE;
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddUnit(game, angreifer, &values, &reserve));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_NOT_DEPLOYED, RAD_GameCheckAttack(game, reserve, 2, 3));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_NOT_DEPLOYED, RAD_GameCheckAttack(game, angreifer, reserve, 2, 3));
     greife_an(reserve, 2, 3);
     TEST_ASSERT_FALSE(hat_angegriffen(reserve));
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_UNIT, RAD_GameCheckAttack(game, 99, 2, 3));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_UNIT, RAD_GameCheckAttack(game, angreifer, 99, 2, 3));
 
     abbauen();
 }
@@ -248,11 +248,11 @@ void test_attack_prueft_die_reichweite(void)
     const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 3);
     bewaffne(figur, 2, 3);
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 2, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 3, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 3, 4));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 4, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 2, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 3, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 3, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 4, 4));
 
     greife_an(figur, 4, 4);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
@@ -262,12 +262,13 @@ void test_attack_prueft_die_reichweite(void)
     unit->members[0].number_of_weapons = 2;
     unit->members[0].weapons[1].min_range = 0;
     unit->members[0].weapons[1].max_range = 1;
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 3, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 2, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 3, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 2, 2));
 
     // Ohne Waffen reicht nichts.
     const RAD_UnitId_t unbewaffnet = RAD_WorldSpawnUnit(&game->world, RAD_UNIT_TYPE_PLAYER, 6, 6, NULL);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, unbewaffnet, 6, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, angreifer, unbewaffnet));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, unbewaffnet, 6, 5));
 
     abbauen();
 }
@@ -790,22 +791,22 @@ void test_sicht_gelaende_versperrt_was_dahinter_liegt(void)
     aufbauen();
 
     const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 5);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     versperre(3, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 3, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 4, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 6, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 3, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 6, 2));
     // Daneben vorbei ist frei -- nach (4,3) nicht: die Linie dorthin streift (3,2).
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 3, 4));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 4, 3));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 3, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 4, 3));
 
     greife_an(figur, 4, 2);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
     // Unter dem Schuetzen versperrt nichts.
     versperre(2, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 4));
 
     abbauen();
 }
@@ -823,12 +824,12 @@ void test_sicht_einheiten_versperren(void)
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, davor);
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, angreifer, davor));
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 3));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 3));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
 
     // Ist sie weg, ist die Sicht frei.
     RAD_WorldRemoveUnit(&game->world, davor, NULL);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
 
     abbauen();
 }
@@ -864,12 +865,12 @@ void test_sicht_durch_die_ecke(void)
     const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 4);
 
     versperre(3, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 3, 3));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 3, 3));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 4));
 
     versperre(2, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 3, 3));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 4, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 3, 3));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 4, 4));
 
     abbauen();
 }
@@ -1092,12 +1093,12 @@ void test_vorbereitung_ohne_sie_reicht_die_waffe_nicht(void)
     RAD_Unit_t *unit = RAD_WorldUnitById(&game->world, figur);
     unit->members[0].weapons[0].requires_preparation = true;
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
     greife_an(figur, 4, 2);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
     unit->conditions.prepared = 1;
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
     greife_an(figur, 4, 2);
     TEST_ASSERT_TRUE(hat_angegriffen(figur));
 
@@ -1205,19 +1206,19 @@ void test_indirekt_ohne_beobachter_kein_ziel(void)
     indirekt(figur, 0);
     versperre(3, 2);
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
     greife_an(figur, 4, 2);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
     // Mit eigener Sichtlinie wie jede Waffe, aber nur so weit, wie der
     // Besitzer sieht: vier Felder weit sieht die Einheit mit drei nicht.
     RAD_WorldUnitById(&game->world, figur)->sight_range = 3;
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 6));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 2, 6));
 
     // Eine direkte Waffe bleibt ohne Sicht, was sie war.
     RAD_WorldUnitById(&game->world, figur)->members[0].weapons[0].indirect_fire = false;
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_LINE_OF_SIGHT, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     abbauen();
 }
@@ -1238,8 +1239,8 @@ void test_indirekt_mit_beobachter_ueber_wald_und_einheiten(void)
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, davor);
     beobachter(4, 5, 3);
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
 
     greife_an(figur, 4, 2);
     TEST_ASSERT_TRUE(hat_angegriffen(figur));
@@ -1264,20 +1265,20 @@ void test_indirekt_der_beobachter_muss_sehen_und_dazugehoeren(void)
 
     beobachter_von(verteidiger, 6, 2, 3);
     beobachter_von(RAD_USER_NONE, 5, 1, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     // Zu weit: vier Felder, er sieht drei.
     beobachter(4, 6, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     // Nah genug, aber hinter dem Wald auf (4,1).
     versperre(4, 1);
     beobachter(4, 0, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     // Ein eigener mit freier Sicht.
     beobachter(5, 3, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     abbauen();
 }
@@ -1295,14 +1296,14 @@ void test_indirekt_reichweite_und_vorbereitung_gelten_weiter(void)
     versperre(3, 2);
     beobachter(6, 3, 3);
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 6, 2));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 6, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     RAD_Unit_t *unit = RAD_WorldUnitById(&game->world, figur);
     unit->members[0].weapons[0].requires_preparation = true;
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_OUT_OF_RANGE, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
     unit->conditions.prepared = 1;
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 4, 2));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
 
     abbauen();
 }
@@ -1399,8 +1400,8 @@ void test_sicht_nur_was_der_besitzer_sieht(void)
     const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 5);
     RAD_WorldUnitById(&game->world, figur)->sight_range = 2;
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 4));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
     greife_an(figur, 2, 5);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
@@ -1408,9 +1409,9 @@ void test_sicht_nur_was_der_besitzer_sieht(void)
     const RAD_UserId_t verteidiger = (RAD_UserId_t)0x0815;
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, verteidiger));
     beobachter_von(verteidiger, 4, 5, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
     beobachter(3, 6, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, figur, 2, 5));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckAttack(game, angreifer, figur, 2, 5));
     greife_an(figur, 2, 5);
     TEST_ASSERT_TRUE(hat_angegriffen(figur));
 
@@ -1418,8 +1419,9 @@ void test_sicht_nur_was_der_besitzer_sieht(void)
 }
 
 ///
-/// **Ohne Besitzer kein Angriff:** eine herrenlose Einheit sieht fuer niemanden
-/// (RAD_GameIsTileVisible), also auch kein Ziel -- gleich, wie weit sie sieht.
+/// **Ohne Besitzer kein Angriff:** eine herrenlose Einheit gehoert keinem
+/// Absender, also darf ihr auch keiner befehlen -- gleich, wie weit sie sieht.
+/// Abgelehnt wird schon beim Besitz, bevor die Sicht gefragt wird.
 ///
 void test_sicht_ohne_besitzer_kein_angriff(void)
 {
@@ -1430,8 +1432,40 @@ void test_sicht_ohne_besitzer_kein_angriff(void)
     bewaffne(figur, 0, 5);
     RAD_WorldUnitById(&game->world, figur)->sight_range = RAD_TEST_SICHTWEITE;
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_TARGET_NOT_VISIBLE, RAD_GameCheckAttack(game, figur, 2, 4));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_OWNED, RAD_GameCheckAttack(game, angreifer, figur, 2, 4));
     greife_an(figur, 2, 4);
+    TEST_ASSERT_FALSE(hat_angegriffen(figur));
+
+    abbauen();
+}
+
+///
+/// **Das Spiel prueft Besitz und Zug selbst** -- auch an der Vorpruefung des
+/// Servers vorbei (control/commands.h). Mit einer fremden Einheit greift keiner
+/// an, und auch der Besitzer nicht, solange ein anderer dran ist.
+///
+void test_attack_nur_mit_eigener_einheit_im_eigenen_zug(void)
+{
+    aufbauen();
+    const RAD_UserId_t verteidiger = (RAD_UserId_t)0x0815;
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, verteidiger));
+    const RAD_UnitId_t figur = bewaffnete_figur(2, 2, 3);
+
+    // Erst wer dran ist, dann wessen Einheit: der Verteidiger ist noch nicht dran.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_YOUR_TURN, RAD_GameCheckAttack(game, verteidiger, figur, 4, 2));
+
+    // Jetzt ist der Verteidiger dran: der Besitzer greift nicht ausser der Reihe an.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, angreifer));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_YOUR_TURN, RAD_GameCheckAttack(game, angreifer, figur, 4, 2));
+    greife_an(figur, 4, 2);
+    TEST_ASSERT_FALSE(hat_angegriffen(figur));
+
+    // Und der, der dran ist, nicht mit der fremden Einheit.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_OWNED, RAD_GameCheckAttack(game, verteidiger, figur, 4, 2));
+    RAD_Command_t command = {0};
+    TEST_ASSERT_TRUE(RAD_GameAttack(game, figur, 4, 2, &command));
+    command.header.user = verteidiger;
+    RAD_GameExecuteCommand(game, &command);
     TEST_ASSERT_FALSE(hat_angegriffen(figur));
 
     abbauen();

@@ -234,6 +234,10 @@ void test_deploy_nur_in_der_eigenen_zone(void)
     TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUTSIDE_DEPLOY_ZONE,
                           RAD_GameCheckDeployUnit(game, host, eigene, width - 1, 0));
 
+    // Aufstellen darf nur, wer dran ist -- der Gast also erst nach dem Host.
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_YOUR_TURN, RAD_GameCheckDeployUnit(game, gast, fremde, width - 1, 0));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, host));
+
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckDeployUnit(game, gast, fremde, width - 1, 0));
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckDeployUnit(game, gast, fremde, width - RAD_DEPLOY_ZONE_DEPTH, letzte_zeile));
     TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUTSIDE_DEPLOY_ZONE,

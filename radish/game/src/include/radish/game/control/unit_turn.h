@@ -14,10 +14,29 @@
 ///
 
 ///
+/// Darf "user" seiner Einheit "unit" jetzt etwas befehlen? Der Teil der Regel,
+/// den Aufstellen, Ziehen und Angreifen gemeinsam haben, in dieser Reihenfolge:
+///
+///     RAD_GAME_ERROR_FINISHED       das Spiel ist vorbei
+///     RAD_GAME_ERROR_NO_USER        "user" ist RAD_USER_NONE
+///     RAD_GAME_ERROR_NOT_PLAYING    "user" spielt nicht mit
+///     RAD_GAME_ERROR_NOT_YOUR_TURN  ein anderer ist dran
+///     RAD_GAME_ERROR_NO_UNIT        die Einheit gibt es nicht
+///     RAD_GAME_ERROR_NOT_OWNED      sie gehoert nicht genau "user"
+///
+/// Steht hier und nicht beim Server, weil das Spiel nur schreibt, was es selbst
+/// geprueft hat (commands.h): ein Kommando kann auch an der Vorpruefung vorbei
+/// ankommen. Eine herrenlose Einheit gehoert niemandem und damit auch nicht
+/// "user" -- befehlen kann ihr keiner.
+///
+RAD_GameResult_t RAD_GameCheckUnitCommand(const RAD_Game_t *game, RAD_UserId_t user, RAD_UnitId_t unit);
+
+///
 /// Was Ziehen und Angreifen gemeinsam verlangen: die Einheit gibt es (sonst
 /// RAD_GAME_ERROR_NO_UNIT), sie steht auf dem Feld
 /// (RAD_GAME_ERROR_UNIT_NOT_DEPLOYED) und ist nicht in diesem Zug aufgestellt
-/// worden (RAD_GAME_ERROR_UNIT_JUST_DEPLOYED). "unit" darf NULL sein.
+/// worden (RAD_GAME_ERROR_UNIT_JUST_DEPLOYED). "unit" darf NULL sein. Nur der
+/// Zustand der Einheit -- wer ihr befehlen darf, fragt RAD_GameCheckUnitCommand.
 ///
 RAD_GameResult_t RAD_GameCheckUnitMayAct(const RAD_Unit_t *unit);
 

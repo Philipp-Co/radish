@@ -393,7 +393,8 @@ static RAD_ControlResult_t RAD_ControlCheckCommand(RAD_Control_t control, const 
 
     switch(command->header.type)
     {
-        // Der Besitz und dazu, ob die Einheit in diesem Zug noch ziehen darf.
+        // Die Regel des Spiels: Besitz, ob die Einheit in diesem Zug noch ziehen
+        // darf, und der Weg.
         case RAD_COMMAND_TYPE_MOVE_UNIT:
             return RAD_ControlCheckMove(control, command->header.user, &command->command.move_unit);
 
@@ -454,7 +455,7 @@ static RAD_ControlResult_t RAD_ControlCheckUnitOwner(RAD_Control_t control, RAD_
 
 ///
 /// Die Regel des Aufstellens (RAD_GameCheckDeployUnit), abgebildet auf Antworten,
-/// die ueber die Strecke gehen. Mitspielen hat RAD_ControlCheckCommand schon
+/// die ueber die Strecke gehen. Mitspielen und Zug hat RAD_ControlCheckCommand schon
 /// geprueft; der Fall steht hier trotzdem, damit kein Ergebnis des Spiels ohne
 /// Antwort bleibt.
 ///
@@ -465,6 +466,7 @@ static RAD_ControlResult_t RAD_ControlCheckDeploy(RAD_Control_t control, RAD_Use
         case RAD_GAME_OK:                    return RAD_CONTROL_OK;
         case RAD_GAME_ERROR_NO_USER:         return RAD_CONTROL_ERROR_NO_USER;
         case RAD_GAME_ERROR_NOT_PLAYING:     return RAD_CONTROL_ERROR_NOT_PLAYING;
+        case RAD_GAME_ERROR_NOT_YOUR_TURN:   return RAD_CONTROL_ERROR_NOT_YOUR_TURN;
         case RAD_GAME_ERROR_NO_UNIT:         return RAD_CONTROL_ERROR_NO_SUCH_UNIT;
         case RAD_GAME_ERROR_NOT_OWNED:       return RAD_CONTROL_ERROR_NOT_OWNED;
         case RAD_GAME_ERROR_NOT_IN_RESERVE:  return RAD_CONTROL_ERROR_NOT_IN_RESERVE;
@@ -480,45 +482,41 @@ static RAD_ControlResult_t RAD_ControlCheckDeploy(RAD_Control_t control, RAD_Use
 }
 
 ///
-/// Ziehen: erst der Besitz, dann ob die Einheit in diesem Zug noch ziehen darf
-/// und der Weg taugt (RAD_GameCheckMovePath) -- von Nachbar zu Nachbar, begehbar
-/// und in ihrer Bewegung. Ein Weg, der das nicht ist, wird als Ganzes abgelehnt.
+/// Ziehen: die ganze Regel steht im Spiel (RAD_GameCheckMovePath) -- der Besitz,
+/// ob die Einheit in diesem Zug noch ziehen darf und ob der Weg taugt: von
+/// Nachbar zu Nachbar, begehbar und in ihrer Bewegung. Ein Weg, der das nicht
+/// ist, wird als Ganzes abgelehnt. Das Spiel fragt dieselbe Regel beim
+/// Ausfuehren noch einmal; hier geht es um die Antwort an den Absender.
 ///
 static RAD_ControlResult_t RAD_ControlCheckMove(RAD_Control_t control, RAD_UserId_t user, const RAD_CommandMoveUnit_t *move)
 {
-    const RAD_ControlResult_t owner = RAD_ControlCheckUnitOwner(control, user, move->unit);
-    if(owner != RAD_CONTROL_OK)
-    {
-        return owner;
-    }
-
-    return RAD_ControlFromUnitActionResult(RAD_GameCheckMovePath(control->game, move->unit, &move->path));
+    return RAD_ControlFromUnitActionResult(RAD_GameCheckMovePath(control->game, user, move->unit, &move->path));
 }
 
 ///
-/// Angreifen: erst der Besitz, dann ob die Einheit in diesem Zug noch angreifen
-/// darf (RAD_GameCheckAttack).
+/// Angreifen: wie beim Ziehen steht die ganze Regel im Spiel
+/// (RAD_GameCheckAttack), der Besitz eingeschlossen.
 ///
 static RAD_ControlResult_t RAD_ControlCheckAttack(RAD_Control_t control, RAD_UserId_t user, const RAD_CommandAttack_t *attack)
 {
-    const RAD_ControlResult_t owner = RAD_ControlCheckUnitOwner(control, user, attack->unit);
-    if(owner != RAD_CONTROL_OK)
-    {
-        return owner;
-    }
-
-    return RAD_ControlFromUnitActionResult(RAD_GameCheckAttack(control->game, attack->unit, attack->x, attack->y));
+    return RAD_ControlFromUnitActionResult(RAD_GameCheckAttack(control->game, user, attack->unit, attack->x, attack->y));
 }
 
 ///
 /// Die Ergebnisse von RAD_GameCheckMovePath und RAD_GameCheckAttack, abgebildet
-/// auf Antworten, die ueber die Strecke gehen.
+/// auf Antworten, die ueber die Strecke gehen. Absender, Mitspielen und Zug hat
+/// RAD_ControlCheckCommand schon geprueft; die Faelle stehen hier trotzdem, damit
+/// kein Ergebnis des Spiels ohne Antwort bleibt.
 ///
 static RAD_ControlResult_t RAD_ControlFromUnitActionResult(RAD_GameResult_t result)
 {
     switch(result)
     {
         case RAD_GAME_OK:                           return RAD_CONTROL_OK;
+        case RAD_GAME_ERROR_NO_USER:                return RAD_CONTROL_ERROR_NO_USER;
+        case RAD_GAME_ERROR_NOT_PLAYING:            return RAD_CONTROL_ERROR_NOT_PLAYING;
+        case RAD_GAME_ERROR_NOT_YOUR_TURN:          return RAD_CONTROL_ERROR_NOT_YOUR_TURN;
+        case RAD_GAME_ERROR_NOT_OWNED:              return RAD_CONTROL_ERROR_NOT_OWNED;
         case RAD_GAME_ERROR_NO_UNIT:                return RAD_CONTROL_ERROR_NO_SUCH_UNIT;
         case RAD_GAME_ERROR_UNIT_NOT_DEPLOYED:      return RAD_CONTROL_ERROR_UNIT_NOT_DEPLOYED;
         case RAD_GAME_ERROR_UNIT_JUST_DEPLOYED:     return RAD_CONTROL_ERROR_UNIT_JUST_DEPLOYED;

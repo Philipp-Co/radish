@@ -125,6 +125,27 @@ static RAD_UnitId_t spawne(RAD_Game_t *game, int32_t x, int32_t y)
     return id;
 }
 
+///
+/// Wer in diesen Tests zieht: der lokale Benutzer der Spiele hier, damit die
+/// Fabrik (RAD_GameMoveUnit) ihn in den Kopf schreibt.
+///
+static const RAD_UserId_t ziehender = (RAD_UserId_t)0x4711;
+
+///
+/// Eine Figur wie aus spawne, aber dem Ziehenden: ziehen darf nur, wer mitspielt
+/// und dran ist, mit seiner eigenen Einheit (RAD_GameCheckMoveUnit). Ein Spieler
+/// allein ist immer dran; aufgenommen wird er hier, falls der Test es noch nicht
+/// tat -- ein zweites Mal aendert nichts (RAD_GameAddPlayer).
+///
+static RAD_UnitId_t eigene_figur(RAD_Game_t *game, int32_t x, int32_t y)
+{
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, ziehender));
+    const RAD_UnitId_t id = spawne(game, x, y);
+    TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, id);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameBindUnit(game, ziehender, id));
+    return id;
+}
+
 /// Ist das Feld frei? Nur die Tile-Seite -- die Figur, die es nicht traegt, gibt
 /// es nicht zu befragen.
 static void pruefe_feld_ist_frei(RAD_Game_t *game, int32_t x, int32_t y)
@@ -151,7 +172,7 @@ void test_move_kommando_bewegt_die_figur(void)
     RAD_Game_t *game = RAD_CreateGame(events, (RAD_UserId_t)0x4711);
     TEST_ASSERT_NOT_NULL(game);
 
-    const RAD_UnitId_t figur = spawne(game, 2, 2);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, figur);
 
     RAD_ZugMitschrift_t mitschrift;
@@ -217,7 +238,7 @@ void test_move_kommando_auf_besetztes_feld_bewegt_nicht(void)
     RAD_Game_t *game = RAD_CreateGame(events, (RAD_UserId_t)0x4711);
     TEST_ASSERT_NOT_NULL(game);
 
-    const RAD_UnitId_t zieher = spawne(game, 2, 2);
+    const RAD_UnitId_t zieher = eigene_figur(game, 2, 2);
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, zieher);
 
     // Direkt daneben, auf dem Feld, auf das der Zug gehen soll.
@@ -288,7 +309,7 @@ void test_move_kommando_ueber_den_rand_bewegt_nicht(void)
     // Ganz an den Rand, damit der naechste Schritt schon draussen liegt.
     const int16_t rand_x = (int16_t)(RAD_WORLD_WIDTH - 1);
 
-    const RAD_UnitId_t figur = spawne(game, rand_x, 3);
+    const RAD_UnitId_t figur = eigene_figur(game, rand_x, 3);
     TEST_ASSERT_NOT_EQUAL(RAD_UNIT_NONE, figur);
 
     RAD_ZugMitschrift_t mitschrift;
@@ -382,8 +403,6 @@ void test_move_kommando_fuer_einheit_in_reserve_bewegt_nicht(void)
 /// ist ein neuer Zug (RAD_GameEndTurn).
 ///
 
-static const RAD_UserId_t ziehender = (RAD_UserId_t)0x4711;
-
 /// Ein Weg aus zwei Feldern, von (x, y) einen Schritt nach rechts.
 static RAD_Path_t ein_schritt_nach_rechts(int16_t x, int16_t y)
 {
@@ -418,7 +437,7 @@ void test_move_kommando_frisch_aufgestellt_zieht_nicht(void)
     RAD_GameExecuteCommand(game, &deploy);
     pruefe_figur_steht_auf(game, figur, 3, 4);
 
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_JUST_DEPLOYED, RAD_GameCheckMoveUnit(game, figur));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_JUST_DEPLOYED, RAD_GameCheckMoveUnit(game, ziehender, figur));
     TEST_ASSERT_FALSE(RAD_GameUnitCanMove(game, figur));
 
     const RAD_Path_t weg = ein_schritt_nach_rechts(3, 4);
@@ -427,7 +446,7 @@ void test_move_kommando_frisch_aufgestellt_zieht_nicht(void)
 
     // Im naechsten Zug darf sie.
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMoveUnit(game, figur));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMoveUnit(game, ziehender, figur));
 
     ziehe(game, figur, &weg);
     pruefe_figur_steht_auf(game, figur, 4, 4);
@@ -446,14 +465,14 @@ void test_move_kommando_nur_einmal_je_zug(void)
     RAD_Game_t *game = RAD_CreateGame(events, ziehender);
     TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, ziehender));
 
-    const RAD_UnitId_t figur = spawne(game, 2, 2);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
     TEST_ASSERT_TRUE(RAD_GameUnitCanMove(game, figur));
 
     const RAD_Path_t erster = ein_schritt_nach_rechts(2, 2);
     ziehe(game, figur, &erster);
     pruefe_figur_steht_auf(game, figur, 3, 2);
     TEST_ASSERT_TRUE(RAD_WorldUnitById(&game->world, figur)->turn.moved);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_ALREADY_MOVED, RAD_GameCheckMoveUnit(game, figur));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_ALREADY_MOVED, RAD_GameCheckMoveUnit(game, ziehender, figur));
 
     const RAD_Path_t zweiter = ein_schritt_nach_rechts(3, 2);
     ziehe(game, figur, &zweiter);
@@ -478,7 +497,7 @@ void test_move_kommando_am_ersten_feld_blockiert_zaehlt_nicht(void)
     RAD_EventManager_t *events = RAD_CreateEventManager();
     RAD_Game_t *game = RAD_CreateGame(events, ziehender);
 
-    const RAD_UnitId_t figur = spawne(game, 2, 2);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
     spawne(game, 3, 2);
 
     const RAD_Path_t weg = ein_schritt_nach_rechts(2, 2);
@@ -486,7 +505,7 @@ void test_move_kommando_am_ersten_feld_blockiert_zaehlt_nicht(void)
 
     pruefe_figur_steht_auf(game, figur, 2, 2);
     TEST_ASSERT_FALSE(RAD_WorldUnitById(&game->world, figur)->turn.moved);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMoveUnit(game, figur));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMoveUnit(game, ziehender, figur));
 
     RAD_DestroyGame(&game);
     RAD_DestroyEventManager(&events);
@@ -501,7 +520,7 @@ void test_move_kommando_teilweise_blockiert_zaehlt(void)
     RAD_EventManager_t *events = RAD_CreateEventManager();
     RAD_Game_t *game = RAD_CreateGame(events, ziehender);
 
-    const RAD_UnitId_t figur = spawne(game, 2, 2);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
     spawne(game, 4, 2);
 
     const RAD_Path_t weg = {
@@ -512,7 +531,7 @@ void test_move_kommando_teilweise_blockiert_zaehlt(void)
 
     pruefe_figur_steht_auf(game, figur, 3, 2);
     TEST_ASSERT_TRUE(RAD_WorldUnitById(&game->world, figur)->turn.moved);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_ALREADY_MOVED, RAD_GameCheckMoveUnit(game, figur));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_UNIT_ALREADY_MOVED, RAD_GameCheckMoveUnit(game, ziehender, figur));
 
     RAD_DestroyGame(&game);
     RAD_DestroyEventManager(&events);
@@ -566,7 +585,7 @@ void test_move_regel_nennt_jeden_grund(void)
     RAD_Game_t *game = RAD_CreateGame(events, ziehender);
     setze_gelaende(game);
 
-    const RAD_UnitId_t figur = spawne(game, 2, 2);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
     RAD_WorldUnitById(&game->world, figur)->movement = 3;
 
     TEST_ASSERT_TRUE(RAD_GameAddTile(game, 3, 2, 0, RAD_TILE_TYPE_FOREST));
@@ -576,42 +595,42 @@ void test_move_regel_nennt_jeden_grund(void)
     // Wald (2) und Boden (1): genau die Bewegung.
     const int16_t passt[][2] = { { 2, 2 }, { 3, 2 }, { 4, 2 } };
     RAD_Path_t weg = weg_aus(passt, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
 
     // Ein Feld mehr ist eines zu viel.
     const int16_t zu_weit[][2] = { { 2, 2 }, { 3, 2 }, { 4, 2 }, { 5, 2 } };
     weg = weg_aus(zu_weit, 4);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUT_OF_MOVEMENT, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUT_OF_MOVEMENT, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
 
     // Schraeg ist kein Nachbar, ein Sprung auch nicht -- und der erste Schritt
     // muss an die Figur grenzen, gleich was in steps_to[0] steht.
     const int16_t schraeg[][2] = { { 2, 2 }, { 3, 3 } };
     weg = weg_aus(schraeg, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
     const int16_t sprung[][2] = { { 2, 2 }, { 4, 2 } };
     weg = weg_aus(sprung, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
     const int16_t fremder_start[][2] = { { 5, 5 }, { 5, 6 } };
     weg = weg_aus(fremder_start, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
 
     // Unbegehbar, ohne Gelaende, ausserhalb der Welt.
     const int16_t wasser[][2] = { { 2, 2 }, { 2, 3 } };
     weg = weg_aus(wasser, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_IMPASSABLE, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_IMPASSABLE, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
     const int16_t leere[][2] = { { 2, 2 }, { 1, 2 } };
     weg = weg_aus(leere, 2);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_GROUND, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_GROUND, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
 
     // Kein Weg: nur der Standort.
     const int16_t standort[][2] = { { 2, 2 } };
     weg = weg_aus(standort, 1);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, figur, &weg));
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, figur, NULL));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_INVALID_PATH, RAD_GameCheckMovePath(game, ziehender, figur, NULL));
 
     // Erst die Einheit, dann der Weg.
     weg = weg_aus(passt, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_UNIT, RAD_GameCheckMovePath(game, 99, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NO_UNIT, RAD_GameCheckMovePath(game, ziehender, 99, &weg));
 
     RAD_DestroyGame(&game);
     RAD_DestroyEventManager(&events);
@@ -626,7 +645,7 @@ void test_move_regel_strasse_kostet_eins(void)
     RAD_Game_t *game = RAD_CreateGame(events, ziehender);
     setze_gelaende(game);
 
-    const RAD_UnitId_t figur = spawne(game, 0, 0);
+    const RAD_UnitId_t figur = eigene_figur(game, 0, 0);
     RAD_WorldUnitById(&game->world, figur)->movement = 2;
     for(int32_t x = 1; x <= 3; ++x)
     {
@@ -635,11 +654,11 @@ void test_move_regel_strasse_kostet_eins(void)
 
     const int16_t zwei[][2] = { { 0, 0 }, { 1, 0 }, { 2, 0 } };
     RAD_Path_t weg = weg_aus(zwei, 3);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
 
     const int16_t drei[][2] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 } };
     weg = weg_aus(drei, 4);
-    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUT_OF_MOVEMENT, RAD_GameCheckMovePath(game, figur, &weg));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_OUT_OF_MOVEMENT, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
 
     RAD_DestroyGame(&game);
     RAD_DestroyEventManager(&events);
@@ -656,7 +675,7 @@ void test_move_kommando_zu_weit_bewegt_nicht(void)
     RAD_Game_t *game = RAD_CreateGame(events, ziehender);
     setze_gelaende(game);
 
-    const RAD_UnitId_t figur = spawne(game, 2, 2);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
     RAD_WorldUnitById(&game->world, figur)->movement = 2;
     TEST_ASSERT_TRUE(RAD_GameAddTile(game, 4, 2, 0, RAD_TILE_TYPE_FOREST));
 
@@ -924,6 +943,82 @@ void test_vorbereitet_bleibt_wenn_der_zug_nicht_losgeht(void)
     ziehe(game, figur, &weg);
     pruefe_figur_steht_auf(game, figur, 2, 2);
     TEST_ASSERT_TRUE(vorbereitet(game, figur));
+
+    RAD_DestroyGame(&game);
+    RAD_DestroyEventManager(&events);
+}
+
+///
+/// **Das Spiel prueft Besitz und Zug selbst** -- auch wenn das Kommando an der
+/// Vorpruefung des Servers vorbei ankommt (control/commands.h). Ein anderer, der
+/// dran ist, zieht die Einheit nicht, und dem Besitzer wird nichts gemeldet: er
+/// hat nichts geschickt. Der Absender erfaehrt ueber die fremde Einheit nichts.
+///
+void test_move_kommando_mit_fremder_einheit_bewegt_nicht(void)
+{
+    const RAD_UserId_t anderer = (RAD_UserId_t)0x0815;
+    RAD_EventManager_t *events = RAD_CreateEventManager();
+    RAD_Game_t *game = RAD_CreateGame(events, ziehender);
+    setze_gelaende(game);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, anderer));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+
+    RAD_ZugMitschrift_t vom_besitzer = { .moved = 0 };
+    RAD_ZugMitschrift_t vom_anderen = { .moved = 0 };
+    TEST_ASSERT_TRUE(RAD_EventManagerSubscribeToUnitEventsOf(events, ziehender, (RAD_EventsUnitChangedCallback_t){
+        .user_argument = &vom_besitzer, .moved = notiere_zug
+    }));
+    TEST_ASSERT_TRUE(RAD_EventManagerSubscribeToUnitEventsOf(events, anderer, (RAD_EventsUnitChangedCallback_t){
+        .user_argument = &vom_anderen, .moved = notiere_zug
+    }));
+
+    const RAD_Path_t weg = ein_schritt_nach_rechts(2, 2);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_OWNED, RAD_GameCheckMovePath(game, anderer, figur, &weg));
+
+    RAD_Command_t command = {0};
+    TEST_ASSERT_TRUE(RAD_GameMoveUnit(game, figur, &weg, &command));
+    command.header.user = anderer;
+    RAD_GameExecuteCommand(game, &command);
+
+    pruefe_figur_steht_auf(game, figur, 2, 2);
+    TEST_ASSERT_FALSE(RAD_WorldUnitById(&game->world, figur)->turn.moved);
+    TEST_ASSERT_EQUAL_INT(0, vom_besitzer.moved);
+    TEST_ASSERT_EQUAL_INT(0, vom_anderen.moved);
+    TEST_ASSERT_TRUE(RAD_WorldIsConsistent(&game->world));
+
+    RAD_DestroyGame(&game);
+    RAD_DestroyEventManager(&events);
+}
+
+///
+/// Der Besitzer zieht nicht ausser der Reihe: ist ein anderer dran, bleibt die
+/// Einheit stehen. Er hat geschickt, also bekommt er die Ablehnung.
+///
+void test_move_kommando_ausser_der_reihe_bewegt_nicht(void)
+{
+    const RAD_UserId_t anderer = (RAD_UserId_t)0x0815;
+    RAD_EventManager_t *events = RAD_CreateEventManager();
+    RAD_Game_t *game = RAD_CreateGame(events, ziehender);
+    setze_gelaende(game);
+    const RAD_UnitId_t figur = eigene_figur(game, 2, 2);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameAddPlayer(game, anderer));
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_OK, RAD_GameEndTurn(game, ziehender));
+
+    RAD_ZugMitschrift_t vom_besitzer = { .moved = 0 };
+    TEST_ASSERT_TRUE(RAD_EventManagerSubscribeToUnitEventsOf(events, ziehender, (RAD_EventsUnitChangedCallback_t){
+        .user_argument = &vom_besitzer, .moved = notiere_zug
+    }));
+
+    const RAD_Path_t weg = ein_schritt_nach_rechts(2, 2);
+    TEST_ASSERT_EQUAL_INT(RAD_GAME_ERROR_NOT_YOUR_TURN, RAD_GameCheckMovePath(game, ziehender, figur, &weg));
+    ziehe(game, figur, &weg);
+
+    pruefe_figur_steht_auf(game, figur, 2, 2);
+    TEST_ASSERT_FALSE(RAD_WorldUnitById(&game->world, figur)->turn.moved);
+    TEST_ASSERT_EQUAL_INT(1, vom_besitzer.moved);
+    TEST_ASSERT_EQUAL_INT(0, vom_besitzer.pfad.number_of_steps);
+    TEST_ASSERT_NOT_EQUAL(0, vom_besitzer.ergebnis);
 
     RAD_DestroyGame(&game);
     RAD_DestroyEventManager(&events);
