@@ -292,9 +292,17 @@ KEYCLOAK_POST_LOGOUT_REDIRECT_URI = os.environ.get(
 # Keycloak ausgestellten Access-Tokens: Django ist reiner Resource-Server,
 # das Login/Logout unter api/login/, api/logout/ bleibt unabhaengig davon
 # session-basiert (siehe auth_views.py).
+#
+# Ohne eigene permission_classes ist eine View nicht offen (DRF faellt sonst
+# auf AllowAny zurueck), sondern verlangt wenigstens ein gueltiges Token. Die
+# Rolle setzt jede View selbst; api/tests/architecture/test_permissions.py
+# prueft, dass sie zum URL-Bereich passt.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "api.interfaces.auth.authentication.KeycloakJWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
     ],
 }
 

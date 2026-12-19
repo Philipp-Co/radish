@@ -41,7 +41,10 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 - Jeder Bereich unter `interfaces/` hat `views/`, `roles/`, `serializers/`. Rollen sind
   Keycloak-Realm-Rollen: „Player“ → `/api/client/…` und `ws/`, „Radish-Admin“ →
   `/api/admin/…`, „Technischer-User-Server“ → `/api/servers/…`. Der Testnutzer
-  `radish-admin` hat **nur** Radish-Admin, nicht Player.
+  `radish-admin` hat **nur** Radish-Admin, nicht Player. Jede DRF-View nennt
+  `permission_classes = [IsAuthenticated, Has…Role]` ihres Bereichs selbst; ohne greift
+  nur der Standard `IsAuthenticated`. `api/tests/architecture/test_permissions.py`
+  prüft das je URL-Bereich — ein neuer Bereich braucht dort einen Eintrag.
 - Ein Model je Datei unter `api/models/`, ein Testmodul je Thema unter `api/tests/`
   (gegliedert wie `interfaces/`, `domain/`, `models/`).
 - `api/interfaces/player/views/consumers.py` (`EchoConsumer`, Route `ws/echo/`): die

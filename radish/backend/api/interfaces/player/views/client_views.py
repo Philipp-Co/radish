@@ -24,7 +24,7 @@ from typing import cast
 # pylint: disable-next=imported-auth-user
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.paginator import Page, Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -37,7 +37,7 @@ from api.domain.army_queries import armies_with_costs
 from api.domain.games import end_started_game
 from api.domain.servers import access, instance_client
 from api.interfaces.player.roles.has_player_role import HasPlayerRole
-from api.interfaces.player.serializers.game_create_serializer import GameCreateSerializer
+from api.interfaces.player.serializers.game_create_serializer import NAME_TAKEN, GameCreateSerializer
 from api.interfaces.player.serializers.game_detail_serializer import GameDetailSerializer
 from api.interfaces.player.serializers.game_join_serializer import GameJoinSerializer
 from api.interfaces.player.serializers.game_list_serializer import GameListSerializer
@@ -143,11 +143,56 @@ def _lock_player_outside_games(player: Player) -> Response | None:
     return None
 
 
+def _create_game(player: Player, name: str, password: str, points_limit: int, army_id: int) -> Game | Response:
+    """
+    Legt das Spiel in einer Transaktion an: erst die Sperre auf den Spieler
+    samt Pruefung (_lock_player_outside_games), damit derselbe Spieler nicht
+    zweimal gleichzeitig ein Spiel erstellt; dann select_for_update() beim
+    Serversuchen, damit zwei Anfragen sich nicht denselben freien Server
+    schnappen koennen. Liefert das Spiel oder die Fehler-Response.
+
+    Ist der Name inzwischen vergeben, wirft Game.objects.create einen
+    IntegrityError; die Transaktion rollt dann auch die Belegung des Servers
+    zurueck.
+    """
+    with transaction.atomic():
+        error: Response | None = _lock_player_outside_games(player)
+        if error is not None:
+            return error
+
+        army: Army | None
+        army, error = _army_for_game(player, army_id, points_limit)
+        if error is not None:
+            return error
+
+        server: GameServer | None = (
+            GameServer.objects.select_for_update()
+            .filter(is_occupied=False)
+            .first()
+        )
+        if server is None:
+            return Response(
+                {"detail": "Keine freie Serverinstanz verfuegbar."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        server.is_occupied = True
+        server.save(update_fields=["is_occupied"])
+        return Game.objects.create(
+            name=name,
+            password=password,
+            server=server,
+            host=player,
+            points_limit=points_limit,
+            host_army=army,
+        )
+
+
 class GameCreateView(APIView):
     """
     Erstellt ein neues Spiel.
 
     Voraussetzungen:
+    - Der Name ist noch nicht vergeben (Game.name ist unique).
     - Der Ersteller (request.user, also der authentifizierte Nutzer) ist
       noch in keinem anderen Spiel Host oder Mitspieler.
     - Es gibt mindestens einen freien GameServer (is_occupied=False); der
@@ -155,11 +200,9 @@ class GameCreateView(APIView):
     - Die gewaehlte Armee passt zum Punktelimit des Spiels (siehe
       _army_for_game).
 
-    Alles in einer Transaktion: erst die Sperre auf den Spieler samt
-    Pruefung (_lock_player_outside_games), damit derselbe Spieler nicht
-    zweimal gleichzeitig ein Spiel erstellt; dann select_for_update() beim
-    Serversuchen, damit zwei Anfragen sich nicht denselben freien Server
-    schnappen koennen.
+    Den Namen prueft schon der Serializer. Wollen zwei Anfragen denselben
+    Namen gleichzeitig, kommen beide dort durch, und die zweite scheitert erst
+    am Constraint (_create_game): sie bekommt dieselbe Feldmeldung, kein 500.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
@@ -168,45 +211,28 @@ class GameCreateView(APIView):
         serializer: GameCreateSerializer = GameCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         name: str = serializer.validated_data["name"]
-        password: str = serializer.validated_data["password"]
-        points_limit: int = serializer.validated_data["points_limit"]
 
         player: Player = _get_or_create_player(request)
 
-        army: Army | None
-        error: Response | None
-        with transaction.atomic():
-            error = _lock_player_outside_games(player)
-            if error is not None:
-                return error
-
-            army, error = _army_for_game(player, serializer.validated_data["army_id"], points_limit)
-            if error is not None:
-                return error
-
-            server: GameServer | None = (
-                GameServer.objects.select_for_update()
-                .filter(is_occupied=False)
-                .first()
+        result: Game | Response
+        try:
+            result = _create_game(
+                player,
+                name,
+                serializer.validated_data["password"],
+                serializer.validated_data["points_limit"],
+                serializer.validated_data["army_id"],
             )
-            if server is None:
-                return Response(
-                    {"detail": "Keine freie Serverinstanz verfuegbar."},
-                    status=status.HTTP_409_CONFLICT,
-                )
-            server.is_occupied = True
-            server.save(update_fields=["is_occupied"])
-            game: Game = Game.objects.create(
-                name=name,
-                password=password,
-                server=server,
-                host=player,
-                points_limit=points_limit,
-                host_army=army,
-            )
+        except IntegrityError:
+            # Nur der Namenskonflikt ist erwartet; alles andere bleibt ein Fehler.
+            if not Game.objects.filter(name=name).exists():
+                raise
+            return Response({"name": [NAME_TAKEN]}, status=status.HTTP_400_BAD_REQUEST)
+        if isinstance(result, Response):
+            return result
 
         return Response(
-            GameDetailSerializer(game, context={"player": player}).data,
+            GameDetailSerializer(result, context={"player": player}).data,
             status=status.HTTP_201_CREATED,
         )
 
