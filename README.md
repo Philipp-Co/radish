@@ -717,6 +717,12 @@ sie zurück zum Architekten, der den Plan ergänzt und neu freigeben lässt. Ent
 über eine Aufgabe hinaus gelten, hält der Architekt nach Rücksprache als ADR unter
 [docs/adrs/](docs/adrs/) fest.
 
+Vor dem Merge prüft der Frontend-Reviewer ([Skill](.claude/skills/frontend-reviewer/SKILL.md))
+einen PR, z.B. mit „Review PR 31“: Architektur, Coding-Stil, statische Analyse (führt
+`ng lint`, `ng test`, `ng build` und `lizard` selbst aus), ob die Tests wenige, aber
+aussagekräftige sind, und ob Geheimnisse im Diff stehen. Er arbeitet in einem eigenen
+Worktree, ändert nichts und schreibt nur auf GitHub, wenn man es ihm sagt.
+
 ## Externe Abhängigkeiten
 
 Diese Verzeichnisse gehören nicht ins Repository und sind in der
