@@ -20,8 +20,12 @@ import { AuthService } from '../../core/auth.service';
   `,
   styles: [
     `
+      :host {
+        flex: 1;
+        display: flex;
+      }
       .callback-page {
-        min-height: 100vh;
+        flex: 1;
         display: flex;
         align-items: center;
         justify-content: center;

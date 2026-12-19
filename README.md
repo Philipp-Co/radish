@@ -711,7 +711,9 @@ dann Umsetzung. Gestartet wird mit
 
 Ohne freigegebenen Plan ändert der Entwickler nichts, außer der Nutzer sagt ausdrücklich,
 dass eine Änderung ohne Plan gemacht werden soll. Eine angehaltene Aufgabe geht mit
-`/frontend-aufgabe radish/frontend/tmp/architektur/<plan>.md` weiter. Entscheidungen, die
+`/frontend-aufgabe radish/frontend/tmp/architektur/<plan>.md` weiter; mit
+`/frontend-aufgabe <plan> <was fehlt>` (oder dem Hinweis in der laufenden Sitzung) geht
+sie zurück zum Architekten, der den Plan ergänzt und neu freigeben lässt. Entscheidungen, die
 über eine Aufgabe hinaus gelten, hält der Architekt nach Rücksprache als ADR unter
 [docs/adrs/](docs/adrs/) fest.
 

@@ -1,21 +1,20 @@
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink],
   template: `
-    <header class="topbar">
-      <a routerLink="/" class="brand">radish</a>
-      <button class="secondary" (click)="primaryAction()">{{ primaryLabel() }}</button>
+    <header class="site-topbar">
+      <span class="site-topbar-title">radish</span>
+      <button class="site-topbar-link" type="button" (click)="primaryAction()">{{ primaryLabel() }}</button>
     </header>
 
     <main>
       <section class="hero">
         <div class="hero-text">
-          <h1>Rundenbasierte Taktik im Browser</h1>
+          <h1>Runden&shy;basierte Taktik im Browser</h1>
           <p class="lead muted">
             Stelle deine Armee zusammen, nutze das Gelaende und schlage deinen Gegner Zug um Zug --
             ohne Installation, direkt im Browser.
@@ -92,35 +91,18 @@ import { AuthService } from '../../core/auth.service';
         <button (click)="primaryAction()">{{ heroLabel() }}</button>
       </section>
     </main>
-
-    <footer class="footer muted">radish</footer>
   `,
   styles: [
     `
       :host {
         display: block;
-        min-height: 100vh;
+        flex: 1;
       }
-      .topbar,
-      main,
-      .footer {
+      main {
         max-width: 1040px;
         margin: 0 auto;
         padding-left: 1rem;
         padding-right: 1rem;
-      }
-      .topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding-top: 1rem;
-        padding-bottom: 1rem;
-      }
-      .brand {
-        font-size: 1.25rem;
-        font-weight: 700;
-        color: var(--text);
-        text-decoration: none;
       }
 
       .hero {
@@ -167,7 +149,7 @@ import { AuthService } from '../../core/auth.service';
 
       .how-to {
         padding: 4rem 0 2rem;
-        scroll-margin-top: 1rem;
+        scroll-margin-top: 4.5rem;
       }
       .how-to h2,
       .final-cta h2 {
@@ -206,13 +188,6 @@ import { AuthService } from '../../core/auth.service';
       .final-cta {
         text-align: center;
         padding: 3rem 0 4rem;
-      }
-
-      .footer {
-        border-top: 1px solid var(--border);
-        padding-top: 1.25rem;
-        padding-bottom: 1.25rem;
-        font-size: 0.875rem;
       }
 
       @media (max-width: 720px) {

@@ -164,6 +164,63 @@ input[type="text"], input[type="password"], input[type="number"], select {
   padding: 0.5rem 0.7rem;
 }
 
+/* Kopfleiste ueber die ganze Breite, bleibt beim Scrollen oben: "radish"
+   (.site-topbar-title) und rechts ein Zurueck-Link oder Button (.site-topbar-link).
+   Benutzt von GamesShellComponent, LegalShellComponent und LandingComponent. Die Login-Seiten
+   von Keycloak bauen sie nach (docker/keycloak/themes/radish/login/
+   resources/css/radish.css, #kc-header) -- Aenderungen dort nachziehen. */
+.site-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--bg, #0b0b0d);
+  border-bottom: 1px solid var(--border, #2a2a30);
+}
+
+/* Wie eine h1 gesetzt, auch wenn das Element keine ist. */
+.site-topbar-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--heading);
+  letter-spacing: var(--heading-letter-spacing);
+  text-transform: uppercase;
+}
+
+/* Link (oder Button, wie auf der Landing) im Look der globalen Buttons, etwas
+   kompakter. Bleibt einzeilig; ein langes Ziel
+   ("Laufende Spiele") endet auf schmalen Displays mit "...". */
+.site-topbar-link {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--button-hover);
+  border-radius: 6px;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.site-topbar-link:hover {
+  background: var(--button-hover);
+}
+
+@media (max-width: 480px) {
+  .site-topbar-title {
+    font-size: 1rem;
+  }
+}
+
 .card {
   background: var(--bg-elevated);
   border: 1px solid var(--border);

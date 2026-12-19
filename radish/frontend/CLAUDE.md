@@ -58,6 +58,10 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   darüber.
 - Angular Style Guide und Google TypeScript Style Guide; Kommentare deutsch.
 - Versionen hängen an Angular 20: ESLint 9 (angular-eslint 20 kann kein 10), Vitest ^3.
+- **Lizenzliste von Hand:** Wer eine Laufzeit-Abhängigkeit (`dependencies` in
+  `package.json`), eine Schrift unter `public/fonts/` oder eine Bibliothek des Wasm-Clients
+  hinzufügt oder entfernt, trägt sie in `LICENSES` in
+  `src/app/pages/legal/lizenzen.component.ts` nach (Seite `/lizenzen`).
 
 ## Tests
 

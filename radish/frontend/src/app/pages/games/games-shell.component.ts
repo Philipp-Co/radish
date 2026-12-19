@@ -22,19 +22,21 @@ import { AuthService } from '../../core/auth.service';
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
  * Armee (armies/:id, armies/new) zu "Armeen" (armies/) -- siehe backLink.
  *
- * Die Login-Seiten von Keycloak zeigen dieselbe Kopfleiste (ohne Buttons),
- * nachgebaut in docker/keycloak/themes/radish/login/resources/css/radish.css
- * (#kc-header) -- Aenderungen an .topbar dort nachziehen.
+ * Das Aussehen der Kopfleiste steht global in src/styles.css (.site-topbar),
+ * damit die Rechtsseiten (LegalShellComponent) dieselbe Leiste zeigen. Die
+ * Login-Seiten von Keycloak bauen sie nach (ohne Buttons), in
+ * docker/keycloak/themes/radish/login/resources/css/radish.css (#kc-header)
+ * -- Aenderungen an .site-topbar dort nachziehen.
  */
 @Component({
   selector: 'app-games-shell',
   imports: [RouterLink, RouterOutlet],
   template: `
-    <header class="topbar">
+    <header class="site-topbar">
       <button class="secondary logout" type="button" (click)="logout()">Logout</button>
-      <h1>radish</h1>
+      <h1 class="site-topbar-title">radish</h1>
       @if (backLink(); as back) {
-        <a class="hub-link" [routerLink]="back.link">← {{ back.label }}</a>
+        <a class="site-topbar-link" [routerLink]="back.link">← {{ back.label }}</a>
       }
     </header>
 
@@ -44,51 +46,10 @@ import { AuthService } from '../../core/auth.service';
   `,
   styles: [
     `
-      .topbar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem 1rem;
-        background: var(--bg, #0b0b0d);
-        border-bottom: 1px solid var(--border, #2a2a30);
-      }
-      .topbar h1 {
-        margin: 0;
-        font-size: 1.25rem;
-      }
-      /* Kompakter als die globalen Buttons, gleich gross wie .hub-link. */
+      /* Kompakter als die globalen Buttons, gleich gross wie .site-topbar-link. */
       .logout {
         flex-shrink: 0;
         padding: 0.45rem 0.9rem;
-      }
-      /* Link im Look der globalen Buttons (siehe styles.css). */
-      /* Bleibt einzeilig; ein langes Ziel ("Laufende Spiele") endet auf
-         schmalen Displays mit "...". */
-      .hub-link {
-        margin-left: auto;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        padding: 0.45rem 0.9rem;
-        border: 1px solid var(--button-hover);
-        border-radius: 6px;
-        background: var(--button-bg);
-        color: var(--button-text);
-        font-weight: 600;
-        text-decoration: none;
-        transition: background 0.15s ease;
-      }
-      .hub-link:hover {
-        background: var(--button-hover);
-      }
-      @media (max-width: 480px) {
-        .topbar h1 {
-          font-size: 1rem;
-        }
       }
       .page {
         max-width: 640px;

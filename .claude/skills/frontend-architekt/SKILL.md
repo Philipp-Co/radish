@@ -90,6 +90,22 @@ gegen sie verstößt, ist falsch.
    - **Seitenschema:** welche Klassen aus `src/styles.css` die Seite nutzt.
    - **Konfiguration:** was je Umgebung wechselt und deshalb über `/config.json` kommt;
      keine Geheimnisse im Frontend.
+   - **Dokumentation:** welche Beschreibung nach der Änderung nicht mehr stimmt oder etwas
+     Neues nicht erwähnt. Prüfe dazu:
+
+     | Datei | Wann ergänzen |
+     |---|---|
+     | `radish/frontend/CLAUDE.md` | neuer Ordner, Service, Seite oder Route im Abschnitt „Aufbau“; neue Regel oder Test-Eigenheit |
+     | `radish/frontend/README.md` | Struktur, lokale Entwicklung, Begründung einer Bauweise |
+     | `README.md` (Wurzel) | Verzeichnisse, Datenfluss, Starten, Ablauf für Benutzer |
+     | `CLAUDE.md` (Wurzel) | neue oder geänderte Grenze („Was über die Grenzen geht“), z.B. Feld in `/config.json`, WebSocket-Nachricht, Assets |
+     | `deploy/README.md` | neue `RADISH_`-Variable, die auf dem Server gesetzt werden muss |
+     | `docs/logging.md` | geänderte Meldungen oder Art zu loggen im Frontend |
+     | Skills unter `.claude/skills/` | eine Regel ändert sich (nur mit angenommenem ADR); als eigener Schritt |
+
+     Doku-Kommentare an öffentlichen Schnittstellen gehören zum Code und stehen nicht
+     einzeln im Plan. Dokumentation des Backends ergänzt das Backend; der Plan nennt sie
+     höchstens als Hinweis bei den Fragen an das Backend.
 
    So wenig wie möglich: keine Abstraktion auf Vorrat, keine Optionen, nach denen niemand
    gefragt hat. Gibt es einen deutlich einfacheren Weg, steht er als Option im Plan.
@@ -113,7 +129,7 @@ gegen sie verstößt, ist falsch.
 
 Ablage: `radish/frontend/tmp/architektur/<JJJJ-MM-TT>-<thema>.md`, z.B.
 `2026-12-19-armee-vergleich.md`. Das Verzeichnis steht in `.gitignore`; der Plan wird nie
-eingecheckt. Ein überarbeiteter Plan ersetzt die Datei desselben Themas.
+eingecheckt. Überarbeitet wird in derselben Datei (siehe „Überarbeiten“).
 
 Deutsch, knapp, Tabellen statt Fließtext, wo es geht. Pfade relativ zur Repo-Wurzel, mit
 Zeile, wo es hilft. ✔ hinter einer Aussage heißt: im Code nachgesehen; ohne ✔ ist es
@@ -169,8 +185,13 @@ Komplexität (Funktionen nahe CCN 5), Pattern-Mix, Tests, die schwer werden.
 ## Tests
 Welches Verhalten wo getestet wird (reine Funktion ohne TestBed, Komponente über DOM).
 
+## Dokumentation
+| Datei | Was ergänzt oder geändert wird | in Schritt |
+
+Ändert sich keine Dokumentation: „Keine (geprüft: <Dateien>)“.
+
 ## Umsetzungsschritte
-- [ ] 1. <ein Schritt, einzeln umsetzbar und prüfbar> — Prüfung: <Spec, ng lint, ng build> — hängt ab von: <E1 / Frage 2 / –>
+- [ ] 1. <ein Schritt, einzeln umsetzbar und prüfbar> — Prüfung: <Spec, ng lint, ng build> — Doku: <Datei / –> — hängt ab von: <E1 / Frage 2 / –>
 - [ ] 2. …
 
 ## Offene Fragen
@@ -178,7 +199,8 @@ Welches Verhalten wo getestet wird (reine Funktion ohne TestBed, Komponente übe
 
 Die Umsetzungsschritte sind klein: jeder endet mit grünen Tests und lässt sich allein
 committen. Ein Schritt, der herauszieht oder umbaut, steht vor dem Schritt, der das
-Neue baut. Schritte im Backend stehen nicht im Plan; sie erscheinen nur als Fragen und
+Neue baut. Dokumentation wird im selben Schritt ergänzt wie der Code, den sie
+beschreibt, damit jeder Commit stimmig ist. Schritte im Backend stehen nicht im Plan; sie erscheinen nur als Fragen und
 als Abhängigkeit. Das Häkchen `[x]` setzt der Entwickler, wenn ein Schritt umgesetzt und
 geprüft ist.
 
@@ -197,6 +219,27 @@ geprüft ist.
 - Beim Freigeben wird die Zeile zu `Status: Freigegeben (<Datum>)`.
 - Wird ein freigegebener Plan überarbeitet, fällt er auf `Entwurf` zurück und braucht ein
   neues Ja.
+
+### Überarbeiten
+
+Meldet der Nutzer oder der Entwickler, dass etwas fehlt oder nicht passt, überarbeitet
+der Architekt den vorhandenen Plan, statt einen neuen anzulegen. Dabei gelten dieselben
+Schritte wie beim ersten Plan (ADRs, Bestand, Grenzen), aber nur für das, was sich
+ändert. Dazu:
+
+- **Abgehakte Schritte bleiben, wie sie sind**, samt `[x]`. Sie sind umgesetzt; der Plan
+  beschreibt den Stand im Code.
+- **Neues kommt als `- [ ]` dazu**, an die Stelle, an der es gebraucht wird: vor offenen
+  Schritten, die darauf aufbauen. Die Nummern der offenen Schritte dürfen sich ändern, die
+  der abgehakten nicht.
+- **Wird ein umgesetzter Schritt hinfällig oder falsch**, wird er nicht umgeschrieben. Ein
+  neuer Schritt baut ihn zurück oder um, mit eigener Prüfung.
+- Betrifft die Änderung Entscheidungen, wird das `Gewählt:` wieder `offen`, wo der Nutzer
+  neu entscheiden muss.
+- Am Ende des Plans unter `## Überarbeitungen` eine Zeile: Datum, Anlass, was sich
+  geändert hat.
+- `Status: Entwurf`, dem Nutzer nennen, was sich geändert hat, dann anhalten bis zum
+  neuen Ja.
 
 ## ADRs
 
@@ -284,6 +327,8 @@ zusammenhängt, auch auf ein neu angelegtes.
 - Jede Entscheidung hat Optionen mit Preis und eine Empfehlung; nichts ist still
   entschieden. Entscheidungen, die über den Plan hinaus gelten, sind als ADR-Kandidat
   markiert; ein ADR ist nur angelegt, wenn der Nutzer zugestimmt hat.
+- Die Dokumentation ist geprüft; jede Datei, die ergänzt werden muss, steht im Abschnitt
+  „Dokumentation“ und ist einem Umsetzungsschritt zugeordnet.
 - Jeder Umsetzungsschritt ist einzeln prüfbar, nennt, wovon er abhängt, und steht als
   `- [ ]` im Plan.
 - Der Plan steht auf `Status: Entwurf`; `Freigegeben` nur nach dem Ja des Nutzers.

@@ -264,10 +264,35 @@ export const routes: Routes = [
     title: 'radish -- Spiel',
   },
   {
+    // Muss vor den Rechtsseiten stehen: deren leere Elternroute naehme sonst auch "/"
+    // und zeigte die Kopfleiste mit leerem Inhalt (legal-shell.component.spec.ts).
     path: '',
     pathMatch: 'full',
     loadComponent: () => import('./pages/landing/landing.component').then((m) => m.LandingComponent),
     title: 'radish',
+  },
+  {
+    // Rechtsseiten mit eigener Kopfleiste (LegalShellComponent), ohne Guard. Erst nach
+    // der Landing (siehe dort); unbekannte Pfade fallen hier durch und gehen an "**".
+    path: '',
+    loadComponent: () => import('./pages/legal/legal-shell.component').then((m) => m.LegalShellComponent),
+    children: [
+      {
+        path: 'impressum',
+        loadComponent: () => import('./pages/legal/impressum.component').then((m) => m.ImpressumComponent),
+        title: 'radish -- Impressum',
+      },
+      {
+        path: 'datenschutz',
+        loadComponent: () => import('./pages/legal/datenschutz.component').then((m) => m.DatenschutzComponent),
+        title: 'radish -- Datenschutz',
+      },
+      {
+        path: 'lizenzen',
+        loadComponent: () => import('./pages/legal/lizenzen.component').then((m) => m.LizenzenComponent),
+        title: 'radish -- Lizenzen',
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

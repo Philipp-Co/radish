@@ -1,6 +1,6 @@
 ---
 name: angular-frontend
-description: Wie im Angular-Frontend von radish (radish/frontend/, Angular 20, zonenlos, Signals, Vitest) gearbeitet wird: umgesetzt wird nur nach einem freigegebenen Plan des Frontendarchitekten. Beschreibt, wie man vorhandene Services, Komponenten und Helfer findet und wiederverwendet, die Aufteilung core/pages/shared mit ihren erlaubten Zugriffen, den Angular-Stil des Projekts, keine Geheimnisse im Repo, Konfiguration über Umgebungsvariablen und /config.json, Abstraktion statt Kopie, die Grenze für die zyklomatische Komplexität (höchstens 5), Doxygen-Kommentare nur an öffentlichen Schnittstellen, Namen statt Inline-Kommentare, Unit-Tests mit Vitest und die statische Analyse mit ESLint und lizard. Nutze diesen Skill immer, bevor du Code unter radish/frontend/ schreibst, änderst, reviewst oder testest. Das gilt auch für kleine Bugfixes, neue Seiten, Routen, Formulare, Listen, Dialoge, Services, API-Aufrufe, Guards, Styles oder Specs, selbst wenn „Angular“ oder „Frontend“ nicht ausdrücklich fällt.
+description: Wie im Angular-Frontend von radish (radish/frontend/, Angular 20, zonenlos, Signals, Vitest) gearbeitet wird: umgesetzt wird nur nach einem freigegebenen Plan des Frontendarchitekten. Beschreibt, wie man vorhandene Services, Komponenten und Helfer findet und wiederverwendet, die Aufteilung core/pages/shared mit ihren erlaubten Zugriffen, den Angular-Stil des Projekts, responsives Layout für Handy und Desktop (ab 375 px, Prüfung im Browser), keine Geheimnisse im Repo, Konfiguration über Umgebungsvariablen und /config.json, Abstraktion statt Kopie, die Grenze für die zyklomatische Komplexität (höchstens 5), Doxygen-Kommentare nur an öffentlichen Schnittstellen, Namen statt Inline-Kommentare, Unit-Tests mit Vitest und die statische Analyse mit ESLint und lizard. Nutze diesen Skill immer, bevor du Code unter radish/frontend/ schreibst, änderst, reviewst oder testest. Das gilt auch für kleine Bugfixes, neue Seiten, Routen, Formulare, Listen, Dialoge, Services, API-Aufrufe, Guards, Styles oder Specs, selbst wenn „Angular“ oder „Frontend“ nicht ausdrücklich fällt.
 ---
 
 # Arbeiten im Angular-Frontend
@@ -166,6 +166,43 @@ So ist der vorhandene Code geschrieben, und so wird neuer geschrieben:
 - Angular Style Guide und Google TypeScript Style Guide gelten; `any` nur mit Grund,
   sonst `unknown` und eingrenzen.
 
+## Responsiv: Handy und Desktop
+
+radish läuft auf dem Handy und auf dem Desktop-PC. **Jede Seite und jede Komponente wird
+responsiv gebaut**, nicht erst für den Desktop und später angepasst. Maßstab:
+
+- **Ab 375 px Breite bis Desktop** funktioniert alles, ohne dass etwas seitlich
+  herausragt. Die Seite ist nie breiter als das Fenster; horizontal scrollen darf nur eine
+  echte Wertetabelle in ihrem `overflow-x: auto`-Rahmen (siehe `radish/frontend/CLAUDE.md`).
+  Schmaler als 375 px ist kein Ziel.
+- **Alles ist auf beiden Geräten bedienbar.** Keine Funktion nur über Hover, Rechtsklick
+  oder Tastenkürzel; was es dort gibt, gibt es auch per Tippen. Buttons und Links behalten
+  die Größe der globalen Buttons und werden auf dem Handy nicht kleiner.
+
+So wird es gebaut:
+
+- **Fließendes Layout statt fester Breiten:** Container mit `max-width` und
+  `margin: 0 auto`, innen Flexbox mit `flex-wrap` oder Grid; Größen in `rem`, `%`, `fr`
+  oder `clamp()`. Feste Pixelbreiten nur für Dinge, die wirklich fest sind (Icons, Linien).
+  Bilder mit `max-width: 100%` bzw. `width: 100%` und `height: auto`.
+- **Flex- und Grid-Kinder dürfen schrumpfen:** wo Text neben etwas anderem steht,
+  `min-width: 0` am Textteil, sonst schiebt ein langes Wort die Spalte auf. Vorbild ist das
+  Listenschema in `src/styles.css` (`.entry-info`, `.list-header`).
+- **Vorhandene Breakpoints, keine neuen:** `max-width: 480px` ist der übliche
+  (Kopfleiste, Kacheln, Formulare); die Landing nutzt zusätzlich `720px` und `960px` für ihr
+  Raster. Eine neue Grenze nur mit Grund, den der Plan nennt.
+- **Seitenschema zuerst:** `.card`, `.list-header`, `.entry-list`, `.site-topbar` aus
+  `src/styles.css` sind schon für schmale Displays gebaut. Wer sie nutzt, statt eigene
+  Kopfzeilen oder Listen zu bauen, bekommt das Verhalten mit.
+- **Lange Wörter in Überschriften:** Michroma in Großbuchstaben ist breit; ein Wort wie
+  „RUNDENBASIERTE“ braucht bei 32 px rund 470 px. Ein einzelnes langes Wort bekommt an der
+  richtigen Stelle ein weiches Trennzeichen (`Runden&shy;basierte`). `hyphens: auto` mit
+  `overflow-wrap: anywhere` nur dort, wo der Text nicht feststeht; `hyphens: auto` trennt
+  auch Wörter, die passen würden („TAK-TIK“). Kartenüberschriften brechen schon global um.
+- **Mitlaufende Kopfleiste:** `.site-topbar` ist `sticky` und gut 50 px hoch. Sprungziele
+  (`scrollIntoView`, Fragmente) brauchen ein `scroll-margin-top`, das darüber hinausreicht,
+  sonst landet die Überschrift unter der Leiste.
+
 ## Namen, Kommentare und Dokumentation
 
 **Namen tragen das Was.** Klassen, Funktionen, Signale und Variablen heißen so, dass man
@@ -290,6 +327,52 @@ und aus der Repo-Wurzel die Komplexität der geänderten Dateien:
 lizard -l typescript -C 5 -a 6 -w <geaenderte .ts-Dateien>
 ```
 
+### Im Browser: Handy und Desktop
+
+Jede Änderung, die man sieht (Template, Styles, neue Seite), wird im Browser angesehen:
+auf **375 px** (Handy), **768 px** (Tablet) und am **Desktop**. Unit-Tests sehen kein Layout.
+
+1. Das Gesamtsystem läuft (`docker compose up`, Backend auf :8000). Die Kopie im
+   Scratchpad per `rsync` auf Stand bringen und daraus `ng serve` starten, über eine
+   temporäre `.claude/launch.json` im Repo (ein absolutes `cwd` nimmt sie nicht an, daher
+   über `sh -c`):
+
+   ```json
+   { "version": "0.0.1", "configurations": [{ "name": "frontend-vorschau",
+     "runtimeExecutable": "sh",
+     "runtimeArgs": ["-c", "cd <SCRATCH>/frontend && npx ng serve --port 4200"],
+     "port": 4200 }] }
+   ```
+
+   Port 4200, weil Keycloak nur diese Origin für `radish-web` kennt. Seiten unter `/games`
+   brauchen den Login `test-user`/`test-user`.
+2. Im In-App-Browser die Größe umstellen (Handy 375 × 812, Tablet 768 × 1024, Desktop),
+   jede betroffene Seite neu laden und **erst nach dem Laden der Schriften messen**:
+   Michroma und Exo 2 kommen mit `font-display: swap`; vorher misst man die schmalere
+   Ersatzschrift und übersieht Überläufe.
+
+   ```js
+   await document.fonts.ready;
+   ({
+     seitenbreite: document.documentElement.scrollWidth,
+     zuBreit: Array.from(document.querySelectorAll('body *'))
+       .filter((e) => e.getBoundingClientRect().right > 375.5)
+       .map((e) => `${e.tagName}.${e.className}`),
+   });
+   ```
+
+   Gegen die feste Zahl 375 vergleichen, nicht gegen `innerWidth`: ragt etwas heraus, wird
+   im Handy-Modus das Layout breiter (`innerWidth` z.B. 490), und der Vergleich mit
+   `innerWidth` meldet nichts. Ein Zeichen dafür: die mitlaufende Kopfleiste verschwindet
+   beim Scrollen aus dem sichtbaren Bereich.
+3. Zusätzlich ansehen (Screenshot): Umbrüche von Überschriften, Buttons, die nicht
+   abgeschnitten sind, Kopfleiste nach dem Scrollen, Sprungziele unter der Kopfleiste.
+4. Danach den Server stoppen, die Größe auf Desktop zurückstellen und
+   `.claude/launch.json` wieder löschen.
+
+Wer etwas nicht im Browser prüfen konnte (z.B. ohne laufendes Backend), sagt das im
+Bericht, statt „geprüft“ zu schreiben.
+
 ## Vor dem Abschluss
 
 - Grundlage war ein Plan mit `Status: Freigegeben`, und umgesetzt ist genau ein Schritt,
@@ -312,4 +395,7 @@ lizard -l typescript -C 5 -a 6 -w <geaenderte .ts-Dateien>
 - `lizard -l typescript -C 5 -a 6 -w` meldet keine neue oder geänderte Funktion.
 - `ng lint` ohne Befund, `ng test` grün, `ng build` ohne Fehler; neue Specs sind dabei,
   bestehende unverändert (oder die Änderung ist erlaubt).
+- Sichtbare Änderungen sind responsiv gebaut und im Browser auf 375 px, 768 px und
+  Desktop angesehen (gemessen nach `document.fonts.ready`): nichts ragt seitlich heraus,
+  alles ist per Tippen bedienbar. Was nicht geprüft werden konnte, ist genannt.
 - Annahmen und Auffälligkeiten sind dem Nutzer genannt.

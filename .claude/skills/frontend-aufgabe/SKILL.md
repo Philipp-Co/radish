@@ -1,8 +1,8 @@
 ---
 name: frontend-aufgabe
-description: Startet eine Aufgabe im Angular-Frontend von radish in fester Reihenfolge – erst plant der Frontendarchitekt, dann gibt der Nutzer den Plan frei, dann setzt der Frontendentwickler Schritt für Schritt um. Aufruf mit einer Aufgabenbeschreibung oder dem Pfad eines vorhandenen Plans unter radish/frontend/tmp/architektur/.
+description: Startet eine Aufgabe im Angular-Frontend von radish in fester Reihenfolge – erst plant der Frontendarchitekt, dann gibt der Nutzer den Plan frei, dann setzt der Frontendentwickler Schritt für Schritt um. Aufruf mit einer Aufgabenbeschreibung, mit dem Pfad eines vorhandenen Plans unter radish/frontend/tmp/architektur/ zum Weitermachen, oder mit Pfad und dem, was fehlt, zurück zum Architekten.
 disable-model-invocation: true
-argument-hint: <aufgabe> | <pfad zum plan>
+argument-hint: <aufgabe> | <pfad zum plan> [was fehlt]
 ---
 
 # Frontend-Aufgabe: Architekt, Freigabe, Entwickler
@@ -15,7 +15,7 @@ Phase 1 wird kein Code geändert, in Phase 3 wird nicht neu geplant.
 
 ## Einstieg
 
-- **Ist der Auftrag ein Pfad** zu einem Plan unter `radish/frontend/tmp/architektur/`,
+- **Ist der Auftrag nur ein Pfad** zu einem Plan unter `radish/frontend/tmp/architektur/`,
   lies den Plan und mach dort weiter, wo sein Status steht:
 
   | Status | Weiter mit |
@@ -23,6 +23,8 @@ Phase 1 wird kein Code geändert, in Phase 3 wird nicht neu geplant.
   | `Entwurf` | Phase 2 (Freigabe) |
   | `Freigegeben (…)` | Phase 3 (Umsetzung), beim ersten Schritt ohne `[x]` |
   | `Umgesetzt` / `Verworfen` | nichts tun, dem Nutzer den Status nennen |
+- **Folgt auf den Pfad noch Text** (was fehlt oder sich geändert hat): Rückweg zum
+  Architekten (siehe unten), gleich welcher Status. Bei `Verworfen` vorher nachfragen.
 - **Sonst** ist der Auftrag eine neue Aufgabe: Phase 1.
 - **Ist der Auftrag leer oder unklar**, frag nach, bevor eine Phase beginnt.
 
@@ -61,10 +63,26 @@ Nur bei `Status: Freigegeben`.
    Schritt beginnt erst, wenn der Nutzer ihn freigibt.
 5. Ist der letzte Schritt abgehakt, setze `Status: Umgesetzt`.
 
-**Passt der Plan nicht** (eine Annahme stimmt nicht, ein Schritt geht nur gegen eine
-Regel oder ein ADR): nicht im Code umplanen. Halt an, nenne die Stelle, und zurück in
-Phase 1 – der Architekt überarbeitet den Plan, der fällt auf `Entwurf` und braucht ein
-neues Ja.
+Fehlt etwas oder passt der Plan nicht: Rückweg zum Architekten (siehe unten).
 
 Committet wird nur, wenn der Nutzer es sagt. Am Plan ändert der Entwickler nur die
 Häkchen und den Status.
+
+## Rückweg zum Architekten
+
+Ausgelöst wird er, wenn
+
+- der Nutzer meldet, dass im Plan etwas fehlt oder sich geändert hat, in der laufenden
+  Sitzung oder mit `/frontend-aufgabe <pfad zum plan> <was fehlt>`, oder
+- der Entwickler merkt, dass der Plan nicht passt (eine Annahme stimmt nicht, ein Schritt
+  geht nur gegen eine Regel oder ein ADR).
+
+Dann:
+
+1. Der Entwickler hält an und plant nicht im Code um. Ist ein Schritt halb umgesetzt,
+   bleibt er ohne `[x]`; nenne dem Nutzer, was davon im Arbeitsbaum liegt. Zurückgebaut
+   wird nur auf seine Ansage.
+2. Der Architekt überarbeitet den Plan (Skill `frontend-architekt`, Abschnitt
+   „Überarbeiten“). Der Plan fällt auf `Status: Entwurf`.
+3. Weiter mit Phase 2: Halt, Entscheidungen, neues Ja. Danach Phase 3 beim ersten
+   offenen Schritt.
