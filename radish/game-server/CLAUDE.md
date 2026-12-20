@@ -4,9 +4,9 @@ Django-Projekt (App `instances`) im game-server-Container. Daneben laufen dort v
 `zucchini_server` + `radish_server` (`game-instance-1` bis `-4`, UDP 9999–10002), alle
 unter supervisord (`docker/game-server/supervisord.conf`). Dieses Django setzt Spiele
 seiner Instanzen auf und bricht sie ab. Keine Datenbank, keine Models. Nur das Backend
-darf aufrufen: Keycloak-JWT mit Audience `radish-game-server` und Realm-Rolle
-`Technischer-User-Backend` (`instances/interfaces/auth/`, PyJWT statt simplejwt, weil
-simplejwt `django.contrib.auth` samt DB braucht).
+darf aufrufen: Keycloak-JWT mit Audience `radish-game-server`, Realm-Rolle
+`Technischer-User-Backend` und `azp` `radish-backend` (`instances/interfaces/auth/`,
+PyJWT statt simplejwt, weil simplejwt `django.contrib.auth` samt DB braucht).
 Ausführlich: `README.md` in diesem Verzeichnis.
 
 ## Befehle

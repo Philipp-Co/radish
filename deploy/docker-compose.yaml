@@ -3,7 +3,7 @@
 # Rechner ist. Die Unterschiede:
 #
 #   - Die Images kommen fertig aus ghcr.io (CI, .github/workflows/ci.yml), alle
-#     vier aus derselben Revision (RADISH_IMAGE_TAG).
+#     fuenf aus derselben Revision (RADISH_IMAGE_TAG).
 #   - Von aussen ist nur Caddy erreichbar (80/443). Caddy holt das Zertifikat
 #     bei Let's Encrypt und reicht weiter: Keycloak unter /auth, alles andere ans
 #     Backend (Caddyfile). Der Login im Frontend (PKCE, crypto.subtle) geht nur
@@ -113,6 +113,10 @@ services:
     depends_on:
       backend-migrate:
         condition: service_completed_successfully
+      # Rollen, Service-Account und Audience, die das Backend braucht, stehen
+      # erst nach dem Abgleich sicher im Realm.
+      keycloak-config:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   # Bringt das Schema auf den Stand der Migrationen und endet, bei jedem
@@ -198,6 +202,8 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+      keycloak-config:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   keycloak:
@@ -254,6 +260,33 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+
+  # Bringt den Realm "radish" bei jedem `docker compose up` auf den Stand des
+  # Images und endet (docs/adrs/adr_1_keycloak-realm-abgleich-beim-start.md):
+  # Realm-Einstellungen samt Haertung, Clients, Rollen und die Rollen der
+  # Service-Accounts; im Realm master nur den Brute-Force-Schutz. Spieler,
+  # radish-admin und den Admin in master fasst er nicht an. Was in der
+  # Admin-Konsole daran geaendert wird, ueberschreibt der naechste Start.
+  # Dieselbe Revision wie Keycloak (docker/keycloak/Dockerfile, Ziel config).
+  keycloak-config:
+    <<: *gehaertet
+    image: ghcr.io/philipp-co/radish-keycloak-config:${RADISH_IMAGE_TAG:-latest}
+    environment:
+      # Im Docker-Netz, nicht ueber Caddy (der reicht /auth/admin/ nicht weiter).
+      KEYCLOAK_URL: "http://keycloak:8080"
+      # Der Admin im Realm master. Wer dessen Passwort in der Konsole aendert,
+      # muss es auch in .env aendern, sonst scheitert der Abgleich und Backend
+      # und game-server starten nicht.
+      KEYCLOAK_USER: "admin"
+      KEYCLOAK_PASSWORD: ${RADISH_KEYCLOAK_ADMIN_PASSWORD:?RADISH_KEYCLOAK_ADMIN_PASSWORD fehlt in deploy/.env}
+      # Dieselben Platzhalter wie beim ersten Import (Dienst keycloak).
+      RADISH_PUBLIC_URL: "https://${RADISH_HOST}"
+      RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET: ${RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET:?RADISH_KEYCLOAK_BACKEND_CLIENT_SECRET fehlt in deploy/.env}
+      RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET: ${RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET:?RADISH_KEYCLOAK_GAME_SERVER_CLIENT_SECRET fehlt in deploy/.env}
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   postgres-data:

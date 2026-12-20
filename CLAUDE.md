@@ -11,7 +11,7 @@ Testfunktionen (`test_world_faengt_leer_an`). Neuer Code folgt dem.
 Umgebungsvariablen, die unser eigener Code liest (Python, C, Shell, Init-SQL,
 Realm-Platzhalter), beginnen mit `RADISH_`, z.B. `RADISH_DB_HOST`,
 `RADISH_KEYCLOAK_BASE_URL`, `RADISH_SECRET_KEY`. Ohne Präfix bleiben nur Variablen
-fremder Software: `POSTGRES_*`, `KC_*` und `KEYCLOAK_ADMIN*` (Keycloak),
+fremder Software: `POSTGRES_*`, `KC_*` (Keycloak), `KEYCLOAK_*` (`keycloak-config-cli`),
 `DJANGO_SETTINGS_MODULE`, `PYTHON*`. Die Django-Settings selbst (`settings.KEYCLOAK_BASE_URL`)
 heißen weiter ohne Präfix.
 
@@ -97,8 +97,14 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
 - **Realm:** `docker/keycloak/realm-radish.json` ist der Realm der Entwicklung. Das
   Server-Image (`docker/keycloak/Dockerfile`) macht daraus per
   `realm-production.jq` den für `deploy/`: ohne Testkonten, Adressen und Secrets als
-  `${…}`-Platzhalter. Ein neuer Client oder eine neue localhost-Adresse im Realm
-  braucht dort eine Regel, sonst bricht der Image-Build ab.
+  `${…}`-Platzhalter, gehärtet. Ein neuer Client oder eine neue localhost-Adresse im Realm
+  braucht dort eine Regel, sonst bricht der Image-Build ab. Keycloak liest den Realm nur
+  beim ersten Start; danach gleicht ihn der Einmal-Dienst `keycloak-config`
+  (`keycloak-config-cli`, `docker/keycloak/Dockerfile` Ziel `config`, Datei aus
+  `realm-config.jq`) bei jedem Start ab: Realm-Einstellungen, Clients, Rollen, nie Benutzer
+  (ADR 1); im Realm `master` nur den Brute-Force-Schutz (`master-config.jq`, Werte aus
+  `haertung.jq`). Ein Feld, das aus `realm-radish.json` verschwindet, muss `realm-config.jq`
+  ausdrücklich leeren, sonst bleibt es auf dem Server stehen.
 - **Gespiegelte Regeln:** der Client rechnet Sicht und Sichtlinie nach
   (`client/src/control/{visibility,line_of_sight}.c` ↔
   `game/src/control/{visibility,attack_unit}.c`). Das Backend prüft Karten nach den
@@ -146,7 +152,9 @@ docker compose up --build     # alles unter http://localhost:8000, Keycloak auf 
 
 Dienste: `backend` (:8000), `backend-db` (:5433), `backend-migrate` (läuft einmal und
 endet), `game-server` (Django :8090, vier Instanzen auf UDP 9999–10002), `keycloak`
-(:8081), `keycloak-db`. Logins aus `docker/keycloak/realm-radish.json`:
+(:8081), `keycloak-db`, `keycloak-config` (gleicht den Realm mit
+`docker/keycloak/realm-radish.json` ab, läuft einmal und endet; eine Änderung an der Datei
+gilt nach `docker compose up`, ohne `down -v`). Logins aus `docker/keycloak/realm-radish.json`:
 `test-user`/`test-user`, `test-user-2`/`test-user-2` (Player), `radish-admin`/`radish-admin`
 (nur Radish-Admin). Hilfsskripte für Tokens, Spiele und Server-Registrierung liegen unter
 `scripts/`. Die CI (`.github/workflows/ci.yml`) fährt bei jedem Push C-Tests, Wasm-Build,

@@ -17,10 +17,10 @@ api/
   interfaces/            HTTP- und WebSocket-Schnittstellen
     urls.py, routing.py  URLs (HTTP) und WebSocket-Routen
     exception_handler.py fachliche Fehler (domain/errors.py) -> HTTP-Antwort
-    admin/               Adminbereich (Rolle "Radish-Admin"), /api/admin/...
-    player/              Spieler (Rolle "Player"), /api/client/... und ws/
-    servers/             Spielinstanzen (Rolle "Technischer-User-Server"), /api/servers/...
-    auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rollen
+    admin/               Adminbereich (Rolle "Radish-Admin" über radish-web), /api/admin/...
+    player/              Spieler (Rolle "Player" über radish-web), /api/client/... und ws/
+    servers/             Spielinstanzen (Rolle "Technischer-User-Server" über radish-game-server), /api/servers/...
+    auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rolle und Client (azp)
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
     errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed)

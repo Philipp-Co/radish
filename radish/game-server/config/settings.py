@@ -153,6 +153,10 @@ KEYCLOAK_JWK_URL = f"{KEYCLOAK_INTERNAL_BASE_URL}/realms/{KEYCLOAK_REALM}/protoc
 KEYCLOAK_AUDIENCE = "radish-game-server"
 # Die Realm-Rolle des Service-Accounts von "radish-backend".
 KEYCLOAK_BACKEND_ROLE = "Technischer-User-Backend"
+# Der Client, von dem das Token stammen muss (Klaim "azp"): Die Rolle allein
+# reicht nicht (docs/adrs/adr_2_tokens-an-den-anfordernden-client-binden.md).
+# Steht im Realm fest, deshalb ohne Umgebungsvariable.
+KEYCLOAK_BACKEND_CLIENT_ID = "radish-backend"
 
 # Das Log: eine Zeile je Meldung im Format der C-Server desselben Containers,
 # Stufe aus RADISH_LOG_LEVEL -- Aufbau und Begruendung in config/log_config.py,

@@ -117,7 +117,7 @@ Leser gleich sind.
    | Grenze | Backend | Gegenseite |
    |---|---|---|
    | REST-API für das Frontend | `api/interfaces/{player,admin}/views/` und `serializers/`, `api/interfaces/urls.py`, Fehlerform in `interfaces/exception_handler.py` | `radish/frontend/src/app/core/api.service.ts` (plant der Frontendarchitekt) |
-   | Rollen und Tokens | `interfaces/*/roles/`, `interfaces/auth/`, JWT-Einstellungen in `config/settings.py` | `docker/keycloak/realm-radish.json`, `realm-production.jq` (neuer Client oder neue localhost-Adresse braucht dort eine Regel) |
+   | Rollen und Tokens | `interfaces/*/roles/`, `interfaces/auth/` (Rolle **und** Client `azp` je Bereich, ADR 2), JWT-Einstellungen und Client-Ids in `config/settings.py` | `docker/keycloak/realm-radish.json`; `realm-production.jq` (neuer Client oder neue localhost-Adresse braucht dort eine Regel) und `realm-config.jq` (Datei für den Abgleich bei jedem Start, ADR 1; ein Feld, das aus dem Realm verschwindet, muss dort geleert werden); Härtung in `haertung.jq`, Realm `master` in `master-config.jq`; Gegenprüfung im game-server (`instances/interfaces/auth/`) |
    | Instanz-API | `api/domain/servers/instance_client.py`, `service_token.py` | `radish/game-server/instances/` |
    | Registrierung und Spielende | `api/interfaces/servers/` | `docker/game-server/register_instance.py` |
    | Startdokument und Welt | `instance_client.py`, `api/domain/maps/world.py`, `rules.py` | `radish/game/schema/{spielstart,world}.schema.json`, Leser in `radish/game/src/serialization/` |
@@ -137,8 +137,8 @@ Leser gleich sind.
      `servers` importieren einander nicht; was mehrere brauchen, gehört nach `domain/`.
      Die domain kennt kein DRF und kein `django.http`. Eine neue Regel dieser Art ist eine
      neue Testmethode in `test_architecture.py` (siehe Architekturtests unten).
-   - **Endpunkte und Rollen:** je Endpunkt Methode, URL, Bereich, Rolle
-     (`permission_classes = [IsAuthenticated, Has…Role]`), View-Art nach dem gewählten
+   - **Endpunkte und Rollen:** je Endpunkt Methode, URL, Bereich, Rolle samt Client
+     (`permission_classes = [IsAuthenticated, Has…Role]`, ADR 2), View-Art nach dem gewählten
      Vorbild, Serializer für Ein- und Ausgabe, Statuscodes. Ein neuer URL-Bereich braucht
      einen Eintrag in `test_permissions.py` (siehe Architekturtests unten).
    - **Architekturtests:** Prüfe, ob der Entwurf einen neuen Architekturtest sinnvoll

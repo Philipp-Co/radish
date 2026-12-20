@@ -109,7 +109,7 @@ api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,auth}
 | `api/models/` | ein Model je Datei, Enums wie `GameStatus` | Django, sonst nichts aus `api` |
 | `api/domain/<thema>/` | Geschäftslogik: Abläufe, Regeln, Transaktionen, Aufrufe an andere Dienste | `api.models`, Django-ORM; **kein** DRF, kein `django.http` |
 | `api/interfaces/<bereich>/` | `views/`, `serializers/`, `roles/` je Bereich | `api.domain`, `api.models`, `api.interfaces.auth`; **nie** einen anderen Bereich |
-| `api/interfaces/auth/` | Token prüfen (HTTP und WebSocket), Realm-Rollen lesen | keinen Bereich |
+| `api/interfaces/auth/` | Token prüfen (HTTP und WebSocket), Realm-Rolle und Client (`azp`) prüfen | keinen Bereich |
 | `web/` | Frontend, `/config.json`, Wasm-Client und Asset-Manifest ausliefern | `api.domain`, nie `api.interfaces` |
 
 Durchgesetzt wird das, bis auf die Zeile `web`, von den Architekturtests. Sie sind
@@ -123,6 +123,11 @@ Vorgabe, nicht Teil der Arbeit (siehe „Architekturtests: einhalten, nicht anfa
   Bereichs. `api/tests/architecture/test_permissions.py` prüft das je URL-Bereich
   (`/api/client/`, `/api/admin/`, `/api/servers/`). Neue Endpunkte gehören in einen dieser
   Bereiche; einen neuen Bereich legst du nicht an.
+- **Rolle und Client gehören zusammen** (ADR 2): Jede Rollenklasse prüft über
+  `auth/roles/realm_roles.has_role` die Realm-Rolle **und** den Client, der das Token
+  angefordert hat (`azp`): `radish-web` für `player` und `admin`, `radish-game-server`
+  für `servers`. Eine Rolle wird nie ohne Client geprüft, auch nicht am WebSocket
+  (`has_player_role`). Testtokens tragen `azp` (`helpers.py`).
 - **Der Spieler kommt allein aus dem Token**, nie aus der Anfrage. Ein Feld, das der
   Aufrufer nicht setzen darf, ist im Serializer `read_only`.
 - **Fachliche Fehler wirft die domain als `DomainError`**, mit `field`, wenn er zu einem

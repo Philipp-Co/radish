@@ -195,6 +195,12 @@ html.login-pf body,
   background: transparent;
 }
 
+/* keycloak.v2 setzt (seit 26.x) einen farbigen Streifen oben an die Karte;
+   die Karte im Frontend hat keinen. */
+.pf-v5-c-login__main-header {
+  border-top: none;
+}
+
 .pf-v5-c-login__main-footer-band {
   border-top: 1px solid var(--radish-border);
   color: var(--radish-text-dim);

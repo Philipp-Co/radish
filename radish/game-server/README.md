@@ -91,7 +91,8 @@ dasselbe Verfahren wie in der Gegenrichtung, wo sich die Instanzen mit
   `RADISH_KEYCLOAK_INTERNAL_BASE_URL`. PyJWT direkt statt simplejwt wie im
   Backend: simplejwt braucht `django.contrib.auth` samt Datenbank.
 - `HasBackendRole` verlangt die Realm-Rolle `Technischer-User-Backend`, die nur
-  der Service-Account von `radish-backend` traegt.
+  der Service-Account von `radish-backend` traegt, und dass das Token von diesem
+  Client stammt (Klaim `azp`, ADR 2).
 
 Ohne Token oder mit einem ungueltigen antwortet die API mit 401, mit einem
 gueltigen ohne die Rolle mit 403. Tokens des Service-Accounts

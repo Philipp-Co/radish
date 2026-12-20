@@ -106,7 +106,7 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 | `radish/frontend/` | Angular-Frontend: Login, Spielübersicht, Lobby mit Kartenwahl, Armeen, Spielansicht, Adminbereich (Rolle „Radish-Admin“, darunter der Karteneditor) — bindet `radish/web/` unter `/wasm/` ein — siehe [radish/frontend/README.md](radish/frontend/README.md) |
 | `radish/backend/` | Django: Matchmaking, Armeen, Katalog, Karten, Prüfung der Keycloak-Tokens und der WebSocket zum Spielserver (`api/`); liefert `radish/frontend/` und `radish/web/` unter `/` bzw. `/wasm/` mit aus (`web/`) — siehe [radish/backend/README.md](radish/backend/README.md) |
 | `radish/game-server/` | Django im game-server-Container: startet und bricht die Spiele seiner Instanzen ab — siehe [radish/game-server/README.md](radish/game-server/README.md) |
-| `docker/` | Dockerfiles der vier Images (`backend`, `backend-migrate`, `game-server`, `keycloak` für den Server), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
+| `docker/` | Dockerfiles der fünf Images (`backend`, `backend-migrate`, `game-server`, `keycloak` und `keycloak-config` für den Server), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
 | `deploy/` | Betrieb auf einem Server: Compose-Datei mit Caddy davor, `.env`-Generator — siehe [deploy/README.md](deploy/README.md) |
 | `docs/` | Beschreibungen, die über ein Unterprojekt hinausgehen: [logging.md](docs/logging.md) (Zeilenformat, Stufen, Einstellen über `RADISH_LOG_LEVEL`/`RADISH_LOG_PATH`, Correlation-Id, Melden im Code) |
 | `scripts/` | Abhängigkeiten holen (`fetch-deps.sh`), Seed-Dump schreiben, Hilfen für Tokens, Spiele und das Anmelden eines Servers |
@@ -498,6 +498,7 @@ eigener nginx-Container mehr davor.
 | `backend-migrate` | — | bringt das Schema auf Stand und endet; Inhalte lädt er nicht (siehe [Startdaten](#startdaten)) |
 | `keycloak` | 8081 → 8080 | Login, Rollen und Tokens für Spieler, Admins und Spielserver |
 | `keycloak-db` | — | Postgres von Keycloak, getrennt von `backend-db` |
+| `keycloak-config` | — | gleicht den Realm mit `docker/keycloak/realm-radish.json` ab und endet, vor `backend` und `game-server`; Testkonten bekommen dabei ihr Passwort aus der Datei zurück ([ADR 1](docs/adrs/adr_1_keycloak-realm-abgleich-beim-start.md)) |
 
 Das `backend`-Image baut beides selbst: den Wasm-Client in einem eigenen
 Emscripten-Stage (`emscripten/emsdk`, dieselbe Version wie `emsdk/`) und
