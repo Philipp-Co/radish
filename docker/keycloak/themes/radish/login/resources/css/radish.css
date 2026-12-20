@@ -108,8 +108,8 @@ html.login-pf body,
   background: var(--radish-bg);
 }
 
-/* Kopfleiste wie im Frontend (.topbar in
-   radish/frontend/src/app/pages/games/games-shell.component.ts): ueber die
+/* Kopfleiste wie im Frontend (.site-topbar in
+   radish/frontend/src/styles.css): ueber die
    ganze Breite oben, "radish" links, Linie darunter -- bei Aenderungen dort
    hier nachziehen. Nur per CSS, Keycloaks template.ftl bleibt unveraendert:
    #kc-header sitzt dort im zentrierten Raster und wird hier herausgeloest. */

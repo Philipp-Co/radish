@@ -20,6 +20,8 @@ SDL_image/
 radish/frontend/node_modules/
 radish/frontend/dist/
 radish/frontend/.angular/
+# Plaene des Frontendarchitekten (.claude/skills/frontend-architekt), nur lokal.
+radish/frontend/tmp/architektur/
 # Der Katalog-Dump (scripts/db-dump-seed.sh schreibt ihn in die Wurzel) gehoert
 # nicht ins Repo -- ebenso wenig andere SQL-Dateien.
 /seed.sql
@@ -29,3 +31,6 @@ radish/frontend/.angular/
 
 # Die Passwoerter und Secrets eines Servers (deploy/generate-env.sh).
 deploy/.env
+
+# Ordnerdaten des macOS-Finders, in jedem Verzeichnis.
+.DS_Store
