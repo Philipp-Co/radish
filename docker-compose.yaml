@@ -15,7 +15,7 @@ services:
     image: radish-backend:alpine
     environment:
       # Alle Variablen der Anwendung beginnen mit RADISH_; was anders heisst
-      # (POSTGRES_*, KC_*, KEYCLOAK_ADMIN*), liest fremde Software.
+      # (POSTGRES_*, KC_*, KEYCLOAK_*), liest fremde Software.
       #
       # RADISH_KEYCLOAK_BASE_URL bleibt die von aussen erreichbare Adresse (fuer
       # das Frontend per /config.json und die Issuer-Pruefung, siehe settings.py);
@@ -54,6 +54,8 @@ services:
     depends_on:
       keycloak:
         condition: service_started
+      keycloak-config:
+        condition: service_completed_successfully
       backend-migrate:
         condition: service_completed_successfully
     restart: unless-stopped
@@ -225,8 +227,12 @@ services:
       # Je Instanz ihr UDP-Port aus supervisord.conf.
       - "9999-10002:9999-10002/udp"
     depends_on:
-      - keycloak
-      - backend
+      keycloak:
+        condition: service_started
+      keycloak-config:
+        condition: service_completed_successfully
+      backend:
+        condition: service_started
     networks:
       default:
         ipv4_address: 172.28.1.10
@@ -243,11 +249,14 @@ services:
     restart: unless-stopped
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    # Dieselbe Version wie docker/keycloak/Dockerfile (ARG KEYCLOAK_IMAGE), mit
+    # Digest; zusammen mit keycloak-config anheben.
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     command: ["start-dev", "--import-realm"]
     environment:
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
+      # Der Admin im Realm master, nur beim allerersten Start angelegt.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
@@ -281,6 +290,33 @@ services:
     depends_on:
       - keycloak-db
     restart: unless-stopped
+
+  # Bringt den Realm "radish" bei jedem `docker compose up` auf den Stand von
+  # docker/keycloak/realm-radish.json und endet, wie auf dem Server
+  # (deploy/docker-compose.yaml, docs/adrs/adr_1_keycloak-realm-abgleich-beim-start.md).
+  # Keycloak liest die Datei sonst nur, solange keycloak-db-data leer ist. Hier
+  # mit dem Realm der Entwicklung, so wie er ist: die Testkonten stehen darin
+  # und bekommen bei jedem Start ihr Passwort aus der Datei zurueck. Weitere
+  # Konten (selbst registrierte) bleiben. Die Einstellungen sind dieselben wie
+  # im Image fuer den Server (docker/keycloak/Dockerfile, Ziel config).
+  keycloak-config:
+    # Dieselbe Version wie dort; zusammen mit Keycloak anheben.
+    image: adorsys/keycloak-config-cli:6.6.0-26.8.1@sha256:1fafe0823820981c5d33d0e7682a27a817f4a178ab6933387a5c2fca366f92f2
+    environment:
+      KEYCLOAK_URL: "http://keycloak:8080"
+      KEYCLOAK_USER: admin
+      KEYCLOAK_PASSWORD: admin
+      KEYCLOAK_AVAILABILITYCHECK_ENABLED: "true"
+      KEYCLOAK_AVAILABILITYCHECK_TIMEOUT: "120s"
+      IMPORT_FILES_LOCATIONS: /config/realm-radish.json
+      IMPORT_CACHE_ENABLED: "false"
+      IMPORT_BEHAVIORS_REMOVEDEFAULTROLEFROMUSER: "true"
+    volumes:
+      - ./docker/keycloak/realm-radish.json:/config/realm-radish.json:ro
+    depends_on:
+      keycloak:
+        condition: service_started
+    restart: "no"
 
 volumes:
   keycloak-db-data:

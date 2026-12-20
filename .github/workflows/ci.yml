@@ -242,6 +242,12 @@ jobs:
           # lokal laeuft das unveraenderte Keycloak-Image.
           - image: keycloak
             deps: ""
+          # Der Abgleich des Realms bei jedem Start (keycloak-config-cli),
+          # aus demselben Dockerfile wie Keycloak, Ziel "config".
+          - image: keycloak-config
+            deps: ""
+            dockerfile: keycloak
+            target: config
     env:
       # Kleinbuchstaben: Docker verlangt sie, der Besitzer heisst Philipp-Co.
       IMAGE: ghcr.io/philipp-co/radish-${{ matrix.image }}
@@ -272,7 +278,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/${{ matrix.image }}/Dockerfile
+          file: docker/${{ matrix.dockerfile || matrix.image }}/Dockerfile
+          target: ${{ matrix.target }}
           push: ${{ env.PUSH == 'true' }}
           tags: |
             ${{ env.IMAGE }}:sha-${{ github.sha }}

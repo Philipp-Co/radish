@@ -29,6 +29,8 @@ class KeycloakClaims(TypedDict):
     """
 
     sub: str
+    # Der Client, der das Token angefordert hat (z.B. "radish-web").
+    azp: NotRequired[str]
     email: NotRequired[str]
     email_verified: NotRequired[bool]
     preferred_username: NotRequired[str]

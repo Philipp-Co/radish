@@ -33,8 +33,10 @@ Internet ──443──▶ caddy ──/auth/realms/radish/…, /auth/resources
 - Das Frontend kennt keine Keycloak-Adresse aus dem Build. Es lädt sie beim Start unter
   `/config.json` vom Backend, das sie aus `RADISH_KEYCLOAK_BASE_URL` nimmt.
 - Die Images kommen fertig aus ghcr.io. Die CI baut sie bei jedem grünen Push auf `main`:
-  `radish-backend`, `radish-backend-migrate`, `radish-game-server` und `radish-keycloak`
-  (Produktionsmodus, Realm ohne Testkonten, siehe `docker/keycloak/Dockerfile`).
+  `radish-backend`, `radish-backend-migrate`, `radish-game-server`, `radish-keycloak`
+  (Produktionsmodus, gehärteter Realm ohne Testkonten, siehe `docker/keycloak/Dockerfile`)
+  und `radish-keycloak-config` (gleicht den Realm bei jedem Start ab, siehe
+  „Keycloak-Realm“).
 
 | Datei | Was |
 |---|---|
@@ -429,9 +431,10 @@ sudo docker compose pull
 sudo docker compose up -d
 ```
 
-Beim ersten Start legt Keycloak den Realm an, der game-server wartet, bis Keycloak und
-Backend bereit sind. `sudo docker compose ps` zeigt alle Dienste als `running` bzw.
-`healthy`, `backend-migrate` als beendet. Ob Caddy das Zertifikat bekommen hat, steht in
+Beim ersten Start legt Keycloak den Realm an, `keycloak-config` gleicht ihn ab, und der
+game-server wartet, bis Keycloak und Backend bereit sind. `sudo docker compose ps` zeigt
+alle Dienste als `running` bzw. `healthy`, `backend-migrate` und `keycloak-config` als
+beendet. Ob Caddy das Zertifikat bekommen hat, steht in
 `sudo docker compose logs caddy`.
 
 Was von außen offen ist, zeigt:
@@ -506,56 +509,67 @@ Dann im Browser `http://localhost:8081/admin/`, Benutzer `admin`, Passwort
 `RADISH_KEYCLOAK_ADMIN_PASSWORD` aus `.env`. Keycloak hält diesen Admin für vorläufig
 und rät, in der Konsole einen dauerhaften anzulegen.
 
-Den Realm liest Keycloak nur beim allerersten Start aus dem Image. Was danach geändert
-werden soll – Redirect-URIs nach einem neuen Hostnamen, ein neues Passwort für
-`radish-admin`, Mailversand –, geht über die Konsole.
+In der Konsole ändert man nur noch, was nicht im Repo steht: Spieler-Konten, das Passwort
+von `radish-admin`, den Mailversand. Realm-Einstellungen, Clients und Rollen gleicht
+`keycloak-config` bei jedem Start mit dem Image ab (siehe „Keycloak-Realm“); eine Änderung
+daran in der Konsole ist beim nächsten `docker compose up` wieder weg.
 
-### Token des Backends für die Instanz-API nachziehen
+## Keycloak-Realm
 
-Die Instanz-API des game-servers nimmt nur ein Token des Backends an (Service-Account des
-Clients `radish-backend`, Rolle `Technischer-User-Backend`, Audience `radish-game-server`).
-Ein Realm, der vor dieser Änderung angelegt wurde, kennt das noch nicht. Ohne die
-Schritte hier scheitert jeder Spielstart, das Backend meldet dann „Kein Token fuer Instanz …“
-oder die Instanz antwortet mit 401. Deshalb **vor** dem Wechsel auf die neuen Images, im
-Realm `radish`:
+Der Realm `radish` entsteht beim allerersten Start aus dem Image (`--import-realm`), samt
+`radish-admin` und dem Passwort aus `RADISH_ADMIN_PASSWORD`. Danach liest Keycloak ihn nie
+wieder aus dem Image. Deshalb läuft bei jedem `docker compose up` der Dienst
+`keycloak-config` (`keycloak-config-cli`, Image `radish-keycloak-config`) und bringt den
+Realm auf den Stand des Images, bevor Backend und game-server starten
+(`docs/adrs/adr_1_keycloak-realm-abgleich-beim-start.md`):
 
-1. *Realm roles → Create role*: Name `Technischer-User-Backend`.
-2. *Clients → radish-backend → Settings → Capability config*: *Service accounts roles*
-   einschalten, *Save*.
-3. *Clients → radish-backend → Service accounts roles → Assign role*: nach Realm-Rollen
-   filtern, `Technischer-User-Backend` zuweisen.
-   - Die Tabelle im Reiter zeigt nur schon zugewiesene Rollen; die neue Rolle steht dort
-     erst nach dem Zuweisen.
-   - Der Dialog hinter *Assign role* steht anfangs auf *Filter by clients* und zeigt nur
-     Client-Rollen. Das Auswahlfeld oben links auf *Filter by realm roles* umstellen (in
-     manchen Versionen ist *Assign role* ein Menü, dann *Realm roles*), Haken bei
-     `Technischer-User-Backend`, *Assign*.
-4. *Clients → radish-backend → Client scopes → radish-backend-dedicated → Configure a new
-   mapper → By configuration → Audience*: Name `audience-radish-game-server`, *Included
-   Client Audience* `radish-game-server`, *Add to access token* an, *Add to ID token* aus,
-   *Save*.
-   - `radish-backend-dedicated` steht nicht unter *Client scopes* im linken Menü (das
-     zeigt nur die realmweiten Scopes), sondern im Reiter *Client scopes* auf der Seite des
-     Clients, als erste Zeile („Dedicated scope and mappers for this client“).
-   - *By configuration*, nicht *From predefined mappers*: dort gibt es nur „audience
-     resolve“, und der setzt die Audience nicht fest auf `radish-game-server`.
-   - *Included Client Audience* ist eine Suchauswahl. `radish-game-server` eintippen
-     **und den Eintrag in der aufklappenden Liste anklicken**; nur getippt wird nichts
-     gespeichert, und der Mapper fügt keine Audience hinzu.
-
-Was die Fehlermeldung beim Spielstart über einen fehlenden Schritt sagt:
-
-| Meldung | Fehlt |
+| Gleicht ab | Lässt in Ruhe |
 |---|---|
-| „Kein Token fuer Instanz …“ | Schritt 2 (Service-Account aus) |
-| 401 `Token abgelehnt: Audience doesn't match` | Schritt 4, meist *Included Client Audience* leer |
-| 403 `Erfordert die Keycloak-Rolle 'Technischer-User-Backend'.` | Schritt 3 |
+| Realm-Einstellungen samt Härtung (Brute-Force-Schutz, Passwortregel, Events) | Spieler-Konten und ihre Passwörter |
+| Clients `radish-web`, `radish-backend`, `radish-game-server` samt Redirect-URIs und Secrets aus `.env` | `radish-admin` und sein Passwort |
+| Realm-Rollen | Sitzungen und Events |
+| Rollen der Service-Accounts von Backend und game-server | im Realm `master` alles außer dem Brute-Force-Schutz, auch den Admin und sein Passwort |
+| im Realm `master` den Brute-Force-Schutz (dieselben Werte wie in `radish`) | |
 
-Nach einem 401 verwirft das Backend sein Token und holt beim nächsten Start ein neues;
-ein Neustart ist dafür nicht nötig. Nach einem 403 hält es das alte Token bis zum Ablauf
-(wenige Minuten) oder bis `sudo docker compose restart backend`.
+Was in der Konsole an der linken Spalte geändert wird, überschreibt der nächste Start.
+Dauerhaft ändert man es in `docker/keycloak/realm-radish.json` bzw.
+`docker/keycloak/realm-production.jq` und mit neuen Images.
 
-Ein neu aufgesetzter Server bringt das aus dem Image mit.
+Ob der Abgleich gelaufen ist:
+
+```bash
+sudo docker compose logs keycloak-config
+```
+
+Am Ende steht `keycloak-config-cli ran in …`. Schlägt er fehl, starten Backend und
+game-server nicht; `sudo docker compose ps -a` zeigt `keycloak-config` dann mit einem
+Exit-Code ungleich 0. Die häufigste Ursache ist `HTTP 401 Unauthorized`: Das Passwort des
+Admins im Realm `master` stimmt nicht mehr mit `RADISH_KEYCLOAK_ADMIN_PASSWORD` in `.env`
+überein, etwa weil es in der Konsole geändert wurde. Dann `.env` anpassen und
+`sudo docker compose up -d`.
+
+Der Brute-Force-Schutz in `master` zählt auch die Anmeldungen von `keycloak-config`.
+Startet der Stack fünfmal mit falschem Passwort in `.env`, ist der Admin danach bis zu 15
+Minuten gesperrt, auch für das richtige Passwort. Dann warten oder in der Konsole unter
+*Users → admin* freigeben, falls man noch angemeldet ist.
+
+### Erstes Update auf einen Server mit Abgleich
+
+Ein Server, der vor dem Abgleich aufgesetzt wurde, bekommt beim ersten Start mit
+`keycloak-config` alles, was bisher von Hand nachgezogen wurde: Härtung, Rolle
+`Technischer-User-Backend`, Service-Account und Audience für die Instanz-API, den
+abgeschalteten Browser-Flow von `radish-backend`. Ein Service-Account, der dabei oder
+früher in der Konsole angelegt wurde, verliert die Standardrolle (und damit `Player`).
+Vorher:
+
+1. Datenbank sichern wie unter „Sichern“.
+2. Prüfen, dass `RADISH_KEYCLOAK_ADMIN_PASSWORD` in `.env` das Passwort ist, mit dem man
+   sich in der Konsole als `admin` im Realm `master` anmeldet. Wenn nicht: in `.env`
+   eintragen.
+3. Von Hand angelegte Clients, Realm-Rollen oder Mapper, die bleiben sollen, gehören
+   vorher in `docker/keycloak/realm-radish.json`; sonst entfernt der Abgleich sie.
+
+Dann wie unter „Aktualisieren“.
 
 ## Aktualisieren
 
@@ -577,8 +591,20 @@ sudo docker compose up -d
 ```
 
 `git pull` holt Compose-Datei und Caddyfile. Die Migrationen laufen von selbst
-(`backend-migrate` vor dem Backend). Alle vier Images müssen aus derselben Revision
+(`backend-migrate` vor dem Backend), der Realm ebenso (`keycloak-config`, siehe
+„Keycloak-Realm“). Alle fünf Images müssen aus derselben Revision
 stammen. Alte Images räumt `sudo docker image prune` weg.
+
+**Neue Keycloak-Version:** Steht in der neuen Revision ein anderes Keycloak
+(`docker/keycloak/Dockerfile`, `ARG KEYCLOAK_IMAGE`), baut Keycloak beim ersten Start
+seine Tabellen im Schema `keycloak` um. Das lässt sich nicht zurücknehmen: Ein älteres
+Image startet auf der umgebauten Datenbank nicht mehr. Deshalb vorher sichern wie unter
+„Sichern“; zurück geht es nur mit diesem Dump. Das gilt auch für den Sprung von 26.0 auf
+26.8.3, den ersten mit festgehaltener Version. Ob Keycloak umgebaut hat und gestartet ist:
+
+```bash
+sudo docker compose logs keycloak | grep -E "Migrating|started in"
+```
 
 ## Sichern
 
@@ -596,15 +622,16 @@ sichern geht mit `-n radish` bzw. `-n keycloak`.
 ## Gut zu wissen
 
 - **Passwörter in `.env` gelten ab dem ersten Start.** Die Datenbank legt ihre
-  Benutzer nur auf einem leeren Volume an, Keycloak liest Secrets und Admin-Passwort nur
-  beim ersten Import. Ein später geändertes Passwort muss man auch dort ändern
-  (`ALTER ROLE` bzw. Admin-Konsole). `generate-env.sh` überschreibt deshalb keine
-  vorhandene `.env`.
-- **Neuer Hostname:** `RADISH_HOST` in `.env` ändern, `sudo docker compose up -d`, und
-  in der Admin-Konsole bei den Clients `radish-web` und `radish-backend` die
-  Redirect-URIs und Web Origins anpassen.
+  Benutzer nur auf einem leeren Volume an, Keycloak liest das Passwort von `radish-admin`
+  und das des Admins im Realm `master` nur beim ersten Start. Ein später geändertes
+  Passwort muss man auch dort ändern (`ALTER ROLE` bzw. Admin-Konsole). Ausnahme: die
+  Client-Secrets von Backend und game-server übernimmt `keycloak-config` bei jedem Start
+  aus `.env`. `generate-env.sh` überschreibt keine vorhandene `.env`.
+- **Neuer Hostname:** `RADISH_HOST` in `.env` ändern, `sudo docker compose up -d`. Die
+  Redirect-URIs und Web Origins von `radish-web` zieht `keycloak-config` nach.
 - **Kein Mailversand eingerichtet.** „Passwort vergessen“ und E-Mail-Bestätigung
-  brauchen SMTP (Admin-Konsole, Realm `radish`, *Realm settings → Email*).
+  brauchen SMTP (Admin-Konsole, Realm `radish`, *Realm settings → Email*). Diese
+  Einstellungen stehen nicht im Image, `keycloak-config` lässt sie deshalb stehen.
 - **Geteilte Instanz:** Anwendung und Keycloak teilen sich Speicher, Verbindungen und
   die Postgres-Version. Keycloaks Verbindungspool ist deshalb auf 20 begrenzt
   (`KC_DB_POOL_MAX_SIZE`), Postgres nimmt 100 an.
@@ -614,63 +641,27 @@ sichern geht mit `-n radish` bzw. `-n keycloak`.
 ## Keycloak-Realm härten
 
 Die Admin-Konsole ist von außen nicht erreichbar (Caddyfile), die Login- und
-Registrierungsseite des Realms `radish` aber schon – dort greift ein Angreifer an. Der
-Realm aus dem Image kommt ohne Schutz gegen Passwort-Raten, ohne Passwort-Regeln und
-ohne Protokoll. Das wird einmal nach dem ersten Start in der Admin-Konsole nachgeholt
-(Tunnel wie unter „Keycloak-Admin-Konsole“), danach bleibt es in der Datenbank.
+Registrierungsseite des Realms `radish` aber schon – dort greift ein Angreifer an. Die
+Härtung kommt deshalb mit dem Image (`docker/keycloak/realm-production.jq`) und steht
+nach jedem Start im Realm, auch auf älteren Servern (siehe „Keycloak-Realm“):
 
-Zuerst links oben im Realm-Auswahlfeld `radish` wählen – nicht `master`. Jeder Schritt
-endet mit *Save*.
-
-### 1. Schutz gegen Passwort-Raten
-
-*Realm settings → Security defenses → Brute force detection*:
-
-| Feld | Wert |
+| Was | Wert |
 |---|---|
-| Brute Force Mode | Lockout temporarily |
-| Max login failures | 5 (vorgegeben sind 30) |
-| Wait increment | 1 Minute |
-| Max wait | 15 Minuten |
-| Failure reset time | 12 Stunden |
+| Schutz gegen Passwort-Raten | nach 5 Fehlversuchen 1 Minute gesperrt, bei weiteren länger, höchstens 15 Minuten; nach 12 Stunden ohne Fehlversuch zählt Keycloak neu. Nicht dauerhaft, sonst könnte jeder ein fremdes Konto aussperren. |
+| Passwortregel | mindestens 12 Zeichen, nicht der Benutzername, nicht die E-Mail; gilt für jedes neue oder geänderte Passwort |
+| Protokoll | Logins, Fehlversuche, Registrierungen und Änderungen in der Konsole, 30 Tage, ohne den ganzen geänderten Datensatz |
 
-Die übrigen Felder bleiben, wie sie sind. Nach 5 falschen Passwörtern ist das Konto
-eine Minute gesperrt, bei weiteren Fehlversuchen länger, höchstens 15 Minuten. Nach 12
-Stunden ohne Fehlversuch zählt Keycloak wieder von vorn.
+Ein gesperrtes Konto lässt sich unter *Users → (Benutzer)* wieder freigeben. Die
+Protokolle stehen links im Menü unter *Events*; sie enthalten IP-Adressen und
+Benutzer-IDs, deshalb die Frist.
 
-Bewusst nicht *Lockout permanently*: Dann könnte jeder einen Spieler dauerhaft
-aussperren, indem er für dessen Namen absichtlich falsche Passwörter eingibt. Ein
-gesperrtes Konto lässt sich unter *Users → (Benutzer)* wieder freigeben.
+Der Realm `master` mit dem Admin der Konsole bekommt denselben Schutz gegen
+Passwort-Raten (`docker/keycloak/master-config.jq`), aber keine Passwortregel und kein
+Protokoll.
 
-Dasselbe lohnt sich im Realm `master` für den Admin der Konsole.
+Von Hand bleibt die **E-Mail-Bestätigung**, sobald es Mailversand gibt (unten).
 
-### 2. Passwort-Regeln
-
-*Authentication → Policies → Password policy → Add policy*, nacheinander:
-
-- *Minimum Length*: 12
-- *Not Username*
-- *Not Email*
-
-Die Regeln gelten für jedes neue oder geänderte Passwort, also bei der Registrierung
-und bei „Passwort ändern“. Vorhandene Konten behalten ihr Passwort, bis es das nächste
-Mal geändert wird.
-
-### 3. Protokoll
-
-*Realm settings → Events*:
-
-- *User events settings*: *Save events* an, *Expiration* 30 Tage. Keycloak hält dann
-  Logins, Fehlversuche und Registrierungen fest.
-- *Admin events settings*: *Save events* an, *Include representation* aus, *Expiration*
-  30 Tage. Das hält jede Änderung fest, die jemand in der Konsole am Realm vornimmt.
-  Mit *Include representation* stünde zusätzlich der ganze geänderte Datensatz im
-  Protokoll – unnötig viel.
-
-Lesen lässt sich beides links im Menü unter *Events*. Die Einträge enthalten
-IP-Adressen und Benutzer-IDs, deshalb die Frist: Keycloak löscht ältere Einträge selbst.
-
-### 4. E-Mail-Bestätigung (nur mit Mailversand)
+### E-Mail-Bestätigung (nur mit Mailversand)
 
 *Realm settings → Login → Verify email*: Neue Konten müssen ihre Adresse bestätigen,
 bevor sie sich anmelden können. Das bremst massenhaft angelegte Konten, braucht aber

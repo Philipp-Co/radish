@@ -45,9 +45,11 @@ class RealmAccess(TypedDict):
 class TestToken(TypedDict):
     """
     Die Claims eines validierten Keycloak-Tokens, soweit das Backend sie
-    liest: die Realm-Rollen und optional den Keycloak-Benutzernamen.
+    liest: den anfordernden Client, die Realm-Rollen und optional den
+    Keycloak-Benutzernamen.
     """
 
+    azp: str
     realm_access: RealmAccess
     preferred_username: NotRequired[str]
 
@@ -61,15 +63,17 @@ def authenticate(client: APIClient, user: AbstractBaseUser, token: TestToken) ->
 
 
 # Reicht als Ersatz fuer ein echtes, validiertes Keycloak-Token in Tests --
-# HasPlayerRole liest nur request.auth.get("realm_access", {})["roles"]
-# (siehe interfaces/auth/roles/realm_roles._realm_roles), ein einfaches dict genuegt dafuer.
-PLAYER_TOKEN: TestToken = {"realm_access": {"roles": ["Player"]}}
+# HasPlayerRole liest nur request.auth.get("azp") und
+# request.auth.get("realm_access", {})["roles"] (siehe
+# interfaces/auth/roles/realm_roles.has_role), ein einfaches dict genuegt dafuer.
+# "azp" ist der Client, ueber den sich das Konto anmeldet (settings.py).
+PLAYER_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Player"]}}
 
 # Analog zu PLAYER_TOKEN, aber fuer HasAdminRole (interfaces/admin/roles/has_admin_role.py) --
 # steht fuer ein Token eines Nutzers mit der Realm-Rolle "Radish-Admin"
 # (siehe docker/keycloak/realm-radish.json, User "radish-admin").
-ADMIN_TOKEN: TestToken = {"realm_access": {"roles": ["Radish-Admin"]}}
-SERVER_TOKEN: TestToken = {"realm_access": {"roles": ["Technischer-User-Server"]}}
+ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Radish-Admin"]}}
+SERVER_TOKEN: TestToken = {"azp": "radish-game-server", "realm_access": {"roles": ["Technischer-User-Server"]}}
 
 # Fester Katalog fuer die Tests: die Spezies "Menschen" und je TerrainCode
 # eine Zeile. Die Migrationen enthalten nur das Schema, und der Dump

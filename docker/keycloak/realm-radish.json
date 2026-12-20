@@ -133,7 +133,6 @@
         "clientRole": false,
         "composites": {
           "realm": [
-            "offline_access",
             "uma_authorization",
             "Player"
           ]
@@ -183,24 +182,6 @@
       "email": "test-user-2@example.com",
       "firstName": "Test",
       "lastName": "User 2"
-    },
-    {
-      "username": "technical-server-user",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "technical-server-user@example.com",
-      "firstName": "Technical",
-      "lastName": "Server",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "technical-server-user",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "Technischer-User-Server"
-      ]
     },
     {
       "username": "service-account-radish-game-server",

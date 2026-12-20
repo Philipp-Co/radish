@@ -1,21 +1,32 @@
+from django.conf import settings
 from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import Token
 
-from api.interfaces.auth.roles.realm_roles import _realm_roles, realm_roles_of
+from api.interfaces.auth.roles.realm_roles import has_role, request_has_role
 
 PLAYER_ROLE: str = "Player"
 
 
 def has_player_role(token: Token | None) -> bool:
-    """Ob das validierte Token die Realm-Rolle "Player" traegt -- auch fuer den WebSocket (consumers.py)."""
-    return PLAYER_ROLE in realm_roles_of(token)
+    """Ob das Token die Realm-Rolle "Player" traegt und von "radish-web" stammt.
+
+    Auch fuer den WebSocket (consumers.py).
+
+    Args:
+        token: Das validierte Token; None ohne Anmeldung.
+
+    Returns:
+        False ohne Token, ohne die Rolle oder bei einem anderen Client.
+    """
+    return has_role(token, PLAYER_ROLE, settings.KEYCLOAK_WEB_CLIENT_ID)
 
 
 class HasPlayerRole(BasePermission):
     """
-    Laesst nur Nutzer mit der Keycloak-Realm-Rolle "Player" durch.
+    Laesst nur Nutzer mit der Keycloak-Realm-Rolle "Player" durch, deren
+    Token vom Frontend (Client "radish-web") stammt.
 
     Gedacht fuer die client/-Endpunkte: die duerfen nur menschliche
     Spieler nutzen, keine technischen Server-Accounts (Rolle
@@ -27,7 +38,8 @@ class HasPlayerRole(BasePermission):
     HasPlayerRole].
     """
 
-    message = "Erfordert die Keycloak-Rolle 'Player'."
+    message = "Erfordert die Keycloak-Rolle 'Player' über den Client 'radish-web'."
 
     def has_permission(self, request: Request, view: APIView) -> bool:
-        return PLAYER_ROLE in _realm_roles(request)
+        """Ob die Anfrage die Rolle "Player" ueber "radish-web" traegt."""
+        return request_has_role(request, PLAYER_ROLE, settings.KEYCLOAK_WEB_CLIENT_ID)

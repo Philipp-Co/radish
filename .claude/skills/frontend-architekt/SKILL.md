@@ -127,9 +127,22 @@ gegen sie verstößt, ist falsch.
 
 ## Der Plan
 
-Ablage: `radish/frontend/tmp/architektur/<JJJJ-MM-TT>-<thema>.md`, z.B.
-`2026-12-19-armee-vergleich.md`. Das Verzeichnis steht in `.gitignore`; der Plan wird nie
-eingecheckt. Überarbeitet wird in derselben Datei (siehe „Überarbeiten“).
+Ablage: `radish/frontend/tmp/architektur/<JJJJ-MM-TT>-frontend-<thema>.md`, z.B.
+`2026-12-19-frontend-armee-vergleich.md`. Das Verzeichnis steht in `.gitignore`; der Plan
+wird nie eingecheckt. Überarbeitet wird in derselben Datei (siehe „Überarbeiten“).
+
+Der Dateiname nennt die Disziplin (`frontend`), damit sich Pläne von Frontend und
+Backend auch ohne Verzeichnis unterscheiden lassen. `<thema>` ist kurz, kleingeschrieben,
+ASCII, Wörter mit Bindestrich.
+
+Die Kopfzeile `Bezug:` nennt die zugehörigen Pläne der anderen Disziplin, mit Pfad ab
+Repo-Wurzel, mehrere durch Komma getrennt; gibt es keinen, steht dort `–`. Jeder Architekt
+pflegt nur die Zeile im eigenen Plan. Beim Schreiben und Überarbeiten prüft er, ob ein
+Plan des Backends auf diesen verweist, und trägt ihn ein:
+
+```bash
+grep -l "<dateiname dieses plans>" radish/backend/tmp/architektur/*.md 2>/dev/null
+```
 
 Deutsch, knapp, Tabellen statt Fließtext, wo es geht. Pfade relativ zur Repo-Wurzel, mit
 Zeile, wo es hilft. ✔ hinter einer Aussage heißt: im Code nachgesehen; ohne ✔ ist es
@@ -140,6 +153,7 @@ eine Annahme. Aufbau:
 
 Status: Entwurf
 Stand: <Datum>, Branch `<branch>`.
+Bezug: <radish/backend/tmp/architektur/<datei>.md, …> | –
 
 ## Auftrag
 Ziel in einem Satz, Benutzer (Rolle), Kriterium für „fertig“. Gewählte Lesart und Annahmen.

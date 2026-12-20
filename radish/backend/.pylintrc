@@ -11,10 +11,19 @@ ignore = migrations
 [FORMAT]
 max-line-length = 120
 
+[BASIC]
+# Ohne Docstring bleiben: Private (_name, auch Dunder), Testmethoden und was das
+# Framework vorgibt und die Klasse schon beschreibt (HTTP-Methoden der Views,
+# setUp/tearDown, Meta). Alles andere Oeffentliche braucht einen.
+no-docstring-rgx = ^(_|test_|setUp|setUpClass|setUpTestData|tearDown|tearDownClass|Meta$|get$|post$|put$|patch$|delete$)
+
 [MESSAGES CONTROL]
 disable =
-    # Docstrings sind keine Pflicht.
+    # Module brauchen keinen Docstring.
     missing-module-docstring,
+    # Oeffentliche Klassen und Funktionen brauchen einen (siehe no-docstring-rgx).
+    # Abgeschaltet, bis der Bestand nachgezogen ist; danach diese zwei Zeilen
+    # streichen.
     missing-class-docstring,
     missing-function-docstring,
     # DRF: Eingabe-Serializer ohne create/update sind gewollt, und Views

@@ -125,13 +125,14 @@ def _auth_refusal(user: User | AnonymousUser, token: Token | None) -> int | None
     - 4401 (wie 401): kein gueltiges Keycloak-Token, der User (scope["user"])
       ist AnonymousUser.
     - 4403 (wie 403): angemeldet, aber ohne die Rolle "Player" im Token
-      (scope["auth"], beides setzt auth/middleware.py) -- etwa ein Admin oder ein Service-Account. Dieselbe
-      Regel wie HasPlayerRole an den REST-Endpunkten.
+      (scope["auth"], beides setzt auth/middleware.py) oder mit einem Token, das
+      nicht von "radish-web" stammt -- etwa ein Admin oder ein Service-Account.
+      Dieselbe Regel wie HasPlayerRole an den REST-Endpunkten.
     """
     if not user.is_authenticated:
         return 4401
     if not has_player_role(token):
-        logger.warning("WebSocket ohne Rolle Player abgelehnt: %s", user)
+        logger.warning("WebSocket ohne Rolle Player ueber radish-web abgelehnt: %s", user)
         return 4403
     return None
 

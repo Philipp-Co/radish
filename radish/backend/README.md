@@ -17,10 +17,10 @@ api/
   interfaces/            HTTP- und WebSocket-Schnittstellen
     urls.py, routing.py  URLs (HTTP) und WebSocket-Routen
     exception_handler.py fachliche Fehler (domain/errors.py) -> HTTP-Antwort
-    admin/               Adminbereich (Rolle "Radish-Admin"), /api/admin/...
-    player/              Spieler (Rolle "Player"), /api/client/... und ws/
-    servers/             Spielinstanzen (Rolle "Technischer-User-Server"), /api/servers/...
-    auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rollen
+    admin/               Adminbereich (Rolle "Radish-Admin" über radish-web), /api/admin/...
+    player/              Spieler (Rolle "Player" über radish-web), /api/client/... und ws/
+    servers/             Spielinstanzen (Rolle "Technischer-User-Server" über radish-game-server), /api/servers/...
+    auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rolle und Client (azp)
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
     errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed)
@@ -97,9 +97,10 @@ Neben den Tests prüfen drei Werkzeuge den Code, jedes mit einer eigenen,
 versionierten Konfiguration; dazu kommen Architekturtests, die mit den übrigen
 Tests laufen (siehe [Architektur mit PyTestArch](#architektur-mit-pytestarch)).
 Alle drei laufen aus `radish/backend/` über
-`api config web` und sollen ohne Befund durchgehen. Es gibt noch keine CI und
-keine pre-commit-Hooks: die Prüfungen werden vor dem Commit von Hand
-ausgeführt.
+`api config web` und müssen ohne Befund durchgehen. Die CI
+([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), Job `backend`) fährt
+sie bei jedem Push. Pre-commit-Hooks gibt es nicht: vor dem Commit werden die
+Prüfungen von Hand ausgeführt.
 
 ```bash
 python manage.py test api web
@@ -124,10 +125,17 @@ Bewusste Abweichungen:
   `from rest_framework.response import Response`) – statt nur Module zu
   importieren und überall `modul.Name` zu schreiben. Importe sind aber immer
   **absolut** (`from api.domain import …`, nie `from ..domain import …`).
-- **Docstrings sind keine Pflicht** – weder für Module noch für Klassen oder
-  Funktionen, auch nicht für öffentliche. Wo es einen gibt, beschreibt er kurz
-  den Zweck; die Abschnitte `Args:`/`Returns:`/`Raises:` werden nicht
-  verwendet. Kommentare und Docstrings sind deutsch.
+- **Docstrings an öffentlichen Klassen und Funktionen**, im Google-Stil mit
+  `Args:`, `Returns:` und `Raises:`, wie im Frontend die Kommentare an
+  öffentlichen Schnittstellen. Öffentlich ist alles ohne `_` am Anfang, auch in
+  den Testhelfern. Ausgenommen sind Methoden, deren Name das Framework vorgibt
+  und deren Vertrag die Klasse beschreibt (HTTP-Methoden der Views,
+  `setUp`/`tearDown`, `Meta`), Dunder-Methoden und Testmethoden.
+- **Private Klassen und Funktionen** (mit `_`) bekommen keinen Docstring: ihr
+  Name und die Namen ihrer Variablen sagen, was geschieht. Reicht das nicht,
+  wird umbenannt oder zerlegt.
+- Module brauchen keinen Docstring. Kommentare und Docstrings sind deutsch,
+  in ASCII.
 - **Type Hints** gehen über den Guide hinaus: auch jede lokale Variable ist
   annotiert, und `Any` braucht einen Grund (siehe unten).
 - Wo Django, DRF oder unittest Namen vorgeben, gelten diese (etwa
@@ -167,7 +175,11 @@ versteht.
 Konfiguration: [`.pylintrc`](.pylintrc), mit `pylint-django`.
 
 - Zeilenlänge höchstens **120** Zeichen.
-- **Docstrings sind keine Pflicht** (`missing-*-docstring` ist abgeschaltet).
+- `missing-module-docstring` ist abgeschaltet: Module brauchen keinen
+  Docstring. `missing-class-docstring` und `missing-function-docstring` sind
+  noch abgeschaltet, bis der Bestand Docstrings an allen öffentlichen Klassen
+  und Funktionen hat; bis dahin prüft das Review die Regel für neuen und
+  geänderten Code.
 - Abgeschaltet, weil es DRF-Muster sind: `abstract-method` (Eingabe-Serializer
   ohne `create`/`update`) und `too-many-ancestors` (generische Views und Mixins).
 - Alles andere ist an. Eine Ausnahme an einer einzelnen Stelle steht als

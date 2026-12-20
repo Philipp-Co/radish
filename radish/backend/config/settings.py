@@ -275,6 +275,13 @@ KEYCLOAK_REALM = os.environ.get("RADISH_KEYCLOAK_REALM", "radish")
 # keine Keycloak-Adresse.
 KEYCLOAK_ISSUER = f"{KEYCLOAK_BASE_URL}/realms/{KEYCLOAK_REALM}"
 KEYCLOAK_CLIENT_ID = os.environ.get("RADISH_KEYCLOAK_CLIENT_ID", "radish-backend")
+# Die Clients, von denen die Tokens eines Bereichs stammen muessen (Klaim "azp",
+# api/interfaces/auth/roles/realm_roles.has_role): Spieler und Admins melden sich
+# ueber das Frontend an, die Instanzen ueber ihren Service-Account. Die Ids
+# stehen im Realm fest und sind auf jedem Server gleich, deshalb ohne
+# Umgebungsvariable (docs/adrs/adr_2_tokens-an-den-anfordernden-client-binden.md).
+KEYCLOAK_WEB_CLIENT_ID = "radish-web"
+KEYCLOAK_GAME_SERVER_CLIENT_ID = "radish-game-server"
 # Wie SECRET_KEY: der Dev-Wert passt zu docker/keycloak/realm-radish.json und
 # gilt nur mit RADISH_DEBUG=1; ohne Debug-Modus startet das Backend nicht ohne
 # eigenen Wert, statt still mit dem bekannten Secret zu laufen.

@@ -84,3 +84,13 @@ class InstanceApiAuthTests(APISimpleTestCase):
             response: TestResponse = self.post_with(f"Bearer {backend_token(realm_access=realm_access)}")
             self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, realm_access)
         cancel_game.assert_not_called()
+
+    def test_backend_rolle_von_fremdem_client_403(
+        self, cancel_game: mock.MagicMock, signing_key: mock.MagicMock
+    ) -> None:
+        # Die Rolle des Backends reicht nur im Token von radish-backend (ADR 2).
+        azp: object
+        for azp in ("radish-game-server", "radish-web", None):
+            response: TestResponse = self.post_with(f"Bearer {backend_token(azp=azp)}")
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, azp)
+        cancel_game.assert_not_called()

@@ -40,7 +40,10 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 
 - Jeder Bereich unter `interfaces/` hat `views/`, `roles/`, `serializers/`. Rollen sind
   Keycloak-Realm-Rollen: „Player“ → `/api/client/…` und `ws/`, „Radish-Admin“ →
-  `/api/admin/…`, „Technischer-User-Server“ → `/api/servers/…`. Der Testnutzer
+  `/api/admin/…`, „Technischer-User-Server“ → `/api/servers/…`. Jeder Bereich verlangt
+  dazu den Client, der das Token angefordert hat (Klaim `azp`): `radish-web` für Player
+  und Admin, `radish-game-server` für die Server (`auth/roles/realm_roles.has_role`,
+  ADR 2). Der Testnutzer
   `radish-admin` hat **nur** Radish-Admin, nicht Player. Jede DRF-View nennt
   `permission_classes = [IsAuthenticated, Has…Role]` ihres Bereichs selbst; ohne greift
   nur der Standard `IsAuthenticated`. `api/tests/architecture/test_permissions.py`
@@ -115,7 +118,10 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 Google Python Style Guide mit Abweichungen (Details in `README.md`):
 
 - Zeilenlänge 120; Importe einzelner Namen erlaubt, aber immer absolut.
-- Docstrings keine Pflicht, ohne `Args:`/`Returns:`; Kommentare und Docstrings deutsch.
+- Docstrings im Google-Stil (`Args:`/`Returns:`/`Raises:`) an jeder öffentlichen Klasse
+  und Funktion, auch in Testhelfern; private (`_name`) bekommen keinen, ihr Name sagt, was
+  geschieht. Ausgenommen: HTTP-Methoden der Views, `setUp`/`tearDown`, `Meta`,
+  Testmethoden. Module brauchen keinen. Kommentare und Docstrings deutsch, in ASCII.
 - **Type Hints überall, auch für jede lokale Variable.** Schleifen-, `with`- und
   Tupel-Variablen in einer eigenen Zeile davor deklarieren (`unit: Unit` vor
   `for unit in …`). Strukturierte Daten als `TypedDict`.

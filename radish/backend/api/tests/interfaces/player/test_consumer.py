@@ -132,6 +132,13 @@ class ConsumerTests(TransactionTestCase):
         # nur Radish-Admin -- wie an den REST-Endpunkten reicht das nicht.
         self.assertEqual(await self._refused_with(self._communicator(token=ADMIN_TOKEN)), 4403)
 
+    async def test_player_von_fremdem_client_wird_abgelehnt(self) -> None:
+        # Rolle Player, aber das Token stammt vom Service-Account der Instanzen,
+        # nicht vom Frontend (ADR 2).
+        token: TestToken = {"azp": "radish-game-server", "realm_access": {"roles": ["Player"]}}
+
+        self.assertEqual(await self._refused_with(self._communicator(token=token)), 4403)
+
     async def test_ereignisse_des_servers_kommen_der_reihe_nach_an(self) -> None:
         transport: asyncio.DatagramTransport
         received: asyncio.Queue[bytes]
