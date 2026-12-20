@@ -36,3 +36,7 @@ deploy/.env
 
 # Ordnerdaten des macOS-Finders, in jedem Verzeichnis.
 .DS_Store
+
+# Swap-Dateien von Vim (.datei.swp, .swo, ...), in jedem Verzeichnis. Sie
+# enthalten Benutzer, Rechnername und Pfad.
+.*.sw?

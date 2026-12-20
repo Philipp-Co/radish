@@ -156,6 +156,6 @@ endet), `game-server` (Django :8090, vier Instanzen auf UDP 9999–10002), `keyc
 `docker/keycloak/realm-radish.json` ab, läuft einmal und endet; eine Änderung an der Datei
 gilt nach `docker compose up`, ohne `down -v`). Logins aus `docker/keycloak/realm-radish.json`:
 `test-user`/`test-user`, `test-user-2`/`test-user-2` (Player), `radish-admin`/`radish-admin`
-(nur Radish-Admin). Hilfsskripte für Tokens, Spiele und Server-Registrierung liegen unter
+(nur Radish-Admin). Hilfsskripte für Tokens und Spiele liegen unter
 `scripts/`. Die CI (`.github/workflows/ci.yml`) fährt bei jedem Push C-Tests, Wasm-Build,
 Backend, game-server und Frontend und baut danach die Images.
