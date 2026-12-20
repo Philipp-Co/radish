@@ -35,7 +35,7 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 | `radish/game-server/` | Django-App `instances` im game-server-Container: setzt Spiele der lokalen Instanzen auf und bricht sie ab |
 | `radish/frontend/` | Angular 20 (zonenlos, Signals), wird vom Backend ausgeliefert |
 | `docs/` | Beschreibungen über die Unterprojekte hinweg: `logging.md` (Format, Stufen, Einstellen, Correlation-Id, Melden im Code). Ändert sich das Log oder wie es benutzt wird, wird sie mitgezogen |
-| `docs/adrs/` | Architekturentscheidungen (ADRs) als `adr_<nummer>_<name>.md`, fortlaufend nummeriert. Neue ADRs nur nach Rücksprache mit dem Menschen; Ablauf und Vorlage im Skill `frontend-architekt` |
+| `docs/adrs/` | Architekturentscheidungen (ADRs) als `adr_<nummer>_<name>.md`, fortlaufend nummeriert. Neue ADRs nur nach Rücksprache mit dem Menschen; Ablauf und Vorlage in den Skills `frontend-architekt` und `backend-architekt` |
 | `docker/` | Dockerfiles, Keycloak-Realm und Login-Theme, DB-Init-Skript |
 | `deploy/` | Betrieb auf einem Server: Compose mit Caddy (HTTPS), eine Postgres mit Schemas `radish` und `keycloak`, gehärtete Container (`x-gehaertet`), Images aus ghcr.io, `.env` aus `generate-env.sh`; Anleitung samt Benutzern, SSH, Firewall und Docker-Einstellungen in `deploy/README.md` |
 

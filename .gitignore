@@ -22,6 +22,8 @@ radish/frontend/dist/
 radish/frontend/.angular/
 # Plaene des Frontendarchitekten (.claude/skills/frontend-architekt), nur lokal.
 radish/frontend/tmp/architektur/
+# Plaene des Backendarchitekten (.claude/skills/backend-architekt), nur lokal.
+radish/backend/tmp/architektur/
 # Der Katalog-Dump (scripts/db-dump-seed.sh schreibt ihn in die Wurzel) gehoert
 # nicht ins Repo -- ebenso wenig andere SQL-Dateien.
 /seed.sql

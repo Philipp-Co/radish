@@ -115,7 +115,10 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
 Google Python Style Guide mit Abweichungen (Details in `README.md`):
 
 - Zeilenlänge 120; Importe einzelner Namen erlaubt, aber immer absolut.
-- Docstrings keine Pflicht, ohne `Args:`/`Returns:`; Kommentare und Docstrings deutsch.
+- Docstrings im Google-Stil (`Args:`/`Returns:`/`Raises:`) an jeder öffentlichen Klasse
+  und Funktion, auch in Testhelfern; private (`_name`) bekommen keinen, ihr Name sagt, was
+  geschieht. Ausgenommen: HTTP-Methoden der Views, `setUp`/`tearDown`, `Meta`,
+  Testmethoden. Module brauchen keinen. Kommentare und Docstrings deutsch, in ASCII.
 - **Type Hints überall, auch für jede lokale Variable.** Schleifen-, `with`- und
   Tupel-Variablen in einer eigenen Zeile davor deklarieren (`unit: Unit` vor
   `for unit in …`). Strukturierte Daten als `TypedDict`.

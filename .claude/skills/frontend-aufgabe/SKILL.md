@@ -31,7 +31,7 @@ Phase 1 wird kein Code geändert, in Phase 3 wird nicht neu geplant.
 ## Phase 1: Plan (Frontendarchitekt)
 
 1. Lade den Skill `frontend-architekt` und arbeite genau nach ihm.
-2. Ergebnis: ein Plan unter `radish/frontend/tmp/architektur/<JJJJ-MM-TT>-<thema>.md`
+2. Ergebnis: ein Plan unter `radish/frontend/tmp/architektur/<JJJJ-MM-TT>-frontend-<thema>.md`
    mit `Status: Entwurf`. Kein Code, kein ADR ohne Rücksprache.
 3. Nenne dem Nutzer den Pfad, die Empfehlung, jede Entscheidung mit `Gewählt: offen`,
    die Fragen an das Backend und jeden ADR-Kandidaten.
