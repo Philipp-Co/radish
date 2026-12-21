@@ -571,6 +571,64 @@ Vorher:
 
 Dann wie unter „Aktualisieren“.
 
+#### Abgleich bricht mit HTTP 500 ab: doppelter Mapper
+
+So geschehen beim ersten Update eines bestehenden Servers (Dezember 2026). In
+`sudo docker compose logs keycloak-config` steht:
+
+```
+Cannot update client 'radish game-server instance' in realm 'radish': HTTP 500 Internal Server Error
+```
+
+Backend und game-server starten dann nicht, die Seite ist nicht erreichbar. Die Ursache
+steht nur im Log von Keycloak:
+
+```bash
+sudo docker compose logs keycloak --since 30m 2>&1 | grep -A3 " ERROR "
+```
+
+Dort steht `IllegalStateException: Duplicate key Client Host`. Diesen Mapper legt Keycloak
+selbst an, zusammen mit `Client ID` und `Client IP Address`, sobald ein Client
+Service-Accounts hat. Am Client des Fehlers steht einer davon zweimal. Keycloak sortiert
+die Mapper beim Update nach Namen und bricht bei einem doppelten ab. Woher der zweite
+kommt, ist nicht geklärt; im Repo steht er nicht.
+
+Je doppeltem Namen einen Mapper löschen, ohne Admin-Konsole, mit `kcadm.sh` im
+Keycloak-Container. Erst eine Shell öffnen:
+
+```bash
+sudo docker compose exec keycloak bash
+```
+
+Darin anmelden. Ohne `--password` fragt `kcadm.sh` nach dem Passwort aus
+`RADISH_KEYCLOAK_ADMIN_PASSWORD`, so landet es nicht in der History:
+
+```bash
+K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kcadm.config"
+$K config credentials $C --server http://localhost:8080 --realm master --user admin
+```
+
+Die Mapper des Clients auflisten (bei einem anderen Client dessen `clientId` einsetzen):
+
+```bash
+ID=$($K get clients $C -r radish -q clientId=radish-game-server --fields id --format csv --noquotes)
+$K get clients/$ID/protocol-mappers/models $C -r radish --fields id,name,protocolMapper
+```
+
+Je Name, der doppelt vorkommt, einen der beiden mit seiner `id` löschen, die Liste noch
+einmal ansehen und aufräumen:
+
+```bash
+$K delete clients/$ID/protocol-mappers/models/<id> $C -r radish
+```
+
+```bash
+rm /tmp/kcadm.config; exit
+```
+
+Danach `sudo docker compose up -d`. Der Abgleich endet dann mit
+`keycloak-config-cli ran in …`, und Backend und game-server starten.
+
 ## Aktualisieren
 
 Die CI schiebt jeden grünen Stand von `main` als `sha-<commit>` und `latest`. Aus
