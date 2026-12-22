@@ -514,6 +514,56 @@ von `radish-admin`, den Mailversand. Realm-Einstellungen, Clients und Rollen gle
 `keycloak-config` bei jedem Start mit dem Image ab (siehe „Keycloak-Realm“); eine Änderung
 daran in der Konsole ist beim nächsten `docker compose up` wieder weg.
 
+### Rollen im Terminal vergeben
+
+Ohne Browser geht es mit `kcadm.sh` im Keycloak-Container. Die Rollen von radish sind
+Realm-Rollen: `Player`, `Radish-Admin`, `Technischer-User-Backend`,
+`Technischer-User-Server`. Aus `/opt/radish/deploy` eine Shell öffnen:
+
+```bash
+sudo docker compose exec keycloak bash
+```
+
+Darin anmelden. Ohne `--password` fragt `kcadm.sh` nach dem Passwort aus
+`RADISH_KEYCLOAK_ADMIN_PASSWORD`, so landet es nicht in der History:
+
+```bash
+K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kcadm.config"
+$K config credentials $C --server http://localhost:8080 --realm master --user admin
+```
+
+Wer den Benutzernamen nicht genau kennt, sucht nach einem Teil davon:
+
+```bash
+$K get users $C -r radish -q username=<teil> --fields username,email
+```
+
+Rolle vergeben, ansehen und wieder entziehen (`--rolename` darf mehrfach stehen):
+
+```bash
+$K add-roles $C -r radish --uusername <benutzer> --rolename Player
+```
+
+```bash
+$K get-roles $C -r radish --uusername <benutzer>
+```
+
+```bash
+$K remove-roles $C -r radish --uusername <benutzer> --rolename Player
+```
+
+Aufräumen, damit kein Token im Container liegen bleibt:
+
+```bash
+rm /tmp/kcadm.config; exit
+```
+
+Die neue Rolle steht erst im nächsten Token; der Benutzer meldet sich dafür neu an. Bei
+Spielern und `radish-admin` bleibt eine so vergebene Rolle erhalten, `keycloak-config`
+fasst Benutzer nicht an. Die Rollen der Service-Accounts (`service-account-radish-backend`,
+`service-account-radish-game-server`) gleicht es dagegen bei jedem Start ab; eine Änderung
+dort gehört in `docker/keycloak/realm-radish.json`.
+
 ## Keycloak-Realm
 
 Der Realm `radish` entsteht beim allerersten Start aus dem Image (`--import-realm`), samt
