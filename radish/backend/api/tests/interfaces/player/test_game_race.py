@@ -70,7 +70,7 @@ class MatchmakingRaceTests(RaceTestCase):
     """
     Zwei gleichzeitige Anfragen desselben Spielers, etwa ein Doppelklick:
     er darf nur in einem Spiel landen (siehe
-    domain/games/matchmaking._lock_player_outside_games).
+    domain/games/matchmaking.lock_player_outside_games).
 
     Ein zweiter Thread spielt die erste Anfrage: er sperrt die Zeile des
     Spielers wie die View, wartet HOLD_SECONDS und legt dann ein Spiel mit
@@ -132,9 +132,9 @@ class MatchmakingRaceTests(RaceTestCase):
 
 class ArmyRaceTests(RaceTestCase):
     """
-    Eine Armee aendern, waehrend ihr Spieler mit ihr einem Spiel beitritt:
-    entweder ist der Beitritt zuerst da und das Aendern scheitert (409), oder
-    das Aendern ist zuerst da und der Beitritt rechnet mit den neuen Kosten
+    Eine Armee aendern, waehrend ihr Spieler sie in der Lobby waehlt:
+    entweder ist die Wahl zuerst da und das Aendern scheitert (409), oder
+    das Aendern ist zuerst da und die Wahl rechnet mit den neuen Kosten
     (siehe domain/armies/usage.py). Beide
     sperren dafuer die Zeile der Armee.
 
@@ -189,12 +189,8 @@ class ArmyRaceTests(RaceTestCase):
             format="json",
         )
 
-    def _join(self) -> TestResponse:
-        return self.client.post(
-            "/api/client/game/join/",
-            {"name": "offen", "password": "geheim", "army_id": self.army.id},
-            format="json",
-        )
+    def _choose_army(self) -> TestResponse:
+        return self.client.post("/api/client/game/army/", {"army_id": self.army.id}, format="json")
 
     def test_aendern_waehrend_beitreten_scheitert(self) -> None:
         response: TestResponse = self._race(
@@ -205,12 +201,14 @@ class ArmyRaceTests(RaceTestCase):
         self.army.refresh_from_db()
         self.assertEqual(self.army.name, "Vorhut")
 
-    def test_beitreten_waehrend_aendern_rechnet_mit_neuen_kosten(self) -> None:
+    def test_armee_waehlen_waehrend_aendern_rechnet_mit_neuen_kosten(self) -> None:
+        Game.objects.filter(pk=self.open_game.pk).update(second_player=self.player)
+
         response: TestResponse = self._race(
-            self._join, lambda locked: self._hold_army(locked, self._make_army_expensive)
+            self._choose_army, lambda locked: self._hold_army(locked, self._make_army_expensive)
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
         self.assertIn("kostet 608 Punkte", response.data["detail"])
         self.open_game.refresh_from_db()
-        self.assertIsNone(self.open_game.second_player_id)
+        self.assertIsNone(self.open_game.second_player_army_id)

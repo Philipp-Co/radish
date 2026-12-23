@@ -717,8 +717,9 @@ sudo docker compose logs keycloak | grep -E "Migrating|started in"
 ## Sichern
 
 Alle Daten, die der Anwendung und die von Keycloak, stehen in der einen Datenbank. Ein
-Dump enthält beide Schemas, also auch die Passwort-Hashes der Spieler – deshalb nur für
-dich lesbar (`umask 077`) und in dein Home-Verzeichnis:
+Dump enthält beide Schemas, also auch die Passwort-Hashes der Spieler und alle
+Chatnachrichten im Klartext, die noch nicht gelöscht sind – deshalb nur für dich lesbar
+(`umask 077`) und in dein Home-Verzeichnis:
 
 ```bash
 (umask 077; sudo docker compose exec -T db pg_dump -U radish radish > ~/radish-$(date +%F).sql)

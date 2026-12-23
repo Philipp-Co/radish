@@ -166,6 +166,9 @@ export class AuthService {
   /** Ob der angemeldete Nutzer die Keycloak-Realm-Rolle "Radish-Admin" hat. */
   readonly isAdmin = computed(() => this.roles().includes('Radish-Admin'));
 
+  /** @brief Ob der angemeldete Nutzer die Keycloak-Realm-Rolle "Player" hat; "radish-admin" hat sie nicht. */
+  readonly isPlayer = computed(() => this.roles().includes('Player'));
+
   constructor() {
     const current = this.tokens();
     if (current) {

@@ -27,11 +27,14 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 - `src/app/core/` — `AuthService` (Authorization Code Flow mit PKCE gegen Keycloak, liest
   die Realm-Rollen aus dem Token), `authGuard`/`adminGuard`, `authInterceptor` (Bearer an
   `/api/`), `ApiService`, `GameSocketService` (WebSocket `/ws/echo/`),
-  `UnitSpriteService`, `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
+  `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels), `poll()` in
+  `polling.ts` (Abfragen im Takt; neue Stellen nutzen das statt eigenem `interval`),
+  `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
   Keycloak-Adresse, lädt `main.ts` vor dem Start; in Tests über `src/test-providers.ts`).
 - `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
   mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
-  `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`). Routen in
+  `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
+  `chats`). `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
 - `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
@@ -68,7 +71,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `*.spec.ts`
 neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
 jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`,
-`admin-maps.ts`).
+`admin-maps.ts`, `games.ts`, `social.ts`).
 
 - `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
   `Array.from(el.querySelectorAll(…))` statt Spread.

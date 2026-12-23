@@ -1,14 +1,16 @@
 from django.urls import path
 
 from api.interfaces.admin.views import (
+    admin_chat_views,
     admin_effect_views,
     admin_map_views,
     admin_sprite_views,
     admin_terrain_views,
     admin_views,
 )
-from api.interfaces.player.views import army_views, client_views, map_views
+from api.interfaces.player.views import army_views, client_views, lobby_views, map_views
 from api.interfaces.servers.views import server_views
+from api.interfaces.social.views import chat_views, friend_views, ignore_views, invitation_views, search_views
 
 app_name = "api"
 
@@ -27,9 +29,24 @@ urlpatterns = [
     path("client/game/", client_views.GameCreateView.as_view(), name="client-game-create"),
     path("client/game/start/", client_views.GameStartView.as_view(), name="client-game-start"),
     path("client/game/join/", client_views.GameJoinView.as_view(), name="client-game-join"),
+    path("client/game/army/", lobby_views.GameArmyView.as_view(), name="client-game-army"),
+    path("client/game/points/", lobby_views.GamePointsView.as_view(), name="client-game-points"),
     path("client/game/current/", client_views.CurrentGameView.as_view(), name="client-game-current"),
     path("client/game/leave/", client_views.LeaveGameView.as_view(), name="client-game-leave"),
     path("client/games/", client_views.GameListView.as_view(), name="client-game-list"),
+    path("client/players/", search_views.PlayerSearchView.as_view(), name="client-player-search"),
+    path("client/friends/", friend_views.FriendListView.as_view(), name="client-friend-list"),
+    path("client/friends/<str:identifier>/", friend_views.FriendView.as_view(), name="client-friend"),
+    path("client/ignored/<str:identifier>/", ignore_views.IgnoreView.as_view(), name="client-ignored"),
+    path("client/chats/", chat_views.ChatListView.as_view(), name="client-chat-list"),
+    path("client/chats/<str:identifier>/", chat_views.ChatView.as_view(), name="client-chat"),
+    path("client/invitations/", invitation_views.InvitationListView.as_view(), name="client-invitation-list"),
+    path("client/invitations/<str:identifier>/", invitation_views.InvitationView.as_view(), name="client-invitation"),
+    path(
+        "client/invitations/<str:identifier>/accept/",
+        invitation_views.InvitationAcceptView.as_view(),
+        name="client-invitation-accept",
+    ),
     path("client/catalog/", army_views.CatalogView.as_view(), name="client-catalog"),
     path("client/maps/", map_views.MapListView.as_view(), name="client-map-list"),
     path("client/maps/<str:name>/", map_views.MapDetailView.as_view(), name="client-map-detail"),
@@ -39,6 +56,7 @@ urlpatterns = [
         army_views.ArmyDetailView.as_view(),
         name="client-army-detail",
     ),
+    path("admin/chats/", admin_chat_views.AdminChatView.as_view(), name="admin-chats"),
     path("admin/servers/", admin_views.AdminServerListView.as_view(), name="admin-server-list"),
     path(
         "admin/catalog/species/",

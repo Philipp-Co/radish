@@ -86,7 +86,7 @@ class ArmyDetailView(APIView):
 
     Steckt die Armee in einem Spiel, sind PUT und DELETE gesperrt (409); beide
     holen sie sich dafuer gesperrt ueber armies/usage.army_for_change, das
-    auch die Gegenseite (Erstellen, Beitreten) beschreibt.
+    auch die Gegenseite (die Wahl in der Lobby) beschreibt.
     Game.host_army/second_player_army haben PROTECT als zweite Sicherung.
     """
 

@@ -108,7 +108,7 @@ export const routes: Routes = [
         // GamesShellComponent ebenfalls an diese Rolle geknuepft, aber wer
         // die URL direkt aufruft, soll trotzdem nicht durchkommen.
         // adminGuard sitzt am Rahmen und gilt damit fuer servers/, catalog/,
-        // terrain/, maps/, sprites/ und effects/.
+        // terrain/, maps/, sprites/, effects/ und chats/.
         path: 'admin',
         loadComponent: () =>
           import('./pages/games/admin/admin-shell.component').then((m) => m.AdminShellComponent),
@@ -120,6 +120,12 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/games/admin/admin.component').then((m) => m.AdminComponent),
             title: 'radish -- Admin: Game-Server',
+          },
+          {
+            path: 'chats',
+            loadComponent: () =>
+              import('./pages/games/admin/chats/chat-admin.component').then((m) => m.ChatAdminComponent),
+            title: 'radish -- Admin: Chats',
           },
           {
             // Gelaende: die Tabelle aller Tile-Typen mit Suche und je Typ eine

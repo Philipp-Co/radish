@@ -30,7 +30,7 @@ brauchen keine Datenbank.
 ## Architektur
 
 ```
-api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,auth}
+api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,auth}
 ```
 
 Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach
@@ -48,6 +48,16 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   `permission_classes = [IsAuthenticated, Has…Role]` ihres Bereichs selbst; ohne greift
   nur der Standard `IsAuthenticated`. `api/tests/architecture/test_permissions.py`
   prüft das je URL-Bereich — ein neuer Bereich braucht dort einen Eintrag.
+- `social` (Freundesystem) ist in sich abgeschlossen (ADR 3): `api/domain/social/` importiert
+  aus `api` nur `api.domain.errors` und `api.models.social`, und nichts sonst unter `domain/`
+  importiert `social` (beides Architekturtests). Was es von außen braucht, beschreibt es als abstrakte Klasse
+  (`SocialSearch`, `LobbyGateway`); die Umsetzung liegt in `api/interfaces/social/` und wird beim Aufruf
+  hereingereicht. Dieser Bereich hat keine eigene Rolle: er importiert `HasPlayerRole` und
+  `request_player` aus `interfaces/player`, nie umgekehrt, und liegt unter `/api/client/…`.
+  `social` rechnet mit Ids (`social.User.id` = `Player.id`, kein Fremdschlüssel); Kennung und
+  Namen ergänzt `interfaces/social/identities.py`. Wer Player löscht, muss dort mit aufräumen.
+- Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift
+  nur `domain/social/chat.py` zu.
 - Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist
   Resource-Server: `interfaces/auth/` prüft die Keycloak-Tokens (HTTP und WebSocket)
   und hat keine Views. `radish-backend` ist nur Service-Account (Client-Credentials,

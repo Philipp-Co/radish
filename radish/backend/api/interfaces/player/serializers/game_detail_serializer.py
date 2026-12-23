@@ -35,6 +35,10 @@ class GameDetailSerializer(serializers.ModelSerializer):
     # .GameStartView). Ohne Player im Kontext False.
     is_host = serializers.SerializerMethodField()
 
+    # Die Armee des anfragenden Spielers, damit die Lobby seine Wahl vorbelegen
+    # kann. Die Id der gegnerischen Armee kommt bewusst nicht vor.
+    own_army_id = serializers.SerializerMethodField()
+
     class Meta:
         model = Game
         fields = [
@@ -47,8 +51,16 @@ class GameDetailSerializer(serializers.ModelSerializer):
             "second_player_army_name",
             "status",
             "is_host",
+            "own_army_id",
         ]
 
     def get_is_host(self, obj: Game) -> bool:
         player: Player | None = self.context.get("player")
         return player is not None and obj.host_id == player.id
+
+    def get_own_army_id(self, obj: Game) -> int | None:
+        """Die Id der eigenen Armee; None ohne Wahl oder fuer jemanden ausserhalb des Spiels."""
+        player: Player | None = self.context.get("player")
+        if player is None:
+            return None
+        return {obj.host_id: obj.host_army_id, obj.second_player_id: obj.second_player_army_id}.get(player.id)

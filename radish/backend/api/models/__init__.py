@@ -110,6 +110,15 @@ from api.models.limits import MAP_HEIGHT_MAX, MAP_NAME_MAX_LENGTH, MAP_WIDTH_MAX
 from api.models.game_map import GameMap
 from api.models.game_map_tile import GameMapTile
 
+# ---------------------------------------------------------------------------
+# Freundesystem
+#
+# In sich abgeschlossen (ADR 3), deshalb ein eigenes Paket: importiert wird
+# from api.models.social import .... Hier steht es nur, damit Django es laedt.
+# ---------------------------------------------------------------------------
+
+from api.models import social
+
 __all__ = [
     "GameServer",
     "Player",
@@ -164,4 +173,5 @@ __all__ = [
     "MAP_NAME_MAX_LENGTH",
     "GameMap",
     "GameMapTile",
+    "social",
 ]

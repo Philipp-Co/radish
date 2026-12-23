@@ -4,13 +4,11 @@ import { RouterLink } from '@angular/router';
 import { ApiService, ArmyListEntry } from '../../core/api.service';
 
 /**
- * Auswahl der eigenen Armee fuer "Spiel erstellen" und "Spiel beitreten",
- * als Dropdown. Laedt die Armeen selbst (api/client/armies/) und zeigt je
+ * Auswahl der eigenen Armee in der Lobby (LobbySetupComponent), als Dropdown. Laedt die Armeen selbst (api/client/armies/) und zeigt je
  * Armee Kosten, Spezies und Einheiten. Armeen ohne Einheiten oder ueber
  * pointsLimit stehen ausgegraut mit Grund in der Liste -- dieselben Regeln
- * prueft das Backend beim Erstellen/Beitreten (client_views._army_for_game).
- * Ist pointsLimit null (z.B. beim Beitreten, solange das Spiel unbekannt
- * ist), gilt nur die erste Regel.
+ * prueft das Backend bei der Wahl (domain/armies/usage.lock_army_for_game).
+ * Ist pointsLimit null, gilt nur die erste Regel.
  *
  * Bewusst ohne ngModel: die Komponente steht im Formular der Elternseite,
  * und ein ngModel hier wuerde sich dort als eigenes Feld anmelden.

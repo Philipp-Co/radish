@@ -27,6 +27,7 @@ describe('LobbyComponent', () => {
   let api: {
     getCurrentGame: ReturnType<typeof vi.fn>;
     getMapNames: ReturnType<typeof vi.fn>;
+    listArmies: ReturnType<typeof vi.fn>;
     startGame: ReturnType<typeof vi.fn>;
     leaveGame: ReturnType<typeof vi.fn>;
   };
@@ -71,6 +72,7 @@ describe('LobbyComponent', () => {
     api = {
       getCurrentGame: vi.fn(() => current()),
       getMapNames: vi.fn(() => of(['Anger', 'Furt'])),
+      listArmies: vi.fn(() => of({ armies: [] })),
       startGame: vi.fn(),
       leaveGame: vi.fn(),
     };
@@ -197,6 +199,17 @@ describe('LobbyComponent', () => {
     current = () => of({ game: null });
     await poll();
     expect(text(el)).toContain('Das Spiel wurde beendet.');
+  });
+
+  it('findet ein Spiel, das erst nach dem Oeffnen entsteht', async () => {
+    current = () => of({ game: null });
+    const el = await render();
+    expect(text(el)).toContain('Du bist gerade in keinem Spiel.');
+
+    current = () => of({ game: game() });
+    await poll();
+
+    expect(text(el)).toContain('Warte auf Gegner...');
   });
 
   it('zeigt die Fehlermeldung, wenn der Start scheitert', async () => {

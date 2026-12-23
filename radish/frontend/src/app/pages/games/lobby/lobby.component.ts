@@ -1,11 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Subscription, catchError, interval, of, startWith, switchMap } from 'rxjs';
+import { Subscription } from 'rxjs';
 
 import { apiErrorMessage } from '../../../core/api-error';
 import { ApiService, GameDetail } from '../../../core/api.service';
+import { poll } from '../../../core/polling';
+import { LobbySetupComponent } from './lobby-setup.component';
+import { lobbyStatus } from './lobby-status';
 
 /**
  * Wie oft die Lobby den Zustand des eigenen Spiels abfragt. Bewusst Polling
@@ -17,14 +20,18 @@ const POLL_INTERVAL_MS = 2000;
 
 /**
  * Wartebereich nach dem Erstellen bzw. Beitreten (siehe radish/backend/api/
- * models/game_status.py, GameStatus): zeigt beide Spieler, laesst den Host die
- * Karte waehlen (aus api/client/maps/) und das Spiel starten, sobald ein Gegner
- * da ist, und fuehrt auf "Aktuelles Spiel" (CurrentGameComponent), sobald die
+ * models/game_status.py, GameStatus): zeigt beide Spieler, laesst beide ihre
+ * Armee und den Host das Punktelimit waehlen (LobbySetupComponent), dazu den
+ * Host die Karte (aus api/client/maps/), und das Spiel starten, sobald ein
+ * Gegner da ist. Fuehrt auf "Aktuelles Spiel" (CurrentGameComponent), sobald die
  * Spielinstanz bereit ist.
+ *
+ * Fragt auch ohne Spiel weiter ab: Wer hier steht und eine Einladung annimmt
+ * oder verschickt, sieht das neue Spiel, ohne dass die Route wechselt.
  */
 @Component({
   selector: 'app-lobby',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, LobbySetupComponent, RouterLink],
   template: `
     <section class="card">
       <h2>Lobby</h2>
@@ -48,14 +55,14 @@ const POLL_INTERVAL_MS = 2000;
             <li class="entry">
               <div class="entry-info">
                 <span class="entry-title">{{ current.host_identifier }}</span>
-                <span class="entry-meta">Host · {{ current.host_army_name ?? '–' }}</span>
+                <span class="entry-meta">Host · {{ current.host_army_name ?? 'noch keine Armee' }}</span>
               </div>
             </li>
             <li class="entry">
               <div class="entry-info">
                 @if (current.second_player_identifier) {
                   <span class="entry-title">{{ current.second_player_identifier }}</span>
-                  <span class="entry-meta">{{ current.second_player_army_name ?? '–' }}</span>
+                  <span class="entry-meta">{{ current.second_player_army_name ?? 'noch keine Armee' }}</span>
                 } @else {
                   <span class="entry-meta">Freier Platz</span>
                 }
@@ -63,20 +70,9 @@ const POLL_INTERVAL_MS = 2000;
             </li>
           </ul>
 
-          <p class="status">
-            @if (current.status === 'running') {
-              Spiel ist bereit.
-            } @else if (starting()) {
-              Spielinstanz wird vorbereitet...
-            } @else if (!current.second_player_identifier) {
-              Warte auf Gegner...
-            } @else if (current.is_host) {
-              Beide Spieler sind da -- du kannst das Spiel starten.
-            } @else {
-              Warte, bis der Host das Spiel startet...
-            }
-          </p>
-
+          @if (current.status === 'lobby') {
+            <app-lobby-setup [game]="current" (gameChange)="showGame($event)" />
+          }
           @if (current.is_host && current.status === 'lobby') {
             <label class="map">
               Karte
@@ -98,6 +94,8 @@ const POLL_INTERVAL_MS = 2000;
               <p class="muted">Es gibt noch keine Karte – ein Admin muss zuerst eine anlegen.</p>
             }
           }
+
+          <p class="status">{{ status() }}</p>
 
           <div class="actions">
             @if (current.is_host && current.status === 'lobby') {
@@ -169,6 +167,11 @@ export class LobbyComponent implements OnInit, OnDestroy {
   /** Die gewaehlte Karte; leer, solange keine gewaehlt ist -- dann bleibt der Start gesperrt. */
   readonly selectedMap = signal('');
 
+  protected readonly status = computed(() => {
+    const game = this.game();
+    return game === null ? '' : lobbyStatus(game, this.starting());
+  });
+
   /** Ob diese Ansicht schon ein Spiel gesehen hat -- fuer "Das Spiel wurde beendet". */
   hadGame = false;
 
@@ -181,20 +184,13 @@ export class LobbyComponent implements OnInit, OnDestroy {
         this.mapsError.set(apiErrorMessage(err, 'Karten konnten nicht geladen werden.')),
     });
 
-    this.pollSubscription = interval(POLL_INTERVAL_MS)
-      .pipe(
-        startWith(0),
-        // Ein fehlgeschlagener Abruf beendet das Polling nicht, er wird beim
-        // naechsten Intervall einfach wiederholt.
-        switchMap(() => this.api.getCurrentGame().pipe(catchError(() => of(null)))),
-      )
-      .subscribe((response) => {
-        this.loading.set(false);
-        this.pollFailed.set(response === null);
-        if (response !== null) {
-          this.showGame(response.game);
-        }
-      });
+    this.pollSubscription = poll(POLL_INTERVAL_MS, () => this.api.getCurrentGame()).subscribe((response) => {
+      this.loading.set(false);
+      this.pollFailed.set(response === null);
+      if (response !== null) {
+        this.showGame(response.game);
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -242,12 +238,9 @@ export class LobbyComponent implements OnInit, OnDestroy {
     });
   }
 
-  private showGame(game: GameDetail | null): void {
+  protected showGame(game: GameDetail | null): void {
     this.game.set(game);
     if (game === null) {
-      // Kein Spiel mehr (z.B. vom Gegner nach dem Start beendet) -- danach
-      // aendert sich nichts mehr, das Polling kann aufhoeren.
-      this.stopPolling();
       return;
     }
     this.hadGame = true;
