@@ -66,7 +66,8 @@ class InvitationRaceTests(APITransactionTestCase):
         self.assertFalse(GameServer.objects.get().is_occupied)
 
     def test_doppelt_annehmen_ergibt_einen_beitritt(self) -> None:
-        response: TestResponse = self._accept_while(lambda: enter_lobby(self.bert, self.anna))
+        game: Game = Game.objects.get()
+        response: TestResponse = self._accept_while(lambda: enter_lobby(self.bert, game.id))
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
         self.assertEqual(Game.objects.get().second_player, self.bert)

@@ -87,23 +87,25 @@ def open_private_lobby(host: Player) -> Game:
     return create_game(host, f"Einladung-{get_random_string(8)}", get_random_string(32), is_private=True)
 
 
-def enter_lobby(player: Player, host: Player) -> Game:
-    """Setzt einen Spieler ohne Passwort in die offene Lobby eines anderen.
+def enter_lobby(player: Player, game_id: int) -> Game:
+    """Setzt einen Spieler ohne Passwort in die Lobby genau dieses Spiels.
+
+    Ob er dort eintreten darf, hat der Aufrufer geprueft.
 
     Args:
         player: Der Eintretende; darf in keinem Spiel sein.
-        host: Der Host der Lobby.
+        game_id: Id des Spiels.
 
     Returns:
         Das Spiel mit "player" als zweitem Spieler.
 
     Raises:
         Conflict: "player" ist schon in einem Spiel, oder der Platz ist belegt.
-        NotFound: Der Host hat keine offene Lobby (mehr).
+        NotFound: Das Spiel gibt es nicht mehr, oder es ist nicht mehr in der Lobby.
     """
     with transaction.atomic():
         lock_player_outside_games(player)
-        game: Game | None = Game.objects.select_for_update().filter(host=host, status=GameStatus.LOBBY).first()
+        game: Game | None = Game.objects.select_for_update().filter(pk=game_id, status=GameStatus.LOBBY).first()
         if game is None:
             raise NotFound("Diese Lobby gibt es nicht mehr.")
         check_seat_free(game)

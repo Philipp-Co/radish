@@ -8,11 +8,14 @@ class LobbyGateway(ABC):
     """
 
     @abstractmethod
-    def open(self, host_id: int) -> None:
+    def open(self, host_id: int) -> int:
         """Eroeffnet eine Lobby fuer den Einladenden.
 
         Args:
             host_id: Id des Einladenden.
+
+        Returns:
+            Die Id der Lobby; sie wird nie fuer eine andere wiederverwendet.
 
         Raises:
             Conflict: Er ist schon in einem Spiel, oder es ist kein Platz fuer
@@ -20,14 +23,14 @@ class LobbyGateway(ABC):
         """
 
     @abstractmethod
-    def join(self, host_id: int, guest_id: int) -> None:
-        """Setzt den Gast in die offene Lobby des Einladenden.
+    def join(self, lobby_id: int, guest_id: int) -> None:
+        """Setzt den Gast in genau diese Lobby.
 
         Args:
-            host_id: Id des Einladenden.
+            lobby_id: Id der Lobby, wie open sie geliefert hat.
             guest_id: Id des Gastes.
 
         Raises:
-            NotFound: Der Einladende hat keine offene Lobby mehr.
+            NotFound: Diese Lobby gibt es nicht mehr.
             Conflict: Der Gast ist schon in einem Spiel, oder der Platz ist belegt.
         """

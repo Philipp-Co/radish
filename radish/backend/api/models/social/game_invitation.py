@@ -5,14 +5,16 @@ from api.models.social.user import User
 
 class GameInvitation(models.Model):
     """
-    "sender" hat "recipient" in seine Lobby eingeladen. Welche das ist, steht
-    hier bewusst nicht (ADR 3): ein Spieler ist in hoechstens einem Spiel, also
-    ist es die offene Lobby des Einladenden.
+    "sender" hat "recipient" in seine Lobby eingeladen. Die Einladung gilt nur
+    fuer diese eine Lobby: verschwindet das Spiel, oeffnet sie kein spaeteres.
     """
 
     # CASCADE: ohne einen der beiden User ist die Einladung sinnlos.
     sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+
+    # Dieselbe Id wie das Spiel (Game.id), bewusst ohne Fremdschluessel (ADR 3).
+    lobby_id = models.BigIntegerField()
 
     class Meta:
         db_table = "social_game_invitation"

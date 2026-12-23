@@ -15,7 +15,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.domain.games.ending import end_started_game
+from api.domain.games.ending import end_started_game, remove_server
+from api.domain.social import invitations
 from api.interfaces.servers.roles.has_server_role import HasServerRole
 from api.interfaces.servers.serializers.game_finished_serializer import GameFinishedData, GameFinishedSerializer
 from api.interfaces.servers.serializers.game_server_serializer import GameServerSerializer
@@ -88,12 +89,13 @@ class ServerView(APIView):
     def delete(self, request: Request, name: str) -> Response:
         """
         Entfernt einen zuvor bekannt gemachten Server wieder, identifiziert
-        ueber seinen Namen (nicht ueber die Datenbank-ID).
+        ueber seinen Namen (nicht ueber die Datenbank-ID). Ein Spiel darauf
+        verschwindet mit (ending.remove_server), ebenso die Einladung dorthin.
         """
-        deleted_count: int
-        deleted_count, _ = GameServer.objects.filter(name=name).delete()
-        if not deleted_count:
-            return Response(status=status.HTTP_404_NOT_FOUND)
+        with transaction.atomic():
+            game_id: int | None = remove_server(name)
+            if game_id is not None:
+                invitations.withdraw_for_lobby(game_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

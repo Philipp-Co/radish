@@ -9,6 +9,7 @@ Wer ein Spiel verlaesst, sperrt in derselben Reihenfolge (LeaveGameView).
 import logging
 
 from django.db import transaction
+from django.db.models import QuerySet
 
 from api.domain.errors import NotFound
 from api.domain.social.ignoring import check_reachable
@@ -24,6 +25,9 @@ NO_INVITATION: str = "Diese Einladung gibt es nicht mehr."
 def invite(lobbies: LobbyGateway, sender_id: int, recipient_id: int) -> None:
     """Eroeffnet eine Lobby fuer den Einladenden und laedt den anderen dorthin ein.
 
+    Aeltere Einladungen des Einladenden verfallen: ihre Lobby gibt es nicht mehr,
+    sonst haette er keine neue eroeffnen koennen.
+
     Args:
         lobbies: Zugang zu den Lobbys.
         sender_id: Id des Einladenden.
@@ -38,11 +42,12 @@ def invite(lobbies: LobbyGateway, sender_id: int, recipient_id: int) -> None:
     # Vor der Lobby, damit ein Ignorierter nicht erst einen Platz belegt.
     check_reachable(sender_id, recipient_id)
     with transaction.atomic():
-        lobbies.open(sender_id)
+        lobby_id: int = lobbies.open(sender_id)
         lock_pair(sender_id, recipient_id)
         # Noch einmal unter der Sperre: der andere kann inzwischen ignorieren.
         check_reachable(sender_id, recipient_id)
-        GameInvitation.objects.get_or_create(sender_id=sender_id, recipient_id=recipient_id)
+        withdraw(sender_id)
+        GameInvitation.objects.create(sender_id=sender_id, recipient_id=recipient_id, lobby_id=lobby_id)
     logger.info("Einladung von %s an %s angelegt.", sender_id, recipient_id)
 
 
@@ -61,15 +66,20 @@ def accept(lobbies: LobbyGateway, sender_id: int, recipient_id: int) -> None:
         NotFound: Es gibt die Einladung oder die Lobby nicht (mehr).
         Conflict: Der Eingeladene ist schon in einem Spiel; die Einladung bleibt.
     """
-    if not GameInvitation.objects.filter(sender_id=sender_id, recipient_id=recipient_id).exists():
+    invitation: GameInvitation | None = GameInvitation.objects.filter(
+        sender_id=sender_id, recipient_id=recipient_id
+    ).first()
+    if invitation is None:
         raise NotFound(NO_INVITATION)
+    # Ueber den Schluessel: eine inzwischen neue Einladung desselben Paares bleibt unberuehrt.
+    accepted: QuerySet[GameInvitation] = GameInvitation.objects.filter(pk=invitation.pk)
     try:
         with transaction.atomic():
-            lobbies.join(sender_id, recipient_id)
+            lobbies.join(invitation.lobby_id, recipient_id)
             # Inzwischen zurueckgezogen: der Beitritt wird zurueckgerollt.
-            _remove(sender_id, recipient_id)
+            _remove(accepted)
     except NotFound:
-        GameInvitation.objects.filter(sender_id=sender_id, recipient_id=recipient_id).delete()
+        accepted.delete()
         raise
     logger.info("Einladung von %s an %s angenommen.", sender_id, recipient_id)
 
@@ -84,7 +94,7 @@ def decline(sender_id: int, recipient_id: int) -> None:
     Raises:
         NotFound: Es gibt die Einladung nicht (mehr).
     """
-    _remove(sender_id, recipient_id)
+    _remove(GameInvitation.objects.filter(sender_id=sender_id, recipient_id=recipient_id))
     logger.info("Einladung von %s an %s abgelehnt.", sender_id, recipient_id)
 
 
@@ -95,6 +105,15 @@ def withdraw(sender_id: int) -> None:
         sender_id: Id des Einladenden.
     """
     GameInvitation.objects.filter(sender_id=sender_id).delete()
+
+
+def withdraw_for_lobby(lobby_id: int) -> None:
+    """Zieht die Einladungen in eine Lobby zurueck, die es nicht mehr gibt.
+
+    Args:
+        lobby_id: Id der Lobby.
+    """
+    GameInvitation.objects.filter(lobby_id=lobby_id).delete()
 
 
 def inviting_users(recipient_id: int) -> list[int]:
@@ -111,8 +130,8 @@ def inviting_users(recipient_id: int) -> list[int]:
     )
 
 
-def _remove(sender_id: int, recipient_id: int) -> None:
+def _remove(invitations: QuerySet[GameInvitation]) -> None:
     removed: int
-    removed, _ = GameInvitation.objects.filter(sender_id=sender_id, recipient_id=recipient_id).delete()
+    removed, _ = invitations.delete()
     if not removed:
         raise NotFound(NO_INVITATION)

@@ -5,24 +5,30 @@ from api.domain.social import ignoring, invitations
 from api.domain.social.lobby_gateway import LobbyGateway
 from api.models.social import GameInvitation
 
+# Die Id der einen Lobby, anders als die der User.
+LOBBY_ID: int = 77
+
 
 class FakeLobbies(LobbyGateway):
-    """Lobbys im Speicher: wer eine offene hat und wer darin sitzt."""
+    """Lobbys im Speicher: wer eine offene hat und wer in welcher sitzt."""
 
     def __init__(self) -> None:
+        self.hosts: dict[int, int] = {}
         self.guests: dict[int, list[int]] = {}
 
-    def open(self, host_id: int) -> None:
+    def open(self, host_id: int) -> int:
         """Eroeffnet eine Lobby; Conflict, wenn der Host schon eine hat."""
-        if host_id in self.guests:
+        if host_id in self.hosts:
             raise Conflict("Schon in einem Spiel.")
-        self.guests[host_id] = []
+        self.hosts[host_id] = LOBBY_ID
+        self.guests[LOBBY_ID] = []
+        return LOBBY_ID
 
-    def join(self, host_id: int, guest_id: int) -> None:
+    def join(self, lobby_id: int, guest_id: int) -> None:
         """Setzt den Gast hinein; NotFound ohne Lobby."""
-        if host_id not in self.guests:
+        if lobby_id not in self.guests:
             raise NotFound("Keine Lobby.")
-        self.guests[host_id].append(guest_id)
+        self.guests[lobby_id].append(guest_id)
 
 
 class InvitationRuleTests(TestCase):
@@ -37,10 +43,10 @@ class InvitationRuleTests(TestCase):
 
         invitations.accept(self.lobbies, 1, 2)
 
-        self.assertEqual(self.lobbies.guests, {1: [2]})
+        self.assertEqual(self.lobbies.guests, {LOBBY_ID: [2]})
         with self.assertRaises(NotFound):
             invitations.accept(self.lobbies, 1, 2)
-        self.assertEqual(self.lobbies.guests, {1: [2]})
+        self.assertEqual(self.lobbies.guests, {LOBBY_ID: [2]})
 
     def test_ohne_lobby_entsteht_keine_einladung(self) -> None:
         self.lobbies.open(1)

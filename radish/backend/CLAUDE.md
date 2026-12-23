@@ -56,6 +56,8 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   `request_player` aus `interfaces/player`, nie umgekehrt, und liegt unter `/api/client/…`.
   `social` rechnet mit Ids (`social.User.id` = `Player.id`, kein Fremdschlüssel); Kennung und
   Namen ergänzt `interfaces/social/identities.py`. Wer Player löscht, muss dort mit aufräumen.
+  Wer ein Spiel in der Lobby löscht, zieht in der Interface-Schicht seine Einladungen zurück
+  (`LeaveGameView`, `ServerView`); eine Einladung gilt über `lobby_id` nur für ihr eines Spiel.
 - Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift
   nur `domain/social/chat.py` zu.
 - Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist
