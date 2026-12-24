@@ -2,9 +2,11 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
+import { CommunitySectionComponent } from './community-section.component';
 
 @Component({
   selector: 'app-landing',
+  imports: [CommunitySectionComponent],
   template: `
     <header class="site-topbar">
       <span class="site-topbar-title">radish</span>
@@ -90,6 +92,8 @@ import { AuthService } from '../../core/auth.service';
         <h2>Bereit fuer die erste Partie?</h2>
         <button (click)="primaryAction()">{{ heroLabel() }}</button>
       </section>
+
+      <app-community-section />
     </main>
   `,
   styles: [

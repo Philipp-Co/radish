@@ -78,6 +78,9 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
   mit Rolle "Radish-Admin"), `authInterceptor` (haengt den Bearer-Token an
   `/api/`-Aufrufe), `ApiService` (Matchmaking-Endpunkte, `listServers()` fuer
   den Adminbereich).
+- `src/app/pages/landing` -- Startseite unter `/`, ohne Anmeldung. Am Ende stehen
+  die Beitraege von "Radish sucht" (`community-section.component.ts`): die drei
+  neuesten, auf Knopfdruck alle; ohne Beitraege fehlt der Abschnitt.
 - `src/app/pages/login` -- Login-Seite.
 - `src/app/pages/callback` -- Rueckweg von Keycloak, tauscht den Code gegen
   Tokens.
@@ -126,6 +129,12 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     eine Klasse (Standard, schwer, super-schwer); alle traegt eine einzelne
     Entitaet, in so vielen Slots je Klasse, wie ihr Entitaetsprofil
     vorsieht.
+  - `community/` -- der Community-Bereich: Kacheln zu seinen Seiten.
+  - `community/wanted/` -- "Radish sucht" unter `/games/community/radish-sucht`:
+    alle Beitraege, der neueste zuerst (`api/public/wanted/`, geht auch ohne
+    Token). Den einzelnen Beitrag zeigt `shared/wanted-post/`. Mit der Rolle
+    "Radish-Admin" lassen sich Beitraege hier anlegen, aendern und nach
+    Rueckfrage loeschen (`api/admin/wanted/`, `wanted-post-form.component.ts`).
   - `admin/` -- nur sichtbar/erreichbar mit der Keycloak-Realm-Rolle
     "Radish-Admin", mit Unternavigation (`admin-shell.component.ts`):
     - `/games/admin/servers` -- listet die angemeldeten Game-Server auf

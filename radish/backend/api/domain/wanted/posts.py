@@ -1,0 +1,97 @@
+"""
+Die Beitraege von "Radish sucht": Admins pflegen sie, lesen kann sie jeder.
+Das Subsystem kennt kein anderes; aus api importiert es nur seine Tabelle und
+die fachlichen Fehler.
+"""
+
+import logging
+from datetime import datetime
+from typing import TypedDict
+
+from django.db import transaction
+
+from api.domain.errors import NotFound
+from api.models.wanted import WantedPost
+
+logger = logging.getLogger(__name__)
+
+
+class WantedPostDocument(TypedDict):
+    """Ein Beitrag, wie ihn die API liefert, fuer Admins und Leser gleich."""
+
+    id: int
+    title: str
+    text: str
+    created_at: datetime
+
+
+def post_document(post: WantedPost) -> WantedPostDocument:
+    """Der Beitrag als Dokument der API."""
+    return {"id": post.id, "title": post.title, "text": post.text, "created_at": post.created_at}
+
+
+def all_posts() -> list[WantedPost]:
+    """Alle Beitraege, der neueste zuerst."""
+    return list(WantedPost.objects.order_by("-id"))
+
+
+def create_post(title: str, text: str) -> WantedPost:
+    """Legt einen Beitrag an.
+
+    Args:
+        title: Der Titel; Laenge und Leere prueft der Serializer.
+        text: Der Text, reiner Text ohne Auszeichnung; geprueft wie der Titel.
+
+    Returns:
+        Der gespeicherte Beitrag.
+    """
+    post: WantedPost = WantedPost.objects.create(title=title, text=text)
+    logger.info("Beitrag %d angelegt.", post.id)
+    return post
+
+
+def update_post(post_id: int, title: str, text: str) -> WantedPost:
+    """Ersetzt Titel und Text eines Beitrags; der Zeitpunkt des Erstellens bleibt.
+
+    Args:
+        post_id: Id des Beitrags.
+        title: Der neue Titel, geprueft wie bei create_post.
+        text: Der neue Text, geprueft wie bei create_post.
+
+    Returns:
+        Der geaenderte Beitrag.
+
+    Raises:
+        NotFound: Es gibt keinen Beitrag mit dieser Id.
+    """
+    with transaction.atomic():
+        # Gesperrt, damit ein gleichzeitiges Loeschen NotFound ergibt und save()
+        # den Beitrag nicht neu anlegt.
+        post: WantedPost | None = WantedPost.objects.select_for_update().filter(id=post_id).first()
+        if post is None:
+            raise _not_found()
+        post.title = title
+        post.text = text
+        post.save()
+    logger.info("Beitrag %d geaendert.", post_id)
+    return post
+
+
+def delete_post(post_id: int) -> None:
+    """Loescht einen Beitrag.
+
+    Args:
+        post_id: Id des Beitrags.
+
+    Raises:
+        NotFound: Es gibt keinen Beitrag mit dieser Id.
+    """
+    deleted: int
+    deleted, _ = WantedPost.objects.filter(id=post_id).delete()
+    if not deleted:
+        raise _not_found()
+    logger.info("Beitrag %d geloescht.", post_id)
+
+
+def _not_found() -> NotFound:
+    return NotFound("Diesen Beitrag gibt es nicht.")

@@ -122,7 +122,8 @@ Vorgabe, nicht Teil der Arbeit (siehe „Architekturtests: einhalten, nicht anfa
 - **Rolle an jeder View:** `permission_classes = [IsAuthenticated, Has…Role]` des eigenen
   Bereichs. `api/tests/architecture/test_permissions.py` prüft das je URL-Bereich
   (`/api/client/`, `/api/admin/`, `/api/servers/`). Neue Endpunkte gehören in einen dieser
-  Bereiche; einen neuen Bereich legst du nicht an.
+  Bereiche oder, wenn der Plan Lesen ohne Anmeldung vorsieht, nach `/api/public/` (ADR 4,
+  ohne Rolle); einen neuen Bereich legst du nicht an.
 - **Rolle und Client gehören zusammen** (ADR 2): Jede Rollenklasse prüft über
   `auth/roles/realm_roles.has_role` die Realm-Rolle **und** den Client, der das Token
   angefordert hat (`azp`): `radish-web` für `player` und `admin`, `radish-game-server`
@@ -349,10 +350,15 @@ Import in der Meldung.
 | `interfaces.auth` importiert keinen dieser Bereiche | alle Bereiche nutzen auth, nicht umgekehrt |
 | `domain.social` und `models.social` importieren aus `api` nur sich selbst und `domain.errors` | das Freundesystem ist in sich abgeschlossen (ADR 3); was es braucht, setzt `interfaces.social` um |
 | kein anderes Thema unter `domain` importiert `domain.social` oder `models.social` | dieselbe Grenze von der anderen Seite, so entsteht kein Kreis |
+| `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
+| `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
+| kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
 
 Daneben prüft `api/tests/architecture/test_permissions.py`, dass jede DRF-View unter
 `api/client`, `api/admin` und `api/servers` die Rolle ihres Bereichs nennt, dass es unter
-`api/` nur DRF-Views gibt und dass jeder Bereich mindestens eine View hat.
+`api/` nur DRF-Views gibt und dass jeder Bereich mindestens eine View hat. Einzige Ausnahme
+von der Rolle ist `api/public/` (ADR 4): dort verlangt der Test `AllowAny`, keine
+Authentifizierung und nur lesende Methoden.
 
 ## Namen, Kommentare und Docstrings
 

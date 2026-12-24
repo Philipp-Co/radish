@@ -74,6 +74,8 @@
   --danger: #d97a7a;
   /* Rahmen einer Kachel unter der Maus bzw. mit Tastaturfokus. */
   --tile-hover: #cca700;
+  /* Abstand zwischen Kacheln (.tiles). */
+  --tile-gap: 0.75rem;
   /* Alle Buttons (auch Links im Button-Look) gleich: schwarz, mit Rahmen in
      der Hover-Farbe, damit sie sich auch auf schwarzem Grund abheben. */
   --button-bg: #000000;
@@ -126,7 +128,7 @@ a {
 
 /* Formularelemente erben Schrift und Buchstabenabstand sonst nicht (der
    Browser setzt dort eigene Werte). */
-button, input, select {
+button, input, select, textarea {
   font-family: inherit;
   letter-spacing: inherit;
   font-size: 1rem;
@@ -156,12 +158,17 @@ button:disabled {
 }
 
 /* Rahmen in derselben Farbe wie bei den Buttons (siehe --button-hover). */
-input[type="text"], input[type="password"], input[type="number"], select {
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
   background: var(--bg-elevated);
   border: 1px solid var(--button-hover);
   color: var(--text);
   border-radius: 6px;
   padding: 0.5rem 0.7rem;
+}
+
+textarea {
+  line-height: 1.5;
+  resize: vertical;
 }
 
 /* Kopfleiste ueber die ganze Breite, bleibt beim Scrollen oben: "radish"
@@ -306,6 +313,42 @@ body:has(app-social-panel) app-site-footer {
 
   .list-header button {
     padding: 0.5rem 0.8rem;
+  }
+}
+
+/* Kacheln als Navigation zwischen Bereichen (Hub): zwei nebeneinander, auf Handys
+   untereinander. Jede Kachel ist ein Link mit .card.tile, darin der Titel (strong) und
+   die Beschreibung (span). Nur direkt in .tiles, weil EffectEditComponent eine eigene
+   Klasse .tile hat. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--tile-gap);
+}
+
+.tiles > .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.tiles > .tile:hover,
+.tiles > .tile:focus-visible {
+  border-color: var(--tile-hover);
+  outline: none;
+}
+
+.tiles > .tile span {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+  .tiles {
+    grid-template-columns: 1fr;
   }
 }
 

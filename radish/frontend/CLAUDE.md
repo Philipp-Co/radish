@@ -34,9 +34,12 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 - `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
   mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
-  `chats`). `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
+  `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
+  `/api/public/wanted/`). `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
+- `src/app/shared/wanted-post/` — ein Beitrag von „Radish sucht“ als Karte; zeigt ihn auf seiner Seite
+  und ohne Anmeldung am Ende der Landing (`landing/community-section.component.ts`).
 - `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
   alle Dateien aus `/wasm/assets/manifest.json` ins Wasm-Dateisystem und ruft die
   exportierten C-Funktionen per `ccall`. Die Konstanten `ZUC_STATE_*` spiegeln
@@ -71,7 +74,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `*.spec.ts`
 neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
 jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`,
-`admin-maps.ts`, `games.ts`, `social.ts`).
+`admin-maps.ts`, `games.ts`, `social.ts`, `wanted.ts`).
 
 - `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
   `Array.from(el.querySelectorAll(…))` statt Spread.

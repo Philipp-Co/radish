@@ -36,7 +36,7 @@ api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,au
 Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach
 oben importieren; `admin`, `player` und `servers` importieren einander nicht — was mehrere
 brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`); `auth` importiert keinen
-dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
+dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Regel ist eine neue Testmethode dort.
 
 - Jeder Bereich unter `interfaces/` hat `views/`, `roles/`, `serializers/`. Rollen sind
   Keycloak-Realm-Rollen: „Player“ → `/api/client/…` und `ws/`, „Radish-Admin“ →
@@ -48,6 +48,9 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   `permission_classes = [IsAuthenticated, Has…Role]` ihres Bereichs selbst; ohne greift
   nur der Standard `IsAuthenticated`. `api/tests/architecture/test_permissions.py`
   prüft das je URL-Bereich — ein neuer Bereich braucht dort einen Eintrag.
+- Einzige Ausnahme von der Rollenpflicht ist `public` (ADR 4): `/api/public/<subsystem>/…` liest jeder ohne
+  Anmeldung. Jede View dort setzt `authentication_classes = []` und `permission_classes = [AllowAny]`, bietet nur
+  GET an und liefert nur, was zur Veröffentlichung bestimmt ist. Rechte und Methoden prüft `test_permissions.py`.
 - `social` (Freundesystem) ist in sich abgeschlossen (ADR 3): `api/domain/social/` importiert
   aus `api` nur `api.domain.errors` und `api.models.social`, und nichts sonst unter `domain/`
   importiert `social` (beides Architekturtests). Was es von außen braucht, beschreibt es als abstrakte Klasse
@@ -58,6 +61,9 @@ dieser Bereiche. Eine neue Regel ist eine neue Testmethode dort.
   Namen ergänzt `interfaces/social/identities.py`. Wer Player löscht, muss dort mit aufräumen.
   Wer ein Spiel in der Lobby löscht, zieht in der Interface-Schicht seine Einladungen zurück
   (`LeaveGameView`, `ServerView`); eine Einladung gilt über `lobby_id` nur für ihr eines Spiel.
+- `wanted` („Radish sucht“) ist ebenso abgeschlossen: `api/domain/wanted/` importiert aus `api` nur
+  `api.domain.errors` und `api.models.wanted`, und nichts sonst unter `domain/` importiert `wanted`
+  (beides Architekturtests). Admin- und Leseseite geben einen Beitrag gleich aus (`posts.post_document`).
 - Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift
   nur `domain/social/chat.py` zu.
 - Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist
