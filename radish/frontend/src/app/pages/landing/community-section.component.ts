@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { ApiService, WantedPost } from '../../core/api.service';
-import { WantedPostComponent } from '../../shared/wanted-post/wanted-post.component';
+import { PostCardComponent } from '../../shared/post-card/post-card.component';
 
 const NEWEST_COUNT = 3;
 
@@ -13,7 +13,7 @@ const NEWEST_COUNT = 3;
  */
 @Component({
   selector: 'app-community-section',
-  imports: [WantedPostComponent],
+  imports: [PostCardComponent],
   template: `
     @if (posts().length > 0) {
       <section class="community">
@@ -21,7 +21,7 @@ const NEWEST_COUNT = 3;
         <p class="lead muted">Radish sucht: Wofür wir gerade Leute suchen.</p>
         <div class="posts">
           @for (post of visiblePosts(); track post.id) {
-            <app-wanted-post [post]="post" />
+            <app-post-card [post]="post" [date]="post.created_at" />
           }
         </div>
         @if (hasHidden()) {

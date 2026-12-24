@@ -1,23 +1,23 @@
 import { DatePipe } from '@angular/common';
 import { Component, Input } from '@angular/core';
 
-import { WantedPost } from '../../core/api.service';
+import { Post } from '../../core/api.service';
 
 /**
- * @brief Ein Beitrag von "Radish sucht" als Karte: Titel, Zeitpunkt und Text.
+ * @brief Ein Beitrag der Community (News, "Radish sucht") als Karte: Titel, Zeitpunkt und Text.
  *
  * Der Text erscheint als reiner Text mit seinen Zeilenumbruechen. Der Titel ist eine h3; die
  * Ueberschrift darueber gehoert der Seite. Was zwischen den Tags steht (z.B. Knoepfe), erscheint
  * unter dem Text.
  */
 @Component({
-  selector: 'app-wanted-post',
+  selector: 'app-post-card',
   imports: [DatePipe],
   template: `
     <article class="card text-card">
       <h3>{{ post.title }}</h3>
       <p class="entry-meta">
-        <time [attr.datetime]="post.created_at">{{ post.created_at | date: 'dd.MM.yyyy HH:mm' }}</time>
+        <time [attr.datetime]="date">{{ date | date: 'dd.MM.yyyy HH:mm' }}</time>
       </p>
       <p class="text">{{ post.text }}</p>
       <ng-content />
@@ -37,7 +37,9 @@ import { WantedPost } from '../../core/api.service';
     `,
   ],
 })
-export class WantedPostComponent {
+export class PostCardComponent {
   /** @brief Der Beitrag. */
-  @Input({ required: true }) post!: WantedPost;
+  @Input({ required: true }) post!: Post;
+  /** @brief Der Zeitpunkt unter dem Titel, in ISO 8601. */
+  @Input({ required: true }) date!: string;
 }

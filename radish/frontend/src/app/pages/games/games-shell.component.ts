@@ -24,7 +24,7 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * "Aktuelles Spiel" (current/), "Laufende Spiele"
  * (list/), "Spiel erstellen" (create/), "Spiel beitreten" (join/), "Armee"
  * (armies/, samt armies/new und armies/:id), "Community" (community/, samt
- * community/radish-sucht) und,
+ * community/news und community/radish-sucht) und,
  * nur fuer Nutzer mit der Keycloak-Realm-Rolle "Radish-Admin", "Admin"
  * (admin/) -- siehe app.routes.ts, dort als Kind-Routen von "games"
  * eingehaengt. Der authGuard sitzt an dieser Elternroute und gilt damit
@@ -35,8 +35,8 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * auf allen Unterseiten ausser dem Hub selbst ein Zurueck-Button: meist
  * "Zum Hub" (home/), auf Unterseiten zweiter Ebene dagegen zu ihrer Liste:
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
- * Armee (armies/:id, armies/new) zu "Armeen" (armies/), "Radish sucht"
- * (community/radish-sucht) zu "Community" (community/) -- siehe backLink.
+ * Armee (armies/:id, armies/new) zu "Armeen" (armies/), "News" und
+ * "Radish sucht" (community/...) zu "Community" (community/) -- siehe backLink.
  *
  * Unten rechts steht fuer Nutzer mit der Rolle "Player" das Freunde-Panel
  * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403.

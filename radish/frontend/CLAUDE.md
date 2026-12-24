@@ -35,11 +35,14 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
   `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
-  `/api/public/wanted/`). `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
+  `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`).
+  `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
-- `src/app/shared/wanted-post/` — ein Beitrag von „Radish sucht“ als Karte; zeigt ihn auf seiner Seite
-  und ohne Anmeldung am Ende der Landing (`landing/community-section.component.ts`).
+- `src/app/shared/post-card/` und `post-form/` — ein Beitrag als Karte und das Formular dafür, gemeinsam für News und
+  „Radish sucht“. Die Karte zeigt beide auch ohne Anmeldung am Ende der Landing (`landing/news-section.component.ts`,
+  darunter `landing/community-section.component.ts`).
+- `src/app/shared/pagination/` — Leiste zum Blättern für Listen, die das Backend seitenweise liefert (Spieleliste, News).
 - `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
   alle Dateien aus `/wasm/assets/manifest.json` ins Wasm-Dateisystem und ruft die
   exportierten C-Funktionen per `ccall`. Die Konstanten `ZUC_STATE_*` spiegeln
@@ -74,7 +77,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `*.spec.ts`
 neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
 jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`,
-`admin-maps.ts`, `games.ts`, `social.ts`, `wanted.ts`).
+`admin-maps.ts`, `games.ts`, `social.ts`, `wanted.ts`,
+`news.ts`).
 
 - `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
   `Array.from(el.querySelectorAll(…))` statt Spread.

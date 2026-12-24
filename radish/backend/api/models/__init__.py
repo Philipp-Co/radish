@@ -128,6 +128,15 @@ from api.models import social
 
 from api.models import wanted
 
+# ---------------------------------------------------------------------------
+# News
+#
+# Ein abgeschlossenes Modul mit eigenen Schichten (ADR 5): importiert wird
+# from api.news.models import NewsEntry.
+# ---------------------------------------------------------------------------
+
+from api.news import models as news
+
 __all__ = [
     "GameServer",
     "Player",
@@ -184,4 +193,5 @@ __all__ = [
     "GameMapTile",
     "social",
     "wanted",
+    "news",
 ]

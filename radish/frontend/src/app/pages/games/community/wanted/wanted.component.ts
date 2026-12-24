@@ -2,10 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { apiErrorMessage } from '../../../../core/api-error';
-import { ApiService, WantedPost } from '../../../../core/api.service';
+import {
+  ApiService,
+  PostInput,
+  WANTED_TEXT_MAX_LENGTH,
+  WANTED_TITLE_MAX_LENGTH,
+  WantedPost,
+} from '../../../../core/api.service';
 import { AuthService } from '../../../../core/auth.service';
-import { WantedPostComponent } from '../../../../shared/wanted-post/wanted-post.component';
-import { WantedPostFormComponent } from './wanted-post-form.component';
+import { PostCardComponent } from '../../../../shared/post-card/post-card.component';
+import { PostFormComponent } from '../../../../shared/post-form/post-form.component';
 
 /**
  * @brief Seite "Radish sucht" unter /games/community/radish-sucht: alle Beitraege, der neueste zuerst.
@@ -16,7 +22,7 @@ import { WantedPostFormComponent } from './wanted-post-form.component';
  */
 @Component({
   selector: 'app-wanted',
-  imports: [WantedPostComponent, WantedPostFormComponent],
+  imports: [PostCardComponent, PostFormComponent],
   template: `
     <section class="intro">
       <h2>Radish sucht</h2>
@@ -30,9 +36,17 @@ import { WantedPostFormComponent } from './wanted-post-form.component';
     } @else {
       @for (post of posts(); track post.id) {
         @if (editing() === post.id) {
-          <app-wanted-post-form [post]="post" (saved)="showChanged($event)" (cancelled)="editing.set(null)" />
+          <app-post-form
+            [post]="post"
+            heading="Beitrag ändern"
+            [titleMaxLength]="titleMaxLength"
+            [textMaxLength]="textMaxLength"
+            [store]="update"
+            (saved)="showChanged($event)"
+            (cancelled)="editing.set(null)"
+          />
         } @else {
-          <app-wanted-post [post]="post">
+          <app-post-card [post]="post" [date]="post.created_at">
             @if (auth.isAdmin()) {
               @if (deleteError()?.id === post.id) {
                 <p class="error">{{ deleteError()?.message }}</p>
@@ -58,7 +72,7 @@ import { WantedPostFormComponent } from './wanted-post-form.component';
                 </button>
               </div>
             }
-          </app-wanted-post>
+          </app-post-card>
         }
       } @empty {
         <p class="muted">Gerade suchen wir niemanden.</p>
@@ -66,7 +80,15 @@ import { WantedPostFormComponent } from './wanted-post-form.component';
 
       @if (auth.isAdmin()) {
         @if (editing() === 'new') {
-          <app-wanted-post-form [post]="null" (saved)="showNew($event)" (cancelled)="editing.set(null)" />
+          <app-post-form
+            [post]="null"
+            heading="Neuer Beitrag"
+            [titleMaxLength]="titleMaxLength"
+            [textMaxLength]="textMaxLength"
+            [store]="create"
+            (saved)="showNew($event)"
+            (cancelled)="editing.set(null)"
+          />
         } @else {
           @if (published()) {
             <p role="status">Beitrag veröffentlicht. Er steht ganz oben.</p>
@@ -92,7 +114,7 @@ import { WantedPostFormComponent } from './wanted-post-form.component';
       p {
         margin: 0;
       }
-      app-wanted-post .error,
+      app-post-card .error,
       .entry-actions {
         margin-top: 1rem;
       }
@@ -109,6 +131,10 @@ export class WantedComponent implements OnInit {
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
 
+  protected readonly titleMaxLength = WANTED_TITLE_MAX_LENGTH;
+  protected readonly textMaxLength = WANTED_TEXT_MAX_LENGTH;
+  protected readonly create = (input: PostInput) => this.api.createWantedPost(input);
+  protected readonly update = (input: PostInput) => this.api.updateWantedPost(this.editing() as number, input);
   protected readonly posts = signal<WantedPost[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);

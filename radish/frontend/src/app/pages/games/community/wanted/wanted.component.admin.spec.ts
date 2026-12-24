@@ -170,7 +170,7 @@ describe('WantedComponent fuer Admins', () => {
 
     await click('Löschen');
 
-    expect(page.querySelector('app-wanted-post .error')!.textContent).toBe('Diesen Beitrag gibt es nicht.');
+    expect(page.querySelector('app-post-card .error')!.textContent).toBe('Diesen Beitrag gibt es nicht.');
     expect(titles()).toEqual(['Titel 2', 'Titel 1']);
   });
 });

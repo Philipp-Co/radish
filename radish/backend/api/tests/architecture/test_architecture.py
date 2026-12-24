@@ -35,6 +35,14 @@ SOCIAL_MAY_IMPORT: re.Pattern[str] = re.compile(SOCIAL + r"|^api\.domain\.errors
 WANTED: str = r"^api\.(domain|models)\.wanted(\.|$)"
 WANTED_MAY_IMPORT: re.Pattern[str] = re.compile(WANTED + r"|^api\.domain\.errors$")
 
+# Die News, ein Modul mit eigenen Schichten (ADR 5). Seine Interface-Schicht darf
+# dazu die Rolle ihres Bereichs kennen.
+NEWS: str = r"^api\.news(\.|$)"
+NEWS_MAY_IMPORT: re.Pattern[str] = re.compile(NEWS + r"|^api\.domain\.errors$")
+NEWS_INTERFACES_MAY_IMPORT: re.Pattern[str] = re.compile(
+    NEWS_MAY_IMPORT.pattern + r"|^api\.interfaces\.admin\.roles\.has_admin_role$"
+)
+
 
 def _imported_modules(node: ast.AST) -> list[str]:
     if isinstance(node, ast.ImportFrom):
@@ -164,4 +172,48 @@ class ArchitectureTests(SimpleTestCase):
             .modules_that().have_name_matching(r"^api\.domain\.(?!wanted(\.|$))")
             .should_not().import_modules_that().have_name_matching(WANTED)
             .assert_applies(self.evaluable)
+        )
+
+    def test_news_kennt_kein_anderes_subsystem(self) -> None:
+        """
+        Die News haengen an keiner anderen Komponente (ADR 5): aus api importieren
+        sie nur sich selbst und api.domain.errors, ihre Interface-Schicht dazu HasAdminRole.
+        """
+        # Nicht mit PyTestArch, aus demselben Grund wie bei social.
+        news_dir: Path = API_DIR / "news"
+        files: list[Path] = list(news_dir.rglob("*.py"))
+        self.assertTrue(files)
+        file: Path
+        for file in files:
+            with self.subTest(file=str(file.relative_to(API_DIR))):
+                allowed: re.Pattern[str] = (
+                    NEWS_INTERFACES_MAY_IMPORT if news_dir / "interfaces" in file.parents else NEWS_MAY_IMPORT
+                )
+                forbidden: set[str] = {name for name in _imports_from_api(file) if not allowed.search(name)}
+                self.assertEqual(forbidden, set())
+
+    def test_kein_subsystem_kennt_news(self) -> None:
+        """
+        Dieselbe Grenze von der anderen Seite (ADR 5): nur api.models (damit Django
+        die Tabelle laedt) und die Routen importieren die News.
+        """
+        # Nicht mit PyTestArch: eine Regel fuer api.interfaces gilt dort auch fuer
+        # das erlaubte api.interfaces.urls.
+        importers: set[str] = {
+            str(file.relative_to(API_DIR))
+            for file in API_DIR.rglob("*.py")
+            if file.relative_to(API_DIR).parts[0] not in ("news", "tests")
+            and any(re.search(NEWS, name) for name in _imports_from_api(file))
+        }
+        self.assertEqual(importers, {"models/__init__.py", "interfaces/urls.py"})
+
+    def test_news_haelt_die_schichten_ein(self) -> None:
+        """In den News gelten dieselben Schichten wie in api (ADR 5), auch ihre domain kennt kein HTTP."""
+        self.assert_does_not_import("api.news.models", ["api.news.domain", "api.news.interfaces"])
+        self.assert_does_not_import("api.news.domain", ["api.news.interfaces"])
+        (
+            Rule()
+            .modules_that().are_sub_modules_of("api.news.domain")
+            .should_not().import_modules_that().are_sub_modules_of(HTTP_MODULES)
+            .assert_applies(self.with_external)
         )

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   EMPTY,
@@ -13,6 +13,7 @@ import {
 } from 'rxjs';
 
 import { ApiService, GameListEntry, GameListPage } from '../../../core/api.service';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 
 /**
  * Offene Spiele in der Lobby, seitenweise (siehe radish/backend/api/
@@ -22,6 +23,7 @@ import { ApiService, GameListEntry, GameListPage } from '../../../core/api.servi
  */
 @Component({
   selector: 'app-games-list',
+  imports: [PaginationComponent],
   template: `
     <section class="card">
       <div class="list-header">
@@ -56,25 +58,12 @@ import { ApiService, GameListEntry, GameListPage } from '../../../core/api.servi
           }
         </ul>
 
-        <nav class="pagination" aria-label="Seiten">
-          <button
-            class="secondary"
-            type="button"
-            [disabled]="page() <= 1"
-            (click)="goToPage(page() - 1)"
-          >
-            ← Zurueck
-          </button>
-          <span class="muted">Seite {{ page() }} von {{ pageCount() }}</span>
-          <button
-            class="secondary"
-            type="button"
-            [disabled]="page() >= pageCount()"
-            (click)="goToPage(page() + 1)"
-          >
-            Weiter →
-          </button>
-        </nav>
+        <app-pagination
+          [page]="page()"
+          [count]="count()"
+          [pageSize]="pageSize()"
+          (pageChange)="goToPage($event)"
+        />
       }
     </section>
   `,
@@ -85,15 +74,6 @@ import { ApiService, GameListEntry, GameListPage } from '../../../core/api.servi
         margin-bottom: 0.75rem;
       }
       /* Eintraege (.entry-list) global in styles.css. */
-      .pagination {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        margin-top: 1rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--border);
-      }
     `,
   ],
 })
@@ -105,9 +85,8 @@ export class GamesListComponent implements OnInit, OnDestroy {
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly page = signal(1);
-  private readonly count = signal(0);
-  private readonly pageSize = signal(1);
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.count() / this.pageSize())));
+  protected readonly count = signal(0);
+  protected readonly pageSize = signal(1);
 
   /** Seitenwechsel per Button -- laedt sofort statt erst beim naechsten Poll. */
   private readonly pageRequests = new Subject<number>();

@@ -3,8 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom } from 'rxjs';
 
+import { newsEntry, newsPage } from '../../testing/news';
 import { wantedPost } from '../../testing/wanted';
-import { ApiService, WantedPost } from './api.service';
+import { ApiService, NewsPage } from './api.service';
 
 describe('ApiService', () => {
   let api: ApiService;
@@ -26,12 +27,27 @@ describe('ApiService', () => {
     expect(await posts).toEqual([wantedPost(2), wantedPost(1)]);
   });
 
-  const input = { title: 'Titel 7', text: 'Text 7' };
+  it.each<[string, (api: ApiService) => Observable<NewsPage>]>([
+    ['/api/public/news/', (service) => service.listNews(2)],
+    ['/api/admin/news/', (service) => service.listAllNews(2)],
+  ])('liest eine Seite der News ueber %s', async (address, call) => {
+    const page = firstValueFrom(call(api));
 
-  it.each<[string, string, unknown, (api: ApiService) => Observable<WantedPost | void>]>([
+    backend.expectOne({ method: 'GET', url: `${address}?page=2` }).flush(newsPage([newsEntry(1)], 2, 21));
+
+    expect(await page).toEqual(newsPage([newsEntry(1)], 2, 21));
+  });
+
+  const input = { title: 'Titel 7', text: 'Text 7' };
+  const newsInput = { ...input, published_at: '2026-12-31T23:00:00Z' };
+
+  it.each<[string, string, unknown, (api: ApiService) => Observable<unknown>]>([
     ['POST', '/api/admin/wanted/', input, (service) => service.createWantedPost(input)],
     ['PUT', '/api/admin/wanted/7/', input, (service) => service.updateWantedPost(7, input)],
     ['DELETE', '/api/admin/wanted/7/', null, (service) => service.deleteWantedPost(7)],
+    ['POST', '/api/admin/news/', newsInput, (service) => service.createNews(newsInput)],
+    ['PUT', '/api/admin/news/7/', newsInput, (service) => service.updateNews(7, newsInput)],
+    ['DELETE', '/api/admin/news/7/', null, (service) => service.deleteNews(7)],
   ])('pflegt die Beitraege mit %s %s', (method, url, body, call) => {
     call(api).subscribe();
 

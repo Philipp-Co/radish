@@ -110,6 +110,7 @@ api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,pu
 | `api/domain/<thema>/` | Geschäftslogik: Abläufe, Regeln, Transaktionen, Aufrufe an andere Dienste | `api.models`, Django-ORM; **kein** DRF, kein `django.http` |
 | `api/interfaces/<bereich>/` | `views/`, `serializers/`, `roles/` je Bereich | `api.domain`, `api.models`, `api.interfaces.auth`; **nie** einen anderen Bereich |
 | `api/interfaces/auth/` | Token prüfen (HTTP und WebSocket), Realm-Rolle und Client (`azp`) prüfen | keinen Bereich |
+| `api/<modul>/` (`news`) | abgeschlossenes Modul mit eigenen Schichten `models/`, `domain/`, `interfaces/` (ADR 5) | `models` und `domain` nur sich selbst und `api.domain.errors`, `interfaces` dazu die Rolle seines Bereichs |
 | `web/` | Frontend, `/config.json`, Wasm-Client und Asset-Manifest ausliefern | `api.domain`, nie `api.interfaces` |
 
 Durchgesetzt wird das, bis auf die Zeile `web`, von den Architekturtests. Sie sind
@@ -353,6 +354,9 @@ Import in der Meldung.
 | `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
 | `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
 | kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
+| `news` importiert aus `api` nur sich selbst und `domain.errors`, `news.interfaces` dazu `HasAdminRole` | die News sind ein abgeschlossenes Modul mit eigenen Schichten (ADR 5) |
+| nur `api.models` und `interfaces.urls` importieren `news` | dieselbe Grenze von der anderen Seite |
+| in `news` gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 
 Daneben prüft `api/tests/architecture/test_permissions.py`, dass jede DRF-View unter
 `api/client`, `api/admin` und `api/servers` die Rolle ihres Bereichs nennt, dass es unter

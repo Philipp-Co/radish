@@ -37,6 +37,9 @@ COPY radish/backend/api/__init__.py radish/backend/api/apps.py /app/api/
 # api/models/ dagegen ganz: jede Datei darin ist ein Model, das __init__.py
 # importiert -- fehlte eine, braeche der Migrator schon beim Start ab.
 COPY radish/backend/api/models/ /app/api/models/
+# Module mit eigenen Schichten (ADR 5): nur ihre Modelle, api/models/ importiert sie.
+COPY radish/backend/api/news/__init__.py /app/api/news/
+COPY radish/backend/api/news/models/ /app/api/news/models/
 COPY radish/backend/api/migrations/ /app/api/migrations/
 COPY docker/backend-migrate/entrypoint.sh /entrypoint.sh
 # Nicht als root; der Migrator schreibt nichts ins Dateisystem. COPY
