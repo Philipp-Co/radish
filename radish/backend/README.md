@@ -18,8 +18,10 @@ api/
     urls.py, routing.py  URLs (HTTP) und WebSocket-Routen
     exception_handler.py fachliche Fehler (domain/errors.py) -> HTTP-Antwort
     admin/               Adminbereich (Rolle "Radish-Admin" über radish-web), /api/admin/...; DELETE admin/chats/
-                         löscht alle Chatnachrichten
+                         löscht alle Chatnachrichten, admin/wanted/ pflegt die Beiträge von „Radish sucht“
     player/              Spieler (Rolle "Player" über radish-web), /api/client/... und ws/
+    public/              ohne Anmeldung und nur lesend (ADR 4), /api/public/<subsystem>/...: die Beiträge von
+                         „Radish sucht“ (public/wanted/)
     servers/             Spielinstanzen (Rolle "Technischer-User-Server" über radish-game-server), /api/servers/...
     social/              Freundesystem (Rolle "Player"), ebenfalls /api/client/...; verbindet domain/social/ mit
                          Spielern und Matchmaking: setzt dessen abstrakte Klassen um (search.py, lobbies.py)
@@ -36,6 +38,8 @@ api/
                          In sich abgeschlossen (ADR 3):
                          kennt kein anderes Thema der domain; was es von außen braucht, beschreibt es als
                          abstrakte Klasse (SocialSearch, LobbyGateway)
+    wanted/              Beiträge von „Radish sucht“: anlegen, ändern, löschen, als Dokument lesen; kennt ebenfalls
+                         kein anderes Thema der domain
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
   models/                Datenbankmodelle, eine Datei je Model
@@ -245,6 +249,9 @@ Meldung.
 | `interfaces.auth` importiert keinen dieser Bereiche | alle Bereiche nutzen auth, nicht umgekehrt |
 | `domain.social` und `models.social` importieren aus `api` nur sich selbst und `domain.errors` | das Freundesystem ist in sich abgeschlossen (ADR 3); was es braucht, setzt `interfaces.social` um |
 | kein anderes Thema unter `domain` importiert `domain.social` oder `models.social` | dieselbe Grenze von der anderen Seite, so entsteht kein Kreis |
+| `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
+| `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
+| kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
 
 Eine neue Regel ist eine neue Testmethode in dieser Datei.
 

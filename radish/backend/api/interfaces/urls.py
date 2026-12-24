@@ -7,8 +7,10 @@ from api.interfaces.admin.views import (
     admin_sprite_views,
     admin_terrain_views,
     admin_views,
+    admin_wanted_views,
 )
 from api.interfaces.player.views import army_views, client_views, lobby_views, map_views
+from api.interfaces.public.views import wanted_views
 from api.interfaces.servers.views import server_views
 from api.interfaces.social.views import chat_views, friend_views, ignore_views, invitation_views, search_views
 
@@ -56,7 +58,14 @@ urlpatterns = [
         army_views.ArmyDetailView.as_view(),
         name="client-army-detail",
     ),
+    path("public/wanted/", wanted_views.WantedPostListView.as_view(), name="public-wanted-list"),
     path("admin/chats/", admin_chat_views.AdminChatView.as_view(), name="admin-chats"),
+    path("admin/wanted/", admin_wanted_views.AdminWantedPostListView.as_view(), name="admin-wanted-list"),
+    path(
+        "admin/wanted/<int:post_id>/",
+        admin_wanted_views.AdminWantedPostDetailView.as_view(),
+        name="admin-wanted-detail",
+    ),
     path("admin/servers/", admin_views.AdminServerListView.as_view(), name="admin-server-list"),
     path(
         "admin/catalog/species/",

@@ -119,6 +119,15 @@ from api.models.game_map_tile import GameMapTile
 
 from api.models import social
 
+# ---------------------------------------------------------------------------
+# Radish sucht
+#
+# Wie das Freundesystem ein eigenes Paket: importiert wird
+# from api.models.wanted import WantedPost.
+# ---------------------------------------------------------------------------
+
+from api.models import wanted
+
 __all__ = [
     "GameServer",
     "Player",
@@ -174,4 +183,5 @@ __all__ = [
     "GameMap",
     "GameMapTile",
     "social",
+    "wanted",
 ]

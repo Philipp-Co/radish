@@ -6,11 +6,25 @@ import { filter, map } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { SocialPanelComponent } from './social/social-panel.component';
 
+interface BackLink {
+  link: string;
+  label: string;
+}
+
+const HUB: BackLink = { link: 'home', label: 'Zum Hub' };
+
+const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
+  { page: /^games\/join$/, link: 'list', label: 'Laufende Spiele' },
+  { page: /^games\/armies\//, link: 'armies', label: 'Armeen' },
+  { page: /^games\/community\//, link: 'community', label: 'Community' },
+];
+
 /**
  * Rahmen um die Unterseiten "Start" (home/, der Hub nach dem Login),
  * "Aktuelles Spiel" (current/), "Laufende Spiele"
  * (list/), "Spiel erstellen" (create/), "Spiel beitreten" (join/), "Armee"
- * (armies/, samt armies/new und armies/:id) und,
+ * (armies/, samt armies/new und armies/:id), "Community" (community/, samt
+ * community/radish-sucht) und,
  * nur fuer Nutzer mit der Keycloak-Realm-Rolle "Radish-Admin", "Admin"
  * (admin/) -- siehe app.routes.ts, dort als Kind-Routen von "games"
  * eingehaengt. Der authGuard sitzt an dieser Elternroute und gilt damit
@@ -21,7 +35,8 @@ import { SocialPanelComponent } from './social/social-panel.component';
  * auf allen Unterseiten ausser dem Hub selbst ein Zurueck-Button: meist
  * "Zum Hub" (home/), auf Unterseiten zweiter Ebene dagegen zu ihrer Liste:
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
- * Armee (armies/:id, armies/new) zu "Armeen" (armies/) -- siehe backLink.
+ * Armee (armies/:id, armies/new) zu "Armeen" (armies/), "Radish sucht"
+ * (community/radish-sucht) zu "Community" (community/) -- siehe backLink.
  *
  * Unten rechts steht fuer Nutzer mit der Rolle "Player" das Freunde-Panel
  * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403.
@@ -68,8 +83,9 @@ export class GamesShellComponent {
 
   /**
    * Ziel des Zurueck-Buttons oben rechts: auf dem Hub (home/) keiner,
-   * auf "Spiel beitreten" (join/) zurueck zur Spieleliste und in einer
-   * einzelnen Armee (armies/...) zurueck zur Armeeliste -- jeweils dorthin,
+   * auf "Spiel beitreten" (join/) zurueck zur Spieleliste, in einer
+   * einzelnen Armee (armies/...) zurueck zur Armeeliste und auf einer Seite
+   * der Community (community/...) zurueck zu deren Kacheln -- jeweils dorthin,
    * von wo man die Seite geoeffnet hat --, sonst zum Hub.
    */
   protected readonly backLink = toSignal(
@@ -80,20 +96,12 @@ export class GamesShellComponent {
     { initialValue: this.backLinkFor(this.router.url) },
   );
 
-  private backLinkFor(url: string): { link: string; label: string } | null {
-    const path = this.router.parseUrl(url).root.children['primary']?.toString();
+  private backLinkFor(url: string): BackLink | null {
+    const path = this.router.parseUrl(url).root.children['primary']?.toString() ?? '';
     if (path === 'games/home') {
       return null;
     }
-    if (path === 'games/join') {
-      return { link: 'list', label: 'Laufende Spiele' };
-    }
-    // Armee-Detail (armies/:id) und neue Armee (armies/new) -- zurueck zur
-    // Armeeliste, von der aus man sie geoeffnet hat.
-    if (path?.startsWith('games/armies/')) {
-      return { link: 'armies', label: 'Armeen' };
-    }
-    return { link: 'home', label: 'Zum Hub' };
+    return PARENT_PAGES.find((parent) => parent.page.test(path)) ?? HUB;
   }
 
   logout(): void {

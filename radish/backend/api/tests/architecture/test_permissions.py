@@ -5,6 +5,9 @@ Keycloak-Realm-Rollen“). Ohne eigene permission_classes greift
 DEFAULT_PERMISSION_CLASSES aus config/settings.py, also nur IsAuthenticated --
 das genuegt hier nicht, die Rolle muss jede View selbst nennen.
 
+Einzige Ausnahme ist api/public/ (ADR 4): dort liest jeder ohne Anmeldung, und
+mehr als lesen kann dort niemand.
+
 Ein neuer Bereich unter api/ braucht einen Eintrag in AREA_ROLES. Eine View
 unter api/, die keine DRF-View ist, gibt es nicht: fuer sie griffen weder
 Token-Pruefung noch Rollen -- auch das prueft der Test.
@@ -14,7 +17,7 @@ from collections.abc import Callable, Iterator, Sequence
 
 from django.test import SimpleTestCase
 from django.urls import URLPattern, URLResolver, get_resolver
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
@@ -28,6 +31,10 @@ AREA_ROLES: dict[str, type[BasePermission]] = {
     "api/admin/": HasAdminRole,
     "api/servers/": HasServerRole,
 }
+
+# Der oeffentliche Lesebereich (ADR 4), der einzige ohne Rolle.
+PUBLIC_AREA: str = "api/public/"
+READING_METHODS: set[str] = {"get", "head", "options"}
 
 # Djangos URL-Callbacks haben keine einheitliche Signatur.
 ViewCallback = Callable[..., object]
@@ -60,6 +67,10 @@ def _area(route: str) -> str | None:
     return None
 
 
+def _offered_methods(view: type[APIView]) -> set[str]:
+    return {name for name in view.http_method_names if hasattr(view, name)}
+
+
 class PermissionTests(SimpleTestCase):
     routes: list[tuple[str, ViewCallback]]
 
@@ -77,7 +88,7 @@ class PermissionTests(SimpleTestCase):
         callback: ViewCallback
         for route, callback in self.routes:
             view: type[APIView] | None = _drf_view(callback)
-            if view is None:
+            if view is None or route.startswith(PUBLIC_AREA):
                 continue
             with self.subTest(route=route, view=view.__name__):
                 area: str | None = _area(route)
@@ -92,6 +103,26 @@ class PermissionTests(SimpleTestCase):
                 self.assertIn(AREA_ROLES[area], permissions)
         # Gegenprobe: der Test hat in jedem Bereich wirklich Views gefunden.
         self.assertEqual(checked, set(AREA_ROLES))
+
+    def test_oeffentliche_views_lesen_nur(self) -> None:
+        """
+        Die Ausnahme von der Rollenpflicht darf kein Loch werden (ADR 4): eine
+        View unter api/public/ prueft kein Token, sonst bekaeme ein Leser mit
+        abgelaufenem Token 401, und sie bietet keine schreibende Methode an.
+        """
+        views: dict[str, type[APIView] | None] = {
+            route: _drf_view(callback) for route, callback in self.routes if route.startswith(PUBLIC_AREA)
+        }
+        # Gegenprobe: der Test hat wirklich Views gefunden.
+        self.assertTrue(views)
+        route: str
+        view: type[APIView] | None
+        for route, view in views.items():
+            with self.subTest(route=route):
+                assert view is not None
+                self.assertEqual(list(view.permission_classes), [AllowAny])
+                self.assertEqual(list(view.authentication_classes), [])
+                self.assertLessEqual(_offered_methods(view), READING_METHODS)
 
     def test_unter_api_nur_drf_views(self) -> None:
         plain: set[str] = {

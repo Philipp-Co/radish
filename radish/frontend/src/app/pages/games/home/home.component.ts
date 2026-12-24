@@ -36,6 +36,11 @@ const TILES: HubTile[] = [
     title: 'How To',
     description: 'Wie das Spiel funktioniert und wie man es steuert.',
   },
+  {
+    link: '/games/community',
+    title: 'Community',
+    description: 'Neues rund um radish und wie man mitmachen kann.',
+  },
 ];
 
 const ADMIN_TILE: HubTile = {
@@ -116,12 +121,11 @@ const ADMIN_TILE: HubTile = {
   styles: [
     `
       /* Ein Abstand fuer alles: zwischen Begruessung, Spielkasten und
-         Kacheln derselbe wie zwischen den Kacheln selbst (.tiles). */
+         Kacheln derselbe wie zwischen den Kacheln selbst (.tiles in styles.css). */
       :host {
-        --hub-gap: 0.75rem;
         display: flex;
         flex-direction: column;
-        gap: var(--hub-gap);
+        gap: var(--tile-gap);
       }
       .welcome h2 {
         margin: 0 0 0.25rem;
@@ -169,33 +173,6 @@ const ADMIN_TILE: HubTile = {
       }
       .button:hover {
         background: var(--button-hover);
-      }
-      .tiles {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: var(--hub-gap);
-      }
-      .tile {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        color: var(--text, #d8d8dc);
-        text-decoration: none;
-        transition: border-color 0.15s ease;
-      }
-      .tile:hover,
-      .tile:focus-visible {
-        border-color: var(--tile-hover);
-        outline: none;
-      }
-      .tile span {
-        font-size: 0.875rem;
-        line-height: 1.4;
-      }
-      @media (max-width: 480px) {
-        .tiles {
-          grid-template-columns: 1fr;
-        }
       }
     `,
   ],

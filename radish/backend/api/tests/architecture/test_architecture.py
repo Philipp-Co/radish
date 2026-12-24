@@ -31,6 +31,10 @@ HTTP_MODULES: list[str] = ["rest_framework", "django.http"]
 SOCIAL: str = r"^api\.(domain|models)\.social(\.|$)"
 SOCIAL_MAY_IMPORT: re.Pattern[str] = re.compile(SOCIAL + r"|^api\.domain\.errors$")
 
+# "Radish sucht", ebenso abgeschlossen.
+WANTED: str = r"^api\.(domain|models)\.wanted(\.|$)"
+WANTED_MAY_IMPORT: re.Pattern[str] = re.compile(WANTED + r"|^api\.domain\.errors$")
+
 
 def _imported_modules(node: ast.AST) -> list[str]:
     if isinstance(node, ast.ImportFrom):
@@ -121,5 +125,43 @@ class ArchitectureTests(SimpleTestCase):
             Rule()
             .modules_that().have_name_matching(r"^api\.domain\.(?!social(\.|$))")
             .should_not().import_modules_that().have_name_matching(SOCIAL)
+            .assert_applies(self.evaluable)
+        )
+
+    def test_public_ist_unabhaengig(self) -> None:
+        """
+        Der oeffentliche Lesebereich (ADR 4) und die Bereiche mit Rolle
+        importieren einander nicht; was beide brauchen, gehoert nach domain/.
+        """
+        area: str
+        for area in AREAS:
+            with self.subTest(area=area):
+                self.assert_does_not_import("api.interfaces.public", [area])
+                self.assert_does_not_import(area, ["api.interfaces.public"])
+
+    def test_wanted_kennt_kein_anderes_subsystem(self) -> None:
+        """
+        "Radish sucht" haengt an keiner anderen Komponente: aus api importiert es
+        nur sich selbst und api.domain.errors.
+        """
+        # Nicht mit PyTestArch, aus demselben Grund wie bei social.
+        files: list[Path] = [
+            *(API_DIR / "domain" / "wanted").rglob("*.py"), *(API_DIR / "models" / "wanted").rglob("*.py")
+        ]
+        self.assertTrue(files)
+        file: Path
+        for file in files:
+            with self.subTest(file=str(file.relative_to(API_DIR))):
+                forbidden: set[str] = {
+                    name for name in _imports_from_api(file) if not WANTED_MAY_IMPORT.search(name)
+                }
+                self.assertEqual(forbidden, set())
+
+    def test_kein_subsystem_kennt_wanted(self) -> None:
+        """Dieselbe Grenze von der anderen Seite: kein anderes Thema der domain importiert wanted."""
+        (
+            Rule()
+            .modules_that().have_name_matching(r"^api\.domain\.(?!wanted(\.|$))")
+            .should_not().import_modules_that().have_name_matching(WANTED)
             .assert_applies(self.evaluable)
         )

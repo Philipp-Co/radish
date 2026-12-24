@@ -80,6 +80,24 @@ export const CHAT_PAGE_SIZE = 20;
 /** @brief So viele Zeichen darf eine Nachricht haben (models/social/chat_message.py). */
 export const CHAT_TEXT_MAX_LENGTH = 128;
 
+/** @brief Ein Beitrag von "Radish sucht" (domain/wanted/posts.py, WantedPostDocument); der Text ist reiner Text. */
+export interface WantedPost {
+  id: number;
+  title: string;
+  text: string;
+  /** Zeitpunkt des Erstellens in ISO 8601; bleibt beim Aendern gleich. */
+  created_at: string;
+}
+
+/** @brief Was ein Admin an einem Beitrag von "Radish sucht" eingibt (AdminWantedPostSerializer). */
+export type WantedPostInput = Pick<WantedPost, 'title' | 'text'>;
+
+/** @brief So viele Zeichen darf der Titel eines Beitrags haben (models/wanted/wanted_post.py). */
+export const WANTED_TITLE_MAX_LENGTH = 128;
+
+/** @brief So viele Zeichen darf der Text eines Beitrags haben (models/wanted/wanted_post.py). */
+export const WANTED_TEXT_MAX_LENGTH = 1024;
+
 /** Ein registrierter Game-Server, siehe radish/backend/api/interfaces/admin/views/admin_views.py. */
 export interface GameServerEntry {
   id: number;
@@ -745,6 +763,46 @@ export class ApiService {
   /** @brief Loescht alle Nachrichten aller Spieler; braucht die Rolle "Radish-Admin" (admin_chat_views.py). */
   deleteAllChats(): Observable<void> {
     return this.http.delete<void>('/api/admin/chats/');
+  }
+
+  /**
+   * @brief Liefert alle Beitraege von "Radish sucht"; geht auch ohne Anmeldung (wanted_views.py).
+   *
+   * @return Die Beitraege, der neueste zuerst; leer, wenn es keine gibt.
+   */
+  listWantedPosts(): Observable<WantedPost[]> {
+    return this.http.get<{ posts: WantedPost[] }>('/api/public/wanted/').pipe(map((response) => response.posts));
+  }
+
+  /**
+   * @brief Legt einen Beitrag an; braucht wie Aendern und Loeschen die Rolle "Radish-Admin" (admin_wanted_views.py).
+   *
+   * @param input Titel und Text, beide nicht leer.
+   * @return Der gespeicherte Beitrag; 400 je Feld, wenn eine Eingabe leer oder zu lang ist.
+   */
+  createWantedPost(input: WantedPostInput): Observable<WantedPost> {
+    return this.http.post<WantedPost>('/api/admin/wanted/', input);
+  }
+
+  /**
+   * @brief Ersetzt Titel und Text eines Beitrags.
+   *
+   * @param id Id des Beitrags.
+   * @param input Titel und Text, beide nicht leer.
+   * @return Der geaenderte Beitrag; 400 je Feld wie beim Anlegen, 404, wenn es ihn nicht mehr gibt.
+   */
+  updateWantedPost(id: number, input: WantedPostInput): Observable<WantedPost> {
+    return this.http.put<WantedPost>(`/api/admin/wanted/${id}/`, input);
+  }
+
+  /**
+   * @brief Loescht einen Beitrag.
+   *
+   * @param id Id des Beitrags.
+   * @return Nichts; 404, wenn es den Beitrag nicht mehr gibt.
+   */
+  deleteWantedPost(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/admin/wanted/${id}/`);
   }
 
   /**

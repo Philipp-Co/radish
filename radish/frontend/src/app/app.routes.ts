@@ -102,6 +102,18 @@ export const routes: Routes = [
         title: 'radish -- Armee bearbeiten',
       },
       {
+        path: 'community',
+        loadComponent: () =>
+          import('./pages/games/community/community-home.component').then((m) => m.CommunityHomeComponent),
+        title: 'radish -- Community',
+      },
+      {
+        path: 'community/radish-sucht',
+        loadComponent: () =>
+          import('./pages/games/community/wanted/wanted.component').then((m) => m.WantedComponent),
+        title: 'radish -- Radish sucht',
+      },
+      {
         // Zusaetzlich zu authGuard an der Elternroute "games" noch
         // adminGuard: nur mit der Keycloak-Realm-Rolle "Radish-Admin"
         // erreichbar (siehe core/auth.guard.ts). Der Tab dorthin ist in
