@@ -91,7 +91,11 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     auf `lobby/` um; pollt alle 5s, ob der Gegner das Spiel beendet hat.
     Verlassen beendet das Spiel fuer beide Spieler.
   - `lobby/` -- Wartebereich nach Erstellen/Beitreten, pollt
-    `api/client/game/current/` alle 2s. Der Host waehlt eine Karte aus
+    `api/client/game/current/` alle 2s, auch ohne Spiel (es kann durch eine
+    Einladung entstehen). Beide waehlen hier ihre Armee
+    (`api/client/game/army/`, `army-picker.component.ts`; Armeen ohne
+    Einheiten oder ueber dem Limit sind nicht waehlbar), der Host dazu das
+    Punktelimit (`api/client/game/points/`). Der Host waehlt eine Karte aus
     einem Dropdown (`api/client/maps/`) und startet das Spiel per Knopf
     (`api/client/game/start/` mit `{"map": <name>}`), sobald ein Gegner da
     ist. Das Backend gibt die Karte im Startdokument an die Spielinstanz,
@@ -100,11 +104,16 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     aufgesetzt hat, und liefert es dann als `running` -- dann geht es weiter
     auf `current/`. Der zweite Spieler erfaehrt den Start ueber das Polling.
   - `list/` -- offene Spiele (in der Lobby) samt Punktelimit, pollt alle 5s.
-  - `create/` -- Spiel erstellen: Name, Passwort, Punktelimit und die eigene
-    Armee, mit der man antritt (`army-picker.component.ts`; Armeen ohne
-    Einheiten oder ueber dem Limit sind nicht waehlbar).
-  - `join/` -- Spiel beitreten (Name vorbelegt, wenn man aus `list/` kommt),
-    ebenfalls mit Armeeauswahl gegen das Punktelimit des Spiels.
+  - `create/` -- Spiel erstellen: Name und Passwort, alles Weitere in der Lobby.
+  - `join/` -- Spiel beitreten (Name vorbelegt, wenn man aus `list/` kommt), nur
+    mit dem Passwort.
+  - `social/` -- keine Unterseite, sondern das einklappbare Freunde-Panel unten
+    rechts auf allen Seiten unter `/games`, nur mit der Rolle "Player": Spieler
+    suchen (ganzer Name), Freundschaften, Ignorieren, Einladungen und Chat. Den
+    Zustand haelt `core/social.service.ts` und fragt ihn alle 10s ab, ein offenes
+    Gespraech alle 3s. Einladen und Annehmen fuehren in die Lobby. Welche
+    Nachrichten schon gesehen sind, merkt sich der Browser (`localStorage`), also
+    je Geraet.
   - `armies/` -- eigene Armeen (`api/client/armies/`): Liste mit Loeschen
     (`list/`), Anlegen und Bearbeiten unter `/games/armies/new` bzw.
     `/games/armies/:id` (`edit/`). Der Editor hat zwei Stufen auf einer
@@ -138,6 +147,8 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
       Hoehe und Siegfelder Feld fuer Feld malen, in den Farben des Clients;
       gespeichert wird die ganze Karte, pruefen tut das Backend
       (`map-draft.ts` haelt den Stand als unveraenderliche Werte).
+    - `/games/admin/chats` -- loescht nach Rueckfrage alle Chatnachrichten aller
+      Spieler (`DELETE api/admin/chats/`); lesen lassen sie sich hier nicht.
 - `src/app/shared/game-canvas` -- `GameCanvasComponent`: Canvas und
   WASM-Client (`client.js`/`client.wasm`), aktuell ohne Verbindung zu einem
   Spielserver (die bisherige WebRTC/Relay-Verbindung ist entfernt, siehe

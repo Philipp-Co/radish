@@ -1,3 +1,5 @@
+from rest_framework import status
+
 from api.interfaces.player.serializers.army_write_serializer import ArmyWriteSerializer
 from api.models import Army, Game, GameMap, GameServer, Player
 from api.tests.army_test_case import ArmyTestCase
@@ -32,16 +34,27 @@ class GameTestCase(ArmyTestCase):
     def create_game(
         self, army_id: int | None = None, points_limit: int = 500, name: str = "spiel"
     ) -> TestResponse:
-        return self.client.post(
-            "/api/client/game/",
-            {
-                "name": name,
-                "password": "geheim",
-                "points_limit": points_limit,
-                "army_id": army_id if army_id is not None else self.army.id,
-            },
-            format="json",
+        """
+        Erstellt ein Spiel und waehlt in der Lobby Punktelimit und Armee, ohne
+        "army_id" self.army. Liefert die Antwort auf das Erstellen.
+        """
+        response: TestResponse = self.client.post(
+            "/api/client/game/", {"name": name, "password": "geheim"}, format="json"
         )
+        if response.status_code == status.HTTP_201_CREATED:
+            self.assertEqual(self.choose_points(points_limit).status_code, status.HTTP_200_OK)
+            self.assertEqual(self.choose_army(army_id).status_code, status.HTTP_200_OK)
+        return response
+
+    def choose_army(self, army_id: int | None = None) -> TestResponse:
+        """Waehlt in der Lobby die Armee des angemeldeten Spielers, ohne "army_id" self.army."""
+        return self.client.post(
+            "/api/client/game/army/", {"army_id": army_id if army_id is not None else self.army.id}, format="json"
+        )
+
+    def choose_points(self, points_limit: int) -> TestResponse:
+        """Waehlt in der Lobby das Punktelimit."""
+        return self.client.post("/api/client/game/points/", {"points_limit": points_limit}, format="json")
 
     def post_start(self, body: dict[str, object] | None = None) -> TestResponse:
         """
@@ -78,12 +91,10 @@ class GameTestCase(ArmyTestCase):
         )
 
     def join(self, game: Game, army_id: int | None = None) -> TestResponse:
-        return self.client.post(
-            "/api/client/game/join/",
-            {
-                "name": game.name,
-                "password": "geheim",
-                "army_id": army_id if army_id is not None else self.army.id,
-            },
-            format="json",
+        """Tritt dem Spiel bei und waehlt die Armee. Liefert die Antwort auf das Beitreten."""
+        response: TestResponse = self.client.post(
+            "/api/client/game/join/", {"name": game.name, "password": "geheim"}, format="json"
         )
+        if response.status_code == status.HTTP_200_OK:
+            self.assertEqual(self.choose_army(army_id).status_code, status.HTTP_200_OK)
+        return response

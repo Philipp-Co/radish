@@ -17,16 +17,25 @@ api/
   interfaces/            HTTP- und WebSocket-Schnittstellen
     urls.py, routing.py  URLs (HTTP) und WebSocket-Routen
     exception_handler.py fachliche Fehler (domain/errors.py) -> HTTP-Antwort
-    admin/               Adminbereich (Rolle "Radish-Admin" über radish-web), /api/admin/...
+    admin/               Adminbereich (Rolle "Radish-Admin" über radish-web), /api/admin/...; DELETE admin/chats/
+                         löscht alle Chatnachrichten
     player/              Spieler (Rolle "Player" über radish-web), /api/client/... und ws/
     servers/             Spielinstanzen (Rolle "Technischer-User-Server" über radish-game-server), /api/servers/...
+    social/              Freundesystem (Rolle "Player"), ebenfalls /api/client/...; verbindet domain/social/ mit
+                         Spielern und Matchmaking: setzt dessen abstrakte Klassen um (search.py, lobbies.py)
+                         und übersetzt Ids in Kennung und Name (identities.py)
     auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rolle und Client (azp)
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
     errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed)
-    games/               Matchmaking (erstellen, beitreten, starten, verlassen) und Spielende
+    games/               Matchmaking (erstellen, beitreten, starten, verlassen), Wahl von Armee und Punktelimit in
+                         der Lobby (lobby.py) und Spielende
     armies/              Armeen: Regeln des Katalogs, speichern, Kosten laden, Passung und Sperre im Spiel
-    players.py           Player zum angemeldeten User
+    players.py           Player zum angemeldeten User, zu einem Namen und zu Ids
+    social/              Freundesystem: Freundschaften (höchstens 100 je Spieler), Ignorieren, Einladungen, Chat.
+                         In sich abgeschlossen (ADR 3):
+                         kennt kein anderes Thema der domain; was es von außen braucht, beschreibt es als
+                         abstrakte Klasse (SocialSearch, LobbyGateway)
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
   models/                Datenbankmodelle, eine Datei je Model
@@ -40,6 +49,15 @@ web/                     Auslieferung von Frontend und Wasm-Client, gegliedert w
   tests/                 Tests, gegliedert wie interfaces/
 scripts/                 Hilfsskripte (lizard.sh)
 ```
+
+## Chat
+
+Die Nachrichten liegen im Klartext in der Tabelle `social_chat_message`; nur
+`domain/social/chat.py` greift darauf zu. Sie bleiben, bis ein Admin sie mit
+`DELETE /api/admin/chats/` löscht, und zwar alle auf einmal: Ein automatisches Löschen
+gibt es noch nicht. Der Text einer Nachricht kommt nie ins Log. Ausnahme nur in der
+Entwicklung: Mit `RADISH_DEBUG=1` und `RADISH_LOG_LEVEL=debug` schreibt Django jede
+SQL-Abfrage samt Werten mit.
 
 ## Lokal einrichten
 
@@ -225,6 +243,8 @@ Meldung.
 | `domain` importiert nicht `interfaces` | Geschäftslogik kennt kein HTTP |
 | `interfaces.admin`, `.player` und `.servers` importieren einander nicht | die Verantwortungsbereiche bleiben getrennt; was mehrere brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`) |
 | `interfaces.auth` importiert keinen dieser Bereiche | alle Bereiche nutzen auth, nicht umgekehrt |
+| `domain.social` und `models.social` importieren aus `api` nur sich selbst und `domain.errors` | das Freundesystem ist in sich abgeschlossen (ADR 3); was es braucht, setzt `interfaces.social` um |
+| kein anderes Thema unter `domain` importiert `domain.social` oder `models.social` | dieselbe Grenze von der anderen Seite, so entsteht kein Kreis |
 
 Eine neue Regel ist eine neue Testmethode in dieser Datei.
 

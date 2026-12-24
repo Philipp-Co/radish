@@ -39,7 +39,46 @@ export interface GameDetail {
   status: GameStatus;
   /** Ob der angemeldete Nutzer Host ist -- nur der kann das Spiel starten. */
   is_host: boolean;
+  /** Die Armee des angemeldeten Nutzers; ohne Wahl null. */
+  own_army_id?: number | null;
 }
+
+/** @brief Ein anderer Spieler: oeffentliche Kennung und Name (interfaces/social/identities.py). */
+export interface PlayerIdentity {
+  identifier: string;
+  name: string;
+}
+
+/** @brief Beziehungen des angemeldeten Spielers, je nach Name sortiert (friend_views.py, FriendListView). */
+export interface FriendLists {
+  friends: PlayerIdentity[];
+  /** Anfragen an den Spieler. */
+  incoming: PlayerIdentity[];
+  /** Anfragen des Spielers, noch unbeantwortet. */
+  outgoing: PlayerIdentity[];
+  ignored: PlayerIdentity[];
+}
+
+/** @brief Eine Chatnachricht (chat_views.py, ChatMessageDocument); sender ist die Kennung des Absenders. */
+export interface ChatMessage {
+  id: number;
+  sender: string;
+  text: string;
+  /** Zeitpunkt in ISO 8601. */
+  sent_at: string;
+}
+
+/** @brief Ein Gespraech mit seiner letzten Nachricht (chat_views.py, ChatListView). */
+export interface Chat {
+  player: PlayerIdentity;
+  last_message: ChatMessage;
+}
+
+/** @brief So viele Nachrichten liefert das Backend hoechstens je Abruf (domain/social/chat.py, PAGE_SIZE). */
+export const CHAT_PAGE_SIZE = 20;
+
+/** @brief So viele Zeichen darf eine Nachricht haben (models/social/chat_message.py). */
+export const CHAT_TEXT_MAX_LENGTH = 128;
 
 /** Ein registrierter Game-Server, siehe radish/backend/api/interfaces/admin/views/admin_views.py. */
 export interface GameServerEntry {
@@ -511,28 +550,46 @@ export class ApiService {
       .pipe(map((response) => response.games[0] ?? null));
   }
 
-  /** Die Armee muss dem Spieler gehoeren und darf hoechstens pointsLimit kosten. */
-  createGame(
-    name: string,
-    password: string,
-    pointsLimit: number,
-    armyId: number,
-  ): Observable<GameDetail> {
-    return this.http.post<GameDetail>('/api/client/game/', {
-      name,
-      password,
-      points_limit: pointsLimit,
-      army_id: armyId,
-    });
+  /**
+   * @brief Erstellt ein Spiel; Punktelimit und Armee waehlt man danach in der Lobby.
+   *
+   * @param name Name des Spiels, ueber den andere beitreten.
+   * @param password Lobby-Passwort.
+   * @return Das neue Spiel; 400 bei vergebenem Namen, 409, wenn man schon spielt oder kein Server frei ist.
+   */
+  createGame(name: string, password: string): Observable<GameDetail> {
+    return this.http.post<GameDetail>('/api/client/game/', { name, password });
   }
 
-  /** Die Armee darf hoechstens das Punktelimit des Spiels kosten. */
-  joinGame(name: string, password: string, armyId: number): Observable<GameDetail> {
-    return this.http.post<GameDetail>('/api/client/game/join/', {
-      name,
-      password,
-      army_id: armyId,
-    });
+  /**
+   * @brief Tritt einem offenen Spiel bei; die Armee waehlt man danach in der Lobby.
+   *
+   * @param name Name des Spiels.
+   * @param password Lobby-Passwort.
+   * @return Das Spiel; 403 bei falschem Passwort, 409, wenn es voll ist oder man schon spielt.
+   */
+  joinGame(name: string, password: string): Observable<GameDetail> {
+    return this.http.post<GameDetail>('/api/client/game/join/', { name, password });
+  }
+
+  /**
+   * @brief Waehlt in der Lobby die eigene Armee (lobby_views.py, GameArmyView).
+   *
+   * @param armyId Eine eigene Armee, die hoechstens das Punktelimit kostet.
+   * @return Das geaenderte Spiel; 400, wenn die Armee nicht passt, 409 ausserhalb der Lobby.
+   */
+  chooseArmy(armyId: number): Observable<GameDetail> {
+    return this.http.post<GameDetail>('/api/client/game/army/', { army_id: armyId });
+  }
+
+  /**
+   * @brief Waehlt in der Lobby als Host das Punktelimit (lobby_views.py, GamePointsView).
+   *
+   * @param pointsLimit Einer der Werte aus POINTS_OPTIONS.
+   * @return Das geaenderte Spiel; 403 fuer den Gast, 409 ausserhalb der Lobby.
+   */
+  choosePoints(pointsLimit: number): Observable<GameDetail> {
+    return this.http.post<GameDetail>('/api/client/game/points/', { points_limit: pointsLimit });
   }
 
   /** Das laufende Spiel des angemeldeten Nutzers, oder `null` wenn er gerade keins hat. */
@@ -560,6 +617,134 @@ export class ApiService {
   /** Verlaesst das aktuelle Spiel, siehe radish/backend/api/interfaces/player/views/client_views.py, LeaveGameView. */
   leaveGame(): Observable<{ status: string }> {
     return this.http.post<{ status: string }>('/api/client/game/leave/', {});
+  }
+
+  // --- Freunde, Einladungen, Chat ---------------------------------------------
+
+  /**
+   * @brief Sucht einen anderen Spieler (search_views.py).
+   *
+   * @param name Der ganze Name; Gross- und Kleinschreibung ist egal.
+   * @return Der Spieler; 404, wenn es keinen gibt oder man es selbst ist.
+   */
+  findPlayer(name: string): Observable<PlayerIdentity> {
+    return this.http.get<PlayerIdentity>('/api/client/players/', { params: { name } });
+  }
+
+  /** @brief Liefert Freunde, offene Anfragen und Ignorierte. */
+  getFriends(): Observable<FriendLists> {
+    return this.http.get<FriendLists>('/api/client/friends/');
+  }
+
+  /**
+   * @brief Fragt eine Freundschaft an oder bestaetigt die Anfrage des anderen.
+   *
+   * @param identifier Kennung des anderen.
+   * @return Ob daraus schon eine Freundschaft wurde; 403, wenn der andere einen ignoriert, 409 umgekehrt.
+   */
+  befriend(identifier: string): Observable<{ status: 'requested' | 'friends' }> {
+    return this.http.post<{ status: 'requested' | 'friends' }>(friendUrl(identifier), {});
+  }
+
+  /**
+   * @brief Loest eine Freundschaft, lehnt eine Anfrage ab oder zieht die eigene zurueck.
+   *
+   * @param identifier Kennung des anderen.
+   * @return Endet ohne Wert, auch wenn es nichts zu loesen gab.
+   */
+  endFriendship(identifier: string): Observable<void> {
+    return this.http.delete<void>(friendUrl(identifier));
+  }
+
+  /**
+   * @brief Ignoriert einen Spieler; Freundschaft, Anfragen und Einladungen enden damit.
+   *
+   * @param identifier Kennung des anderen.
+   * @return Endet ohne Wert.
+   */
+  ignorePlayer(identifier: string): Observable<void> {
+    return this.http.post<void>(ignoredUrl(identifier), {});
+  }
+
+  /**
+   * @brief Hebt das eigene Ignorieren auf.
+   *
+   * @param identifier Kennung des anderen.
+   * @return Endet ohne Wert.
+   */
+  stopIgnoring(identifier: string): Observable<void> {
+    return this.http.delete<void>(ignoredUrl(identifier));
+  }
+
+  /** @brief Liefert, wer den Spieler zu einem Spiel eingeladen hat, die neueste Einladung zuerst. */
+  getInvitations(): Observable<PlayerIdentity[]> {
+    return this.http
+      .get<{ invitations: { from: PlayerIdentity }[] }>('/api/client/invitations/')
+      .pipe(map((response) => response.invitations.map((invitation) => invitation.from)));
+  }
+
+  /**
+   * @brief Eroeffnet eine Lobby und laedt einen Spieler dorthin ein.
+   *
+   * @param identifier Kennung des Eingeladenen.
+   * @return Das neue Spiel; 403, wenn der andere einen ignoriert, 409, wenn man schon spielt oder kein Server frei ist.
+   */
+  invite(identifier: string): Observable<GameDetail> {
+    return this.http.post<GameDetail>('/api/client/invitations/', { identifier });
+  }
+
+  /**
+   * @brief Nimmt eine Einladung an.
+   *
+   * @param identifier Kennung des Einladenden.
+   * @return Das Spiel, in dessen Lobby man jetzt ist; 404, wenn Einladung oder Lobby weg sind, 409, wenn man schon spielt.
+   */
+  acceptInvitation(identifier: string): Observable<GameDetail> {
+    return this.http.post<GameDetail>(`${invitationUrl(identifier)}accept/`, {});
+  }
+
+  /**
+   * @brief Lehnt eine Einladung ab.
+   *
+   * @param identifier Kennung des Einladenden.
+   * @return Endet ohne Wert; 404, wenn es die Einladung nicht mehr gibt.
+   */
+  declineInvitation(identifier: string): Observable<void> {
+    return this.http.delete<void>(invitationUrl(identifier));
+  }
+
+  /** @brief Liefert die juengsten Gespraeche, hoechstens 20, das neueste zuerst. */
+  getChats(): Observable<Chat[]> {
+    return this.http.get<{ chats: Chat[] }>('/api/client/chats/').pipe(map((response) => response.chats));
+  }
+
+  /**
+   * @brief Liefert Nachrichten des Gespraechs mit einem Spieler.
+   *
+   * @param identifier Kennung des anderen.
+   * @param before Nur Nachrichten vor dieser Id; ohne Angabe die neuesten.
+   * @return Hoechstens CHAT_PAGE_SIZE Nachrichten, die neueste zuerst.
+   */
+  getMessages(identifier: string, before?: number): Observable<ChatMessage[]> {
+    return this.http
+      .get<{ messages: ChatMessage[] }>(chatUrl(identifier), { params: before === undefined ? {} : { before } })
+      .pipe(map((response) => response.messages));
+  }
+
+  /**
+   * @brief Sendet eine Nachricht.
+   *
+   * @param identifier Kennung des Empfaengers.
+   * @param text Hoechstens CHAT_TEXT_MAX_LENGTH Zeichen, nicht nur Leerzeichen.
+   * @return Die gespeicherte Nachricht; 403, wenn der andere einen ignoriert, 409 umgekehrt.
+   */
+  sendMessage(identifier: string, text: string): Observable<ChatMessage> {
+    return this.http.post<ChatMessage>(chatUrl(identifier), { text });
+  }
+
+  /** @brief Loescht alle Nachrichten aller Spieler; braucht die Rolle "Radish-Admin" (admin_chat_views.py). */
+  deleteAllChats(): Observable<void> {
+    return this.http.delete<void>('/api/admin/chats/');
   }
 
   /**
@@ -814,4 +999,20 @@ export class ApiService {
 /** Die URL einer Karte; ihr Name kann Leerzeichen, Umlaute und andere Zeichen enthalten. */
 function mapUrl(name: string): string {
   return `/api/admin/maps/${encodeURIComponent(name)}/`;
+}
+
+function friendUrl(identifier: string): string {
+  return `/api/client/friends/${encodeURIComponent(identifier)}/`;
+}
+
+function ignoredUrl(identifier: string): string {
+  return `/api/client/ignored/${encodeURIComponent(identifier)}/`;
+}
+
+function invitationUrl(identifier: string): string {
+  return `/api/client/invitations/${encodeURIComponent(identifier)}/`;
+}
+
+function chatUrl(identifier: string): string {
+  return `/api/client/chats/${encodeURIComponent(identifier)}/`;
 }

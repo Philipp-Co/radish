@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter, map } from 'rxjs';
 
 import { AuthService } from '../../core/auth.service';
+import { SocialPanelComponent } from './social/social-panel.component';
 
 /**
  * Rahmen um die Unterseiten "Start" (home/, der Hub nach dem Login),
@@ -22,6 +23,9 @@ import { AuthService } from '../../core/auth.service';
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
  * Armee (armies/:id, armies/new) zu "Armeen" (armies/) -- siehe backLink.
  *
+ * Unten rechts steht fuer Nutzer mit der Rolle "Player" das Freunde-Panel
+ * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403.
+ *
  * Das Aussehen der Kopfleiste steht global in src/styles.css (.site-topbar),
  * damit die Rechtsseiten (LegalShellComponent) dieselbe Leiste zeigen. Die
  * Login-Seiten von Keycloak bauen sie nach (ohne Buttons), in
@@ -30,7 +34,7 @@ import { AuthService } from '../../core/auth.service';
  */
 @Component({
   selector: 'app-games-shell',
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterLink, RouterOutlet, SocialPanelComponent],
   template: `
     <header class="site-topbar">
       <button class="secondary logout" type="button" (click)="logout()">Logout</button>
@@ -43,6 +47,10 @@ import { AuthService } from '../../core/auth.service';
     <main class="site-page">
       <router-outlet />
     </main>
+
+    @if (auth.isPlayer()) {
+      <app-social-panel />
+    }
   `,
   styles: [
     `
@@ -55,7 +63,7 @@ import { AuthService } from '../../core/auth.service';
   ],
 })
 export class GamesShellComponent {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   /**

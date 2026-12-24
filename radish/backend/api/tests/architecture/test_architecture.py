@@ -9,6 +9,8 @@ unabhaengig; auth (Login, Token, Rollen) duerfen alle nutzen, auth selbst
 nutzt keinen Bereich. Was mehrere Bereiche brauchen, gehoert nach domain/.
 """
 
+import ast
+import re
 from pathlib import Path
 
 from django.test import SimpleTestCase
@@ -24,6 +26,25 @@ AREAS: tuple[str, ...] = ("api.interfaces.admin", "api.interfaces.player", "api.
 # Was die domain-Schicht nicht kennt: sie ist HTTP-frei, Fehler wirft sie als
 # DomainError (domain/errors.py), die Antwort baut interfaces/exception_handler.py.
 HTTP_MODULES: list[str] = ["rest_framework", "django.http"]
+
+# Das Freundesystem (ADR 3): seine beiden Pakete, und was es aus api kennen darf.
+SOCIAL: str = r"^api\.(domain|models)\.social(\.|$)"
+SOCIAL_MAY_IMPORT: re.Pattern[str] = re.compile(SOCIAL + r"|^api\.domain\.errors$")
+
+
+def _imported_modules(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.ImportFrom):
+        return ["." * node.level + (node.module or "")]
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    return []
+
+
+def _imports_from_api(file: Path) -> set[str]:
+    tree: ast.Module = ast.parse(file.read_text(encoding="utf-8"))
+    imported: set[str] = {name for node in ast.walk(tree) for name in _imported_modules(node)}
+    # Relative Importe beginnen mit einem Punkt und zeigen ebenfalls nach api.
+    return {name for name in imported if name.startswith((".", "api."))}
 
 
 class ArchitectureTests(SimpleTestCase):
@@ -69,4 +90,36 @@ class ArchitectureTests(SimpleTestCase):
             .modules_that().are_sub_modules_of("api.domain")
             .should_not().import_modules_that().are_sub_modules_of(HTTP_MODULES)
             .assert_applies(self.with_external)
+        )
+
+    def test_social_kennt_kein_anderes_subsystem(self) -> None:
+        """
+        social ist in sich abgeschlossen (ADR 3): aus api importiert es nur sich
+        selbst und api.domain.errors. Was es sonst braucht, beschreibt es als
+        abstrakte Klasse, die interfaces/social/ umsetzt.
+        """
+        # Nicht mit PyTestArch: "from api.models import Player" ist dort nicht von
+        # einem erlaubten Import aus api.models.social zu unterscheiden.
+        files: list[Path] = [
+            *(API_DIR / "domain" / "social").rglob("*.py"), *(API_DIR / "models" / "social").rglob("*.py")
+        ]
+        self.assertTrue(files)
+        file: Path
+        for file in files:
+            with self.subTest(file=str(file.relative_to(API_DIR))):
+                forbidden: set[str] = {
+                    name for name in _imports_from_api(file) if not SOCIAL_MAY_IMPORT.search(name)
+                }
+                self.assertEqual(forbidden, set())
+
+    def test_kein_subsystem_kennt_social(self) -> None:
+        """
+        Dieselbe Grenze von der anderen Seite (ADR 3): kein anderes Thema der
+        domain importiert social. Nur die Interface-Schicht kennt beide Seiten.
+        """
+        (
+            Rule()
+            .modules_that().have_name_matching(r"^api\.domain\.(?!social(\.|$))")
+            .should_not().import_modules_that().have_name_matching(SOCIAL)
+            .assert_applies(self.evaluable)
         )

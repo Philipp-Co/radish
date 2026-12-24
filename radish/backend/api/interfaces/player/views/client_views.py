@@ -22,6 +22,7 @@ WebSocket (siehe api/interfaces/player/views/consumers.py, EchoConsumer).
 # pylint: disable-next=imported-auth-user
 from django.contrib.auth.models import User
 from django.core.paginator import Page, Paginator
+from django.db import transaction
 from django.db.models import QuerySet
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -31,6 +32,7 @@ from rest_framework.views import APIView
 
 from api.domain.games import matchmaking
 from api.domain.players import player_in
+from api.domain.social import invitations
 from api.interfaces.player.roles.has_player_role import HasPlayerRole
 from api.interfaces.player.serializers.game_create_serializer import GameCreateSerializer
 from api.interfaces.player.serializers.game_detail_serializer import GameDetailSerializer
@@ -54,8 +56,6 @@ class GameCreateView(APIView):
             player,
             serializer.validated_data["name"],
             serializer.validated_data["password"],
-            serializer.validated_data["points_limit"],
-            serializer.validated_data["army_id"],
         )
         return Response(GameDetailSerializer(game, context={"player": player}).data, status=status.HTTP_201_CREATED)
 
@@ -73,7 +73,6 @@ class GameJoinView(APIView):
             player,
             serializer.validated_data["name"],
             serializer.validated_data["password"],
-            serializer.validated_data["army_id"],
         )
         return Response(GameDetailSerializer(game, context={"player": player}).data)
 
@@ -101,6 +100,7 @@ class GameListView(APIView):
     Liefert die Spiele in der Lobby mit Name und Anzahl der bereits
     angemeldeten Spieler (1, solange nur der Ersteller da ist, sonst 2).
     Gestartete Spiele fehlen: denen kann ohnehin niemand mehr beitreten.
+    Ebenso private, die aus einer Einladung entstanden sind.
 
     Seitenweise, je PAGE_SIZE Spiele, aelteste zuerst (wer am laengsten
     wartet, steht oben). Die Seite kommt als "?page=" (ab 1); ungueltige
@@ -118,7 +118,7 @@ class GameListView(APIView):
     PAGE_SIZE = 20
 
     def get(self, request: Request) -> Response:
-        games: QuerySet[Game] = Game.objects.filter(status=GameStatus.LOBBY).order_by("id")
+        games: QuerySet[Game] = Game.objects.filter(status=GameStatus.LOBBY, is_private=False).order_by("id")
         name: str | None = request.query_params.get("name")
         if name is not None:
             games = games.filter(name=name)
@@ -157,11 +157,15 @@ class LeaveGameView(APIView):
     """
     Laesst den anfragenden Spieler sein Spiel verlassen ("Verlassen" auf der
     "Aktuelles Spiel"-Seite im Frontend); die Faelle stehen bei
-    matchmaking.leave_game. Legt kein Player-Objekt an.
+    matchmaking.leave_game. Seine offenen Einladungen fuehrten danach ins
+    Leere und werden mit zurueckgezogen. Legt kein Player-Objekt an.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
 
     def post(self, request: Request) -> Response:
-        matchmaking.leave_game(request_user(request))
+        user: User = request_user(request)
+        with transaction.atomic():
+            matchmaking.leave_game(user)
+            invitations.withdraw(user.player.id)
         return Response({"status": "left"})

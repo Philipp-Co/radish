@@ -347,6 +347,8 @@ Import in der Meldung.
 | `domain` importiert weder `rest_framework` noch `django.http` | Fehler wirft die domain als `DomainError`, die Antwort baut `interfaces/exception_handler.py` |
 | `interfaces.admin`, `.player` und `.servers` importieren einander nicht | die Bereiche bleiben getrennt; was mehrere brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`) |
 | `interfaces.auth` importiert keinen dieser Bereiche | alle Bereiche nutzen auth, nicht umgekehrt |
+| `domain.social` und `models.social` importieren aus `api` nur sich selbst und `domain.errors` | das Freundesystem ist in sich abgeschlossen (ADR 3); was es braucht, setzt `interfaces.social` um |
+| kein anderes Thema unter `domain` importiert `domain.social` oder `models.social` | dieselbe Grenze von der anderen Seite, so entsteht kein Kreis |
 
 Daneben prüft `api/tests/architecture/test_permissions.py`, dass jede DRF-View unter
 `api/client`, `api/admin` und `api/servers` die Rolle ihres Bereichs nennt, dass es unter

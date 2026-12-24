@@ -233,6 +233,13 @@ input[type="text"], input[type="password"], input[type="number"], select {
   gap: 1.25rem;
 }
 
+/* Platz unter der Fusszeile fuer den schwebenden Knopf des Freunde-Panels
+   (SocialPanelComponent), damit er am Seitenende keinen Link verdeckt. */
+body:has(app-social-panel) app-site-footer {
+  display: block;
+  padding-bottom: 3.5rem;
+}
+
 /* Karte mit Fliesstext: Ueberschrift (h2) klein, Absaetze, Adressen und Listen ohne
    Aussenabstand und mit Zeilenhoehe fuer lange Texte (Impressum, Datenschutz).
    Zusammen mit .card benutzen. */

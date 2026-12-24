@@ -7,8 +7,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
  * CatalogAdminComponent), "Gelände" (terrain/, siehe
  * TerrainListComponent, TerrainDetailComponent), "Karten" (maps/, siehe
  * MapListComponent und MapEditComponent), "Einheitenbilder" (sprites/, siehe
- * SpriteListComponent und SpriteEditComponent) und "Effekte" (effects/, siehe
- * EffectListComponent und EffectEditComponent). Eine Unternavigation statt weiterer Tabs im
+ * SpriteListComponent und SpriteEditComponent), "Effekte" (effects/, siehe
+ * EffectListComponent und EffectEditComponent) und "Chats" (chats/, siehe
+ * ChatAdminComponent). Eine Unternavigation statt weiterer Tabs im
  * Hauptmenue -- dort ist neben den Spieler-Tabs kein Platz mehr.
  */
 @Component({
@@ -22,6 +23,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       <a routerLink="maps" routerLinkActive="active">Karten</a>
       <a routerLink="sprites" routerLinkActive="active">Einheitenbilder</a>
       <a routerLink="effects" routerLinkActive="active">Effekte</a>
+      <a routerLink="chats" routerLinkActive="active">Chats</a>
     </nav>
     <router-outlet />
   `,

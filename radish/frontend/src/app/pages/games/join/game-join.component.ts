@@ -5,17 +5,17 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { apiErrorMessage } from '../../../core/api-error';
 import { ApiService, GameListEntry } from '../../../core/api.service';
-import { ArmyPickerComponent } from '../army-picker.component';
 
 /**
  * Beitreten zu einem offenen Spiel. Nur ueber "Beitreten" in der Spieleliste
  * erreichbar (siehe GamesListComponent.joinGame), die den Namen als
  * "?name=" mitgibt -- der Name steht damit fest und ist hier nicht aenderbar.
- * Ohne Namen geht es direkt zurueck zur Liste.
+ * Ohne Namen geht es direkt zurueck zur Liste. Die Armee waehlt man danach in
+ * der Lobby (LobbySetupComponent).
  */
 @Component({
   selector: 'app-game-join',
-  imports: [FormsModule, ArmyPickerComponent],
+  imports: [FormsModule],
   template: `
     <section class="card">
       <h2>Spiel beitreten</h2>
@@ -38,10 +38,7 @@ import { ArmyPickerComponent } from '../army-picker.component';
           Passwort
           <input type="password" name="password" [(ngModel)]="password" required />
         </label>
-        <app-army-picker [pointsLimit]="game()?.points_limit ?? null" [(selectedId)]="armyId" />
-        <button type="submit" [disabled]="joining() || !name || !password || armyId === null">
-          Beitreten
-        </button>
+        <button type="submit" [disabled]="joining() || !name || !password">Beitreten</button>
       </form>
     </section>
   `,
@@ -81,7 +78,6 @@ export class GameJoinComponent implements OnInit {
   /** Fest aus der Spieleliste uebernommen, siehe Docstring oben. */
   readonly name = this.route.snapshot.queryParamMap.get('name')?.trim() ?? '';
   password = '';
-  armyId: number | null = null;
 
   /**
    * Das offene Spiel zu diesem Namen, um dessen Punktelimit anzuzeigen. Die
@@ -103,12 +99,12 @@ export class GameJoinComponent implements OnInit {
   }
 
   joinGame(): void {
-    if (!this.name || !this.password || this.armyId === null) {
+    if (!this.name || !this.password) {
       return;
     }
     this.joining.set(true);
     this.errorMessage.set(null);
-    this.api.joinGame(this.name, this.password, this.armyId).subscribe({
+    this.api.joinGame(this.name, this.password).subscribe({
       next: () => {
         this.joining.set(false);
         // Erst in die Lobby: das Spiel laeuft erst, wenn der Host es gestartet

@@ -3,7 +3,7 @@ Eine Armee in einem Spiel: ob sie zum Punktelimit passt, und die Sperre, die
 verhindert, dass sie sich am Spiel vorbei aendert.
 
 Beide Seiten sperren die Zeile der Armee, bevor sie entscheiden:
-- Erstellen und Beitreten (lock_army_for_game), bevor sie die Kosten rechnen;
+- die Wahl in der Lobby (lock_army_for_game), bevor sie die Kosten rechnet;
 - Aendern und Loeschen (army_for_change), bevor sie pruefen, ob ein Spiel auf
   die Armee verweist.
 Ein gleichzeitiges Aendern wartet so, bis das Spiel auf die Armee verweist, und
