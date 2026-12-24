@@ -30,7 +30,7 @@ brauchen keine Datenbank.
 ## Architektur
 
 ```
-api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,auth}
+api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,public,auth}
 ```
 
 Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach

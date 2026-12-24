@@ -26,12 +26,23 @@ class WantedPostDocument(TypedDict):
 
 
 def post_document(post: WantedPost) -> WantedPostDocument:
-    """Der Beitrag als Dokument der API."""
+    """Wandelt einen Beitrag in das Dokument der API um.
+
+    Args:
+        post: Der gespeicherte Beitrag.
+
+    Returns:
+        Id, Titel, Text und Zeitpunkt des Erstellens.
+    """
     return {"id": post.id, "title": post.title, "text": post.text, "created_at": post.created_at}
 
 
 def all_posts() -> list[WantedPost]:
-    """Alle Beitraege, der neueste zuerst."""
+    """Laedt alle Beitraege.
+
+    Returns:
+        Die Beitraege, der neueste zuerst; leer, wenn es keine gibt.
+    """
     return list(WantedPost.objects.order_by("-id"))
 
 

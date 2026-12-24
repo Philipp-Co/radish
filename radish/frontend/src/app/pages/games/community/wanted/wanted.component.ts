@@ -150,6 +150,7 @@ export class WantedComponent implements OnInit {
     if (!window.confirm(`Beitrag „${title}“ wirklich löschen?`)) {
       return;
     }
+    this.published.set(false);
     this.deletingId.set(id);
     this.deleteError.set(null);
     this.api.deleteWantedPost(id).subscribe({

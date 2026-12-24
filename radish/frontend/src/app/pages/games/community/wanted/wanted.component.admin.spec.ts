@@ -146,6 +146,22 @@ describe('WantedComponent fuer Admins', () => {
     expect(titles()).toEqual(['Titel 1']);
   });
 
+  it('meldet einen neuen Beitrag nicht mehr als veroeffentlicht, sobald geloescht wird', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    api.createWantedPost.mockReturnValue(of(wantedPost(3)));
+    api.deleteWantedPost.mockReturnValue(of(undefined));
+    await render();
+    await click('Neuer Beitrag');
+    await fillIn('Tester', 'Text');
+    await click('Speichern');
+    expect(page.querySelector('[role=status]')).not.toBeNull();
+
+    await click('Löschen');
+
+    expect(titles()).toEqual(['Titel 2', 'Titel 1']);
+    expect(page.querySelector('[role=status]')).toBeNull();
+  });
+
   it('zeigt am Beitrag, wenn das Loeschen fehlschlaegt', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const error = new HttpErrorResponse({ status: 404, error: { detail: 'Diesen Beitrag gibt es nicht.' } });

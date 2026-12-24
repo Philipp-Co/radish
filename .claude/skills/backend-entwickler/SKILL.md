@@ -101,7 +101,7 @@ der Befehl führt durch Plan, Freigabe und Umsetzung.
 ## Architektur
 
 ```
-api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,auth}
+api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,public,auth}
 ```
 
 | Ordner | Inhalt | Darf importieren |

@@ -765,7 +765,11 @@ export class ApiService {
     return this.http.delete<void>('/api/admin/chats/');
   }
 
-  /** @brief Liefert alle Beitraege von "Radish sucht", der neueste zuerst; auch ohne Anmeldung (wanted_views.py). */
+  /**
+   * @brief Liefert alle Beitraege von "Radish sucht"; geht auch ohne Anmeldung (wanted_views.py).
+   *
+   * @return Die Beitraege, der neueste zuerst; leer, wenn es keine gibt.
+   */
   listWantedPosts(): Observable<WantedPost[]> {
     return this.http.get<{ posts: WantedPost[] }>('/api/public/wanted/').pipe(map((response) => response.posts));
   }
@@ -791,7 +795,12 @@ export class ApiService {
     return this.http.put<WantedPost>(`/api/admin/wanted/${id}/`, input);
   }
 
-  /** @brief Loescht einen Beitrag; 404, wenn es ihn nicht mehr gibt. */
+  /**
+   * @brief Loescht einen Beitrag.
+   *
+   * @param id Id des Beitrags.
+   * @return Nichts; 404, wenn es den Beitrag nicht mehr gibt.
+   */
   deleteWantedPost(id: number): Observable<void> {
     return this.http.delete<void>(`/api/admin/wanted/${id}/`);
   }
