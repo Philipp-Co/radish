@@ -30,7 +30,7 @@ brauchen keine Datenbank.
 ## Architektur
 
 ```
-api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,notifications,public,auth}
+api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,public,auth,<modul>}
 ```
 
 Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach
@@ -38,7 +38,11 @@ oben importieren; `admin`, `player` und `servers` importieren einander nicht —
 brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`); `auth` importiert keinen
 dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Regel ist eine neue Testmethode dort.
 
-- Jeder Bereich unter `interfaces/` hat `views/`, `roles/`, `serializers/`. Rollen sind
+- **Neue Subsysteme** liegen je Schicht in einem eigenen Ordner: `api/models/<modul>/`, `api/domain/<modul>/`,
+  `api/interfaces/<modul>/` (ADR 6), nie unter `api/<modul>/` und ihre Views nie unter `interfaces/{admin,player,public}/`.
+  Vorbild: `social`, `news`. Direkt unter `api/` kommt kein Paket dazu (Architekturtest). URL und Rolle folgen dem
+  Bereich (`/api/client/…`, `/api/admin/…`, `/api/public/…`); die Rollenklasse importiert das Modul von dort.
+- Die Bereiche `admin`, `player` und `servers` haben `views/`, `roles/`, `serializers/`. Rollen sind
   Keycloak-Realm-Rollen: „Player“ → `/api/client/…` und `ws/`, „Radish-Admin“ →
   `/api/admin/…`, „Technischer-User-Server“ → `/api/servers/…`. Jeder Bereich verlangt
   dazu den Client, der das Token angefordert hat (Klaim `azp`): `radish-web` für Player
@@ -64,17 +68,15 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
 - `wanted` („Radish sucht“) ist ebenso abgeschlossen: `api/domain/wanted/` importiert aus `api` nur
   `api.domain.errors` und `api.models.wanted`, und nichts sonst unter `domain/` importiert `wanted`
   (beides Architekturtests). Admin- und Leseseite geben einen Beitrag gleich aus (`posts.post_document`).
-- `news` ist ein abgeschlossenes Modul mit eigenen Schichten (ADR 5): `api/news/{models,domain,interfaces}`,
-  Migrationen in `api/migrations/`. Es importiert aus `api` nur `api.domain.errors` und in `interfaces/`
+- `news` ist ebenso abgeschlossen und liegt in `api/{models,domain,interfaces}/news/` (ADR 6). Es importiert aus `api` nur `api.domain.errors` und in `interfaces/`
   `HasAdminRole`; nur `api/models/__init__.py` und `interfaces/urls.py` importieren es (Architekturtests). URLs und
-  Rechte folgen den Bereichen (`/api/public/news/`, `/api/admin/news/`). Seine Modelle kopiert
-  `docker/backend-migrate/Dockerfile` einzeln. Neue Module liegen anders (ADR 6, siehe `notifications`).
+  Rechte folgen den Bereichen (`/api/public/news/`, `/api/admin/news/`).
 - `impressum`, `datenschutz` und `lizenzen` sind drei Module derselben Bauart, die auch einander nicht kennen
   (Architekturtests); ähnlicher Code bleibt deshalb doppelt. `impressum` und `datenschutz` haben höchstens eine Zeile
   (Id 1), nie Gespeichertes ist leer, `PATCH` ändert nur die genannten Felder. `lizenzen_license` steht in den Startdaten
   (`scripts/db-dump-seed.sh`).
 - `notifications` (Hinweise an Spieler) liegt wie `social` in `api/{models,domain,interfaces}/notifications/` und
-  kennt kein anderes Subsystem; so entstehen alle neuen Module (ADR 6, löst ADR 5 ab). Andere verschicken mit
+  kennt kein anderes Subsystem. Andere verschicken mit
   `api.domain.notifications.notifications.notify`, aber nur aus ihrer Interface-Schicht, nie aus `domain/` (beides
   Architekturtests). `sender` ist ein Anzeigetext, `receiver` eine `Player.id` (kein Fremdschlüssel). Als JSON passen
   höchstens 1024 Byte (`--websocket-max-message-size` von daphne, gilt auch ausgehend), sonst wirft es `Invalid`. Auf

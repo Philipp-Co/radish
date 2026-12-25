@@ -32,6 +32,10 @@ Was ohne Anmeldung lesbar sein soll, liegt unter `/api/public/<subsystem>/…`, 
 `/api/public/wanted/`, und im Code unter `api/interfaces/public/`. Der Bereich ist die einzige
 Ausnahme von ADR 2, und er kann nur lesen. ADR 2 gilt fuer alle anderen Bereiche unveraendert.
 
+Den Ablageort im Code hat ADR 6 geaendert: Oeffentliche Views neuer Subsysteme liegen in
+`api/interfaces/<modul>/`. In `api/interfaces/public/` bleiben die von `wanted`. URL, Rechte und
+Methoden gelten unveraendert, auch die Folgen unten.
+
 ## Folgen
 
 - Jede View dort setzt `authentication_classes = []` und `permission_classes = [AllowAny]` und

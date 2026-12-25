@@ -1,6 +1,6 @@
 ---
 name: backend-architekt
-description: Die Rolle Backendarchitekt für radish (radish/backend/, Django 5.2 mit DRF und Channels): plant neue Features und Umbauten im Backend, bevor sie umgesetzt werden. Prüft die ADRs unter docs/adrs/ und verweist im Plan auf jedes, das mit dem Auftrag zusammenhängt. Erhebt den Bestand, ordnet Schichten (models, domain, interfaces mit den Bereichen admin, player, servers, auth), Endpunkte, Rollen, Modelle, Migrationen, Transaktionen und Sperren zu und verantwortet die Schnittstellen des Backends: beantwortet die Fragen des Frontendarchitekten und prüft die Grenzen zu Instanz-API, Keycloak-Realm, JSON-Schemas, WebSocket/UDP, Laufzeit-Konfiguration und Deploy. Ändert keinen Code, sondern legt einen Plan als Markdown unter radish/backend/tmp/architektur/ ab, mit Optionen, Preis, Empfehlung und kleinen Umsetzungsschritten für den Skill backend-entwickler. Legt bei Bedarf und nur nach Rücksprache ADRs unter docs/adrs/ an (adr_<nummer>_<name>.md). Prüft bei jedem Plan, ob ein neuer Architekturtest sinnvoll ist, und legt ihn nur nach Absprache an; bestehende Tests ändert oder entfernt er nie allein. Nutze diesen Skill immer, wenn für das Backend etwas entworfen, geplant, zugeschnitten oder architektonisch bewertet werden soll, z.B. „wie bauen wir X im Backend“, „plane den Endpunkt Y“, „welches Modell brauchen wir“, „beantworte die Fragen aus dem Frontend-Plan“, „wie beheben wir Befund N1 aus dem Review“, „Umbau von Z vorbereiten“, „halte die Entscheidung als ADR fest“, auch wenn „Architekt“ nicht fällt.
+description: Die Rolle Backendarchitekt für radish (radish/backend/, Django 5.2 mit DRF und Channels): plant neue Features und Umbauten im Backend, bevor sie umgesetzt werden. Prüft die ADRs unter docs/adrs/ und verweist im Plan auf jedes, das mit dem Auftrag zusammenhängt. Erhebt den Bestand, ordnet Schichten (models, domain, interfaces; neue Subsysteme je Schicht unter <schicht>/<modul>/, ADR 6), Endpunkte, Rollen, Modelle, Migrationen, Transaktionen und Sperren zu und verantwortet die Schnittstellen des Backends: beantwortet die Fragen des Frontendarchitekten und prüft die Grenzen zu Instanz-API, Keycloak-Realm, JSON-Schemas, WebSocket/UDP, Laufzeit-Konfiguration und Deploy. Ändert keinen Code, sondern legt einen Plan als Markdown unter radish/backend/tmp/architektur/ ab, mit Optionen, Preis, Empfehlung und kleinen Umsetzungsschritten für den Skill backend-entwickler. Legt bei Bedarf und nur nach Rücksprache ADRs unter docs/adrs/ an (adr_<nummer>_<name>.md). Prüft bei jedem Plan, ob ein neuer Architekturtest sinnvoll ist, und legt ihn nur nach Absprache an; bestehende Tests ändert oder entfernt er nie allein. Nutze diesen Skill immer, wenn für das Backend etwas entworfen, geplant, zugeschnitten oder architektonisch bewertet werden soll, z.B. „wie bauen wir X im Backend“, „plane den Endpunkt Y“, „welches Modell brauchen wir“, „beantworte die Fragen aus dem Frontend-Plan“, „wie beheben wir Befund N1 aus dem Review“, „Umbau von Z vorbereiten“, „halte die Entscheidung als ADR fest“, auch wenn „Architekt“ nicht fällt.
 ---
 
 # Backendarchitekt
@@ -116,7 +116,7 @@ Leser gleich sind.
 
    | Grenze | Backend | Gegenseite |
    |---|---|---|
-   | REST-API für das Frontend | `api/interfaces/{player,admin}/views/` und `serializers/`, `api/interfaces/urls.py`, Fehlerform in `interfaces/exception_handler.py` | `radish/frontend/src/app/core/api.service.ts` (plant der Frontendarchitekt) |
+   | REST-API für das Frontend | `views/` und `serializers/` unter `api/interfaces/{player,admin}/` und `api/interfaces/<modul>/`, `api/interfaces/urls.py`, Fehlerform in `interfaces/exception_handler.py` | `radish/frontend/src/app/core/api.service.ts` (plant der Frontendarchitekt) |
    | Rollen und Tokens | `interfaces/*/roles/`, `interfaces/auth/` (Rolle **und** Client `azp` je Bereich, ADR 2), JWT-Einstellungen und Client-Ids in `config/settings.py` | `docker/keycloak/realm-radish.json`; `realm-production.jq` (neuer Client oder neue localhost-Adresse braucht dort eine Regel) und `realm-config.jq` (Datei für den Abgleich bei jedem Start, ADR 1; ein Feld, das aus dem Realm verschwindet, muss dort geleert werden); Härtung in `haertung.jq`, Realm `master` in `master-config.jq`; Gegenprüfung im game-server (`instances/interfaces/auth/`) |
    | Instanz-API | `api/domain/servers/instance_client.py`, `service_token.py` | `radish/game-server/instances/` |
    | Registrierung und Spielende | `api/interfaces/servers/` | `docker/game-server/register_instance.py` |
@@ -132,8 +132,15 @@ Leser gleich sind.
    einem Format mit Schema gilt: Schema, Beispiele, Leser und Erzeuger ändern sich
    zusammen.
 6. **Entwerfen.** Nach den Regeln aus `backend-entwickler` und `radish/backend/CLAUDE.md`:
-   - **Schichten:** was nach `api/models/`, `api/domain/<thema>/`,
-     `api/interfaces/<bereich>/` oder nach `web/` gehört und warum. `admin`, `player` und
+   - **Ablage:** Ein neues Subsystem liegt unter `api/models/<modul>/`, `api/domain/<modul>/`
+     und `api/interfaces/<modul>/` (ADR 6), Tests ebenso unter `api/tests/<schicht>/<modul>/`.
+     Vorbilder: `social`, `news`. Nie `api/<modul>/{models,domain,interfaces}` (ADR 5,
+     abgelöst); das prüft `test_api_hat_nur_die_schichten`. Auch Views für Admins oder ohne Anmeldung liegen in `api/interfaces/<modul>/`,
+     nicht unter `interfaces/admin/` oder `interfaces/public/`; nur URL und Rolle folgen dem
+     Bereich. Erweitert der Auftrag ein vorhandenes Thema, bleibt der Code an dessen Ort. Der
+     Plan nennt, welcher der beiden Fälle vorliegt.
+   - **Schichten:** was nach `models`, `domain`, `interfaces` oder nach `web/` gehört und
+     warum. `admin`, `player` und
      `servers` importieren einander nicht; was mehrere brauchen, gehört nach `domain/`.
      Die domain kennt kein DRF und kein `django.http`. Eine neue Regel dieser Art ist eine
      neue Testmethode in `test_architecture.py` (siehe Architekturtests unten).
@@ -251,7 +258,7 @@ Berührte Review-Befunde: Befund, Fundstelle, ob der Plan ihn erledigt, umgeht o
 
 ## Entwurf
 ### Schichten und Dateien
-| Datei (neu/geändert) | Schicht / Bereich | Inhalt |
+| Datei (neu/geändert) | Schicht / Modul oder Bereich | Inhalt |
 ### Endpunkte und Rollen
 | Methode | URL | Rolle | Eingabe | Ausgabe | Fehler (Status, Form) |
 ### Modelle und Migrationen
@@ -282,7 +289,7 @@ Deadlocks und lange Sperren, externe Aufrufe, Migration auf Bestand, Komplexitä
 (Funktionen nahe CCN 5 oder 6 Parametern), Pattern-Mix, Tests, die schwer werden.
 
 ## Tests
-Welches Verhalten wo getestet wird (`api/tests/domain/`, `interfaces/<bereich>/`,
+Welches Verhalten wo getestet wird (`api/tests/domain/<modul>/`, `interfaces/<modul>/`,
 `models/`, `web/tests/`), mit welchen Helfern (`helpers.py`,
 `game_test_case.py`, `army_test_case.py`); Races mit eigenem Test.
 
@@ -418,7 +425,7 @@ Code richten soll, z.B.:
 - welches von mehreren vorhandenen Mustern künftig gilt (View-Art im Adminbereich,
   Fehlerformat, Sperrreihenfolge, Aufrufe an andere Dienste außerhalb von Transaktionen),
 - eine neue Abhängigkeit, ein neuer Dienst oder ein neues Werkzeug,
-- eine neue oder geänderte Grenze (neuer Bereich unter `interfaces/`, neue Rolle oder
+- eine neue oder geänderte Grenze (neuer URL-Bereich unter `/api/`, neue Rolle oder
   neuer Client im Realm, neues Feld im Startdokument, Änderung an der Instanz-API),
 - eine bewusste Abweichung von einer Regel aus `backend-entwickler`, `radish/backend/CLAUDE.md` oder einem
   Architekturtest.
@@ -507,6 +514,8 @@ müssen; er ändert sie nicht selbst. ADRs werden nicht vom Architekten committe
   getrennte Bereiche, domain ohne HTTP, Rolle an jeder View, Fehler als `DomainError`,
   Spieler aus dem Token, Sperrreihenfolge, keine Geheimnisse in Antworten oder im Repo,
   Konfiguration über `RADISH_`-Variablen.
+- Ein neues Subsystem liegt im Plan unter `api/{models,domain,interfaces}/<modul>/` (ADR 6),
+  keine Datei unter `api/<modul>/`.
 - Jede berührte Grenze steht mit beiden Seiten im Plan; Formate mit Schema ändern sich
   samt Schema, Beispielen, Leser und Erzeuger.
 - Jede Entscheidung hat Optionen mit Preis und eine Empfehlung; nichts ist still

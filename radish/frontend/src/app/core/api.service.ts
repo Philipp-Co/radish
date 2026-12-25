@@ -90,17 +90,17 @@ export interface Post {
 /** @brief Was ein Admin an einem Beitrag der Community eingibt. */
 export type PostInput = Pick<Post, 'title' | 'text'>;
 
-/** @brief Ein Eintrag der News (radish/backend/api/news/domain/entries.py, NewsEntryDocument). */
+/** @brief Ein Eintrag der News (radish/backend/api/domain/news/entries.py, NewsEntryDocument). */
 export interface NewsEntry extends Post {
   /** Ab wann Leser den Eintrag sehen, in ISO 8601; liegt bei geplanten Eintraegen in der Zukunft. */
   published_at: string;
 }
 
-/** @brief Was ein Admin an einem News-Eintrag eingibt (news/interfaces/serializers.py). */
+/** @brief Was ein Admin an einem News-Eintrag eingibt (interfaces/news/serializers/news_entry_serializer.py). */
 export type NewsInput = Pick<NewsEntry, 'title' | 'text' | 'published_at'>;
 
 /**
- * @brief Eine Seite der News, der neueste Eintrag zuerst (news/interfaces/public_views.py, NewsListView).
+ * @brief Eine Seite der News, der neueste Eintrag zuerst (interfaces/news/views/public_views.py, NewsListView).
  *
  * page ist die tatsaechlich gelieferte Seite (ab 1): Eine zu grosse korrigiert das Backend auf die letzte.
  */
@@ -111,13 +111,13 @@ export interface NewsPage {
   page_size: number;
 }
 
-/** @brief So viele Zeichen darf der Titel eines News-Eintrags haben (news/models/news_entry.py). */
+/** @brief So viele Zeichen darf der Titel eines News-Eintrags haben (models/news/news_entry.py). */
 export const NEWS_TITLE_MAX_LENGTH = 128;
 
-/** @brief So viele Zeichen darf der Text eines News-Eintrags haben (news/models/news_entry.py). */
+/** @brief So viele Zeichen darf der Text eines News-Eintrags haben (models/news/news_entry.py). */
 export const NEWS_TEXT_MAX_LENGTH = 4096;
 
-/** @brief Die Werte des Impressums (impressum/domain/details.py, ImpressumDocument); nie Gespeichertes ist leer. */
+/** @brief Die Werte des Impressums (domain/impressum/details.py, ImpressumDocument); nie Gespeichertes ist leer. */
 export interface Impressum {
   name: string;
   street: string;
@@ -133,19 +133,19 @@ export interface Impressum {
   responsible_city: string;
 }
 
-/** @brief So viele Zeichen darf ein Wert des Impressums haben (impressum/models/impressum.py). */
+/** @brief So viele Zeichen darf ein Wert des Impressums haben (models/impressum/impressum.py). */
 export const IMPRESSUM_VALUE_MAX_LENGTH = 128;
 
-/** @brief Die Werte der Datenschutzseite (datenschutz/domain/details.py); nie Gespeichertes ist leer. */
+/** @brief Die Werte der Datenschutzseite (domain/datenschutz/details.py); nie Gespeichertes ist leer. */
 export interface Datenschutz {
   officer_name: string;
   officer_email: string;
 }
 
-/** @brief So lang darf der Name des Datenschutzbeauftragten sein (datenschutz/models/datenschutz.py). */
+/** @brief So lang darf der Name des Datenschutzbeauftragten sein (models/datenschutz/datenschutz.py). */
 export const OFFICER_NAME_MAX_LENGTH = 128;
 
-/** @brief Eine Lizenz der Seite "Lizenzen" (lizenzen/domain/licenses.py, LicenseDocument). */
+/** @brief Eine Lizenz der Seite "Lizenzen" (domain/lizenzen/licenses.py, LicenseDocument). */
 export interface License {
   id: number;
   name: string;
@@ -154,13 +154,13 @@ export interface License {
   license_url: string;
 }
 
-/** @brief Was ein Admin zu einer neuen Lizenz eingibt (lizenzen/interfaces/serializers.py); alles ist Pflicht. */
+/** @brief Was ein Admin zu einer neuen Lizenz eingibt (interfaces/lizenzen/serializers/license_serializer.py); alles ist Pflicht. */
 export type LicenseInput = Omit<License, 'id'>;
 
-/** @brief So viele Zeichen duerfen Name, Verwendung und Lizenz haben (lizenzen/models/license.py). */
+/** @brief So viele Zeichen duerfen Name, Verwendung und Lizenz haben (models/lizenzen/license.py). */
 export const LICENSE_VALUE_MAX_LENGTH = 128;
 
-/** @brief So viele Zeichen darf die Adresse des Lizenztexts haben (lizenzen/models/license.py). */
+/** @brief So viele Zeichen darf die Adresse des Lizenztexts haben (models/lizenzen/license.py). */
 export const LICENSE_URL_MAX_LENGTH = 512;
 
 /** @brief Ein Beitrag von "Radish sucht" (domain/wanted/posts.py, WantedPostDocument). */
@@ -843,7 +843,7 @@ export class ApiService {
   }
 
   /**
-   * @brief Liefert eine Seite der veroeffentlichten News; geht auch ohne Anmeldung (news/interfaces/public_views.py).
+   * @brief Liefert eine Seite der veroeffentlichten News; geht auch ohne Anmeldung (interfaces/news/views/public_views.py).
    *
    * @param page Die gewuenschte Seite ab 1.
    * @return Die Seite, oder die letzte vorhandene, wenn es die gewuenschte nicht gibt; leer ohne Eintraege.
@@ -854,7 +854,7 @@ export class ApiService {
 
   /**
    * @brief Liefert eine Seite aller News, auch der geplanten; braucht die Rolle "Radish-Admin"
-   *        (news/interfaces/admin_views.py).
+   *        (interfaces/news/views/admin_views.py).
    *
    * @param page Die gewuenschte Seite ab 1.
    * @return Die Seite wie bei listNews; geplante Eintraege stehen zuerst.
@@ -865,7 +865,7 @@ export class ApiService {
 
   /**
    * @brief Legt einen News-Eintrag an; braucht wie Aendern und Loeschen die Rolle "Radish-Admin"
-   *        (news/interfaces/admin_views.py).
+   *        (interfaces/news/views/admin_views.py).
    *
    * @param input Titel und Text, beide nicht leer, und das Veroeffentlichungsdatum.
    * @return Der gespeicherte Eintrag; 400 je Feld, wenn eine Eingabe leer, zu lang oder ungueltig ist.
@@ -896,7 +896,7 @@ export class ApiService {
   }
 
   /**
-   * @brief Liefert das Impressum; geht auch ohne Anmeldung (impressum/interfaces/public_views.py).
+   * @brief Liefert das Impressum; geht auch ohne Anmeldung (interfaces/impressum/views/public_views.py).
    *
    * @return Alle Werte.
    */
@@ -905,7 +905,7 @@ export class ApiService {
   }
 
   /**
-   * @brief Aendert Werte des Impressums; braucht die Rolle "Radish-Admin" (impressum/interfaces/admin_views.py).
+   * @brief Aendert Werte des Impressums; braucht die Rolle "Radish-Admin" (interfaces/impressum/views/admin_views.py).
    *
    * @param values Nur die Werte, die sich aendern sollen; ein leerer String leert den Wert.
    * @return Alle Werte nach dem Speichern; schlaegt mit 400 je Feld fehl, wenn einer ungueltig ist.
@@ -915,7 +915,7 @@ export class ApiService {
   }
 
   /**
-   * @brief Liefert die Werte der Datenschutzseite; geht auch ohne Anmeldung (datenschutz/interfaces/public_views.py).
+   * @brief Liefert die Werte der Datenschutzseite; geht auch ohne Anmeldung (interfaces/datenschutz/views/public_views.py).
    *
    * @return Alle Werte.
    */
@@ -925,7 +925,7 @@ export class ApiService {
 
   /**
    * @brief Aendert Werte der Datenschutzseite; braucht die Rolle "Radish-Admin"
-   *        (datenschutz/interfaces/admin_views.py).
+   *        (interfaces/datenschutz/views/admin_views.py).
    *
    * @param values Nur die Werte, die sich aendern sollen; ein leerer String leert den Wert.
    * @return Alle Werte nach dem Speichern; schlaegt mit 400 je Feld fehl, wenn einer ungueltig ist.
@@ -935,7 +935,7 @@ export class ApiService {
   }
 
   /**
-   * @brief Liefert alle Lizenzen; geht auch ohne Anmeldung (lizenzen/interfaces/public_views.py).
+   * @brief Liefert alle Lizenzen; geht auch ohne Anmeldung (interfaces/lizenzen/views/public_views.py).
    *
    * @return Die Lizenzen in der Reihenfolge, in der sie hinzugefuegt wurden.
    */
@@ -944,7 +944,7 @@ export class ApiService {
   }
 
   /**
-   * @brief Fuegt eine Lizenz hinzu; braucht wie Entfernen die Rolle "Radish-Admin" (lizenzen/interfaces/admin_views.py).
+   * @brief Fuegt eine Lizenz hinzu; braucht wie Entfernen die Rolle "Radish-Admin" (interfaces/lizenzen/views/admin_views.py).
    *
    * @param input Die Angaben zur Lizenz.
    * @return Die gespeicherte Lizenz; schlaegt mit 400 je Feld fehl, wenn eine Angabe ungueltig ist.

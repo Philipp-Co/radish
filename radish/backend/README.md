@@ -12,6 +12,11 @@ Der Code ist nach Verantwortlichkeit gegliedert: Schnittstellen, Geschäftslogik
 und Datenbankmodelle liegen getrennt, und innerhalb der Schnittstellen hat jeder
 Bereich ein eigenes Verzeichnis.
 
+Ein neues Subsystem bekommt in jeder Schicht, die es braucht, einen eigenen Ordner:
+`api/models/<modul>/`, `api/domain/<modul>/` und `api/interfaces/<modul>/`
+([ADR 6](../../docs/adrs/adr_6_module-auf-die-schichten-verteilen.md)). Vorbilder sind
+`social` und `news`. Direkt unter `api/` kommt kein Paket dazu; das prüft ein Architekturtest.
+
 ```
 api/
   interfaces/            HTTP- und WebSocket-Schnittstellen
@@ -29,6 +34,11 @@ api/
     notifications/       Zustellung der Hinweise über ws/notifications/?token=… (Rolle "Player"): solange die
                          Verbindung steht, sieht das Backend alle 5 s nach und schickt je Hinweis ein JSON mit
                          sender, created_at, payload
+    news/                GET public/news/ liefert die veröffentlichten News seitenweise zu 20; admin/news/ pflegt
+                         alle, auch geplante (published_at in der Zukunft)
+    impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
+    datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/
+    lizenzen/            GET public/lizenzen/, POST admin/lizenzen/, DELETE admin/lizenzen/<id>/
     auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rolle und Client (azp)
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
@@ -47,17 +57,14 @@ api/
                          read_notifications entnimmt höchstens 10 und löscht sie. Als JSON höchstens 1024 Byte (Grenze von daphne),
                          längere lehnt notify ab. Kennt kein anderes Thema der
                          domain; nur diese Datei kennt die Tabelle, damit die Ablage austauschbar bleibt
+    news/                News: anlegen, ersetzen, löschen, als Dokument lesen; kennt kein anderes Thema der domain,
+                         ebenso wie die drei folgenden
+    impressum/           Die Werte des Impressums (eine Zeile)
+    datenschutz/         Ebenso für die Datenschutzseite, bisher nur Name und E-Mail des Datenschutzbeauftragten;
+                         die Texte stehen im Frontend
+    lizenzen/            Die Liste der Lizenzen; ihre Tabelle gehört zu den Startdaten
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
-  news/                  News, ein abgeschlossenes Modul mit eigenen Schichten models/, domain/, interfaces/ (ADR 5):
-                         GET public/news/ liefert die veröffentlichten seitenweise zu 20; admin/news/ pflegt
-                         alle, auch geplante (published_at in der Zukunft)
-  impressum/             Die Werte des Impressums (eine Zeile), ein Modul wie news/: GET public/impressum/,
-                         PATCH admin/impressum/ ändert nur die genannten Felder
-  datenschutz/           Ebenso für die Datenschutzseite, bisher nur Name und E-Mail des Datenschutzbeauftragten;
-                         die Texte stehen im Frontend
-  lizenzen/              Die Liste der Lizenzen, ein Modul wie news/: GET public/lizenzen/, POST admin/lizenzen/,
-                         DELETE admin/lizenzen/<id>/; ihre Tabelle gehört zu den Startdaten
   models/                Datenbankmodelle, eine Datei je Model
   migrations/            Migrationen (generiert)
   management/            seed-Kommando (der Dump der Kataloge liegt als seed.sql in der Repo-Wurzel)
@@ -268,10 +275,11 @@ Meldung.
 | `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
 | `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
 | kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
-| `news` importiert aus `api` nur sich selbst und `domain.errors`, `news.interfaces` dazu `HasAdminRole` | die News sind ein abgeschlossenes Modul mit eigenen Schichten (ADR 5) |
+| direkt unter `api` liegen nur `models`, `domain`, `interfaces`, `migrations`, `management` und `tests` | außen die Schicht, darunter das Modul (ADR 6) |
+| `models.news` und `domain.news` importieren aus `api` nur `news` selbst und `domain.errors`, `interfaces.news` dazu `HasAdminRole` | die News hängen an keiner anderen Komponente (ADR 6) |
 | nur `api.models` und `interfaces.urls` importieren `news` | dieselbe Grenze von der anderen Seite |
 | in `news` gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
-| `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre `interfaces` dazu `HasAdminRole` | drei abgeschlossene Module (ADR 5), die auch einander nicht kennen |
+| `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre Interface-Schicht dazu `HasAdminRole` | drei abgeschlossene Module (ADR 6), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
