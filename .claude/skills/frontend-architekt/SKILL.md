@@ -70,7 +70,7 @@ gegen sie verstößt, ist falsch.
 
    | Grenze | Frontend | Gegenseite |
    |---|---|---|
-   | REST-API | `app/core/api.service.ts` (Methode + Typen) | `radish/backend/api/interfaces/{player,admin,servers}/views/` und `serializers/`, Fehlerform in `interfaces/exception_handler.py` |
+   | REST-API | `app/core/api.service.ts` (Methode + Typen) | `views/` und `serializers/` unter `radish/backend/api/interfaces/{player,admin,servers}/` und `radish/backend/api/interfaces/<modul>/` (ADR 6), Fehlerform in `interfaces/exception_handler.py` |
    | Rollen | `AuthService.isAdmin`, `authGuard`/`adminGuard` | `interfaces/*/roles/`, Realm `docker/keycloak/realm-radish.json` |
    | Laufzeit-Konfiguration | `app/core/runtime-config.ts` | `backend/web/interfaces/config_view.py`, `RADISH_`-Variable in `config/settings.py`, `deploy/docker-compose.yaml` |
    | WebSocket | `app/core/game-socket.service.ts` | `api/interfaces/player/views/consumers.py` (`EchoConsumer`) |

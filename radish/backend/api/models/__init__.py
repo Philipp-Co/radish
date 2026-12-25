@@ -131,21 +131,21 @@ from api.models import wanted
 # ---------------------------------------------------------------------------
 # News
 #
-# Ein abgeschlossenes Modul mit eigenen Schichten (ADR 5): importiert wird
-# from api.news.models import NewsEntry.
+# Wie das Freundesystem ein eigenes Paket: importiert wird
+# from api.models.news import NewsEntry.
 # ---------------------------------------------------------------------------
 
-from api.news import models as news
+from api.models import news
 
 # ---------------------------------------------------------------------------
 # Impressum, Datenschutz und Lizenzen
 #
-# Drei weitere Module dieser Art, je mit eigener Tabelle.
+# Drei weitere Pakete dieser Art, je mit eigener Tabelle.
 # ---------------------------------------------------------------------------
 
-from api.impressum import models as impressum
-from api.datenschutz import models as datenschutz
-from api.lizenzen import models as lizenzen
+from api.models import impressum
+from api.models import datenschutz
+from api.models import lizenzen
 
 # ---------------------------------------------------------------------------
 # Notifications

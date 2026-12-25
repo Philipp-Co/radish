@@ -35,18 +35,23 @@ SOCIAL_MAY_IMPORT: re.Pattern[str] = re.compile(SOCIAL + r"|^api\.domain\.errors
 WANTED: str = r"^api\.(domain|models)\.wanted(\.|$)"
 WANTED_MAY_IMPORT: re.Pattern[str] = re.compile(WANTED + r"|^api\.domain\.errors$")
 
-# Die News, ein Modul mit eigenen Schichten (ADR 5). Seine Interface-Schicht darf
-# dazu die Rolle ihres Bereichs kennen.
-NEWS: str = r"^api\.news(\.|$)"
+# Die News, auf die Schichten verteilt (ADR 6). Ihre Interface-Schicht darf dazu
+# die Rolle ihres Bereichs kennen.
+NEWS: str = r"^api\.(domain|models|interfaces)\.news(\.|$)"
 NEWS_MAY_IMPORT: re.Pattern[str] = re.compile(NEWS + r"|^api\.domain\.errors$")
 NEWS_INTERFACES_MAY_IMPORT: re.Pattern[str] = re.compile(
     NEWS_MAY_IMPORT.pattern + r"|^api\.interfaces\.admin\.roles\.has_admin_role$"
 )
 
 
-# Impressum, Datenschutz und Lizenzen: drei Module derselben Bauart (ADR 5), die
+# Impressum, Datenschutz und Lizenzen: drei Module derselben Bauart (ADR 6), die
 # auch einander nicht kennen.
 LEGAL_MODULES: tuple[str, ...] = ("impressum", "datenschutz", "lizenzen")
+
+# Die Schichten, auf die sich jedes Modul verteilt (ADR 6), und was es daneben
+# direkt unter api/ gibt.
+LAYERS: tuple[str, ...] = ("models", "domain", "interfaces")
+OTHER_PACKAGES: tuple[str, ...] = ("management", "migrations", "tests")
 
 # Die Notifications: ihre drei Pakete, und was sie aus api kennen duerfen. Ihr
 # WebSocket prueft die Rolle "Player".
@@ -74,20 +79,45 @@ def _imports_from_api(file: Path) -> set[str]:
     return {name for name in imported if name.startswith((".", "api."))}
 
 
+def _imported_names(file: Path) -> set[str]:
+    """Wie _imports_from_api, aber samt Namen: "from api.models import news" ergibt "api.models.news"."""
+    tree: ast.Module = ast.parse(file.read_text(encoding="utf-8"))
+    names: set[str] = {
+        f"{node.module}.{alias.name}"
+        for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+    return names | _imports_from_api(file)
+
+
+def _files_of(module: str) -> list[Path]:
+    """Alle Dateien eines Moduls, aus allen drei Schichten."""
+    return [file for layer in LAYERS for file in (API_DIR / layer / module).rglob("*.py")]
+
+
+def _is_interface(file: Path) -> bool:
+    return file.relative_to(API_DIR).parts[0] == "interfaces"
+
+
+def _is_outside_of(file: Path, module: str) -> bool:
+    """Ob eine Datei weder zum Modul noch zu den Tests gehoert."""
+    parts: tuple[str, ...] = file.relative_to(API_DIR).parts
+    return parts[0] != "tests" and parts[1:2] != (module,)
+
+
 def _legal_module_may_import(module: str, is_interface: bool) -> re.Pattern[str]:
-    allowed: str = rf"^api\.{module}(\.|$)|^api\.domain\.errors$"
+    allowed: str = rf"^api\.(domain|models|interfaces)\.{module}(\.|$)|^api\.domain\.errors$"
     if is_interface:
         allowed += r"|^api\.interfaces\.admin\.roles\.has_admin_role$"
     return re.compile(allowed)
 
 
 def _importers_of(module: str) -> set[str]:
-    pattern: re.Pattern[str] = re.compile(rf"^api\.{module}(\.|$)")
+    pattern: re.Pattern[str] = re.compile(rf"^api\.(domain|models|interfaces)\.{module}(\.|$)")
     return {
         str(file.relative_to(API_DIR))
         for file in API_DIR.rglob("*.py")
-        if file.relative_to(API_DIR).parts[0] not in (module, "tests")
-        and any(pattern.search(name) for name in _imports_from_api(file))
+        if _is_outside_of(file, module) and any(pattern.search(name) for name in _imported_names(file))
     }
 
 
@@ -226,64 +256,54 @@ class ArchitectureTests(SimpleTestCase):
 
     def test_news_kennt_kein_anderes_subsystem(self) -> None:
         """
-        Die News haengen an keiner anderen Komponente (ADR 5): aus api importieren
+        Die News haengen an keiner anderen Komponente (ADR 6): aus api importieren
         sie nur sich selbst und api.domain.errors, ihre Interface-Schicht dazu HasAdminRole.
         """
         # Nicht mit PyTestArch, aus demselben Grund wie bei social.
-        news_dir: Path = API_DIR / "news"
-        files: list[Path] = list(news_dir.rglob("*.py"))
+        files: list[Path] = _files_of("news")
         self.assertTrue(files)
         file: Path
         for file in files:
             with self.subTest(file=str(file.relative_to(API_DIR))):
-                allowed: re.Pattern[str] = (
-                    NEWS_INTERFACES_MAY_IMPORT if news_dir / "interfaces" in file.parents else NEWS_MAY_IMPORT
-                )
+                allowed: re.Pattern[str] = NEWS_INTERFACES_MAY_IMPORT if _is_interface(file) else NEWS_MAY_IMPORT
                 forbidden: set[str] = {name for name in _imports_from_api(file) if not allowed.search(name)}
                 self.assertEqual(forbidden, set())
 
     def test_kein_subsystem_kennt_news(self) -> None:
         """
-        Dieselbe Grenze von der anderen Seite (ADR 5): nur api.models (damit Django
+        Dieselbe Grenze von der anderen Seite (ADR 6): nur api.models (damit Django
         die Tabelle laedt) und die Routen importieren die News.
         """
         # Nicht mit PyTestArch: eine Regel fuer api.interfaces gilt dort auch fuer
         # das erlaubte api.interfaces.urls.
-        importers: set[str] = {
-            str(file.relative_to(API_DIR))
-            for file in API_DIR.rglob("*.py")
-            if file.relative_to(API_DIR).parts[0] not in ("news", "tests")
-            and any(re.search(NEWS, name) for name in _imports_from_api(file))
-        }
-        self.assertEqual(importers, {"models/__init__.py", "interfaces/urls.py"})
+        self.assertEqual(_importers_of("news"), {"models/__init__.py", "interfaces/urls.py"})
 
     def test_news_haelt_die_schichten_ein(self) -> None:
-        """In den News gelten dieselben Schichten wie in api (ADR 5), auch ihre domain kennt kein HTTP."""
-        self.assert_does_not_import("api.news.models", ["api.news.domain", "api.news.interfaces"])
-        self.assert_does_not_import("api.news.domain", ["api.news.interfaces"])
+        """In den News gelten dieselben Schichten wie in api (ADR 6), auch ihre domain kennt kein HTTP."""
+        self.assert_does_not_import("api.models.news", ["api.domain.news", "api.interfaces.news"])
+        self.assert_does_not_import("api.domain.news", ["api.interfaces.news"])
         (
             Rule()
-            .modules_that().are_sub_modules_of("api.news.domain")
+            .modules_that().are_sub_modules_of("api.domain.news")
             .should_not().import_modules_that().are_sub_modules_of(HTTP_MODULES)
             .assert_applies(self.with_external)
         )
 
     def assert_legal_module_imports_only_allowed(self, module: str) -> None:
         """Keine Datei des Moduls importiert mehr aus api, als _legal_module_may_import erlaubt."""
-        module_dir: Path = API_DIR / module
-        files: list[Path] = list(module_dir.rglob("*.py"))
+        files: list[Path] = _files_of(module)
         self.assertTrue(files)
         file: Path
         for file in files:
             with self.subTest(file=str(file.relative_to(API_DIR))):
-                allowed: re.Pattern[str] = _legal_module_may_import(module, module_dir / "interfaces" in file.parents)
+                allowed: re.Pattern[str] = _legal_module_may_import(module, _is_interface(file))
                 forbidden: set[str] = {name for name in _imports_from_api(file) if not allowed.search(name)}
                 self.assertEqual(forbidden, set())
 
     def test_rechtsseiten_kennen_kein_anderes_subsystem(self) -> None:
         """
         Impressum, Datenschutz und Lizenzen haengen an keiner anderen Komponente,
-        auch nicht aneinander (ADR 5): aus api importieren sie nur sich selbst und
+        auch nicht aneinander (ADR 6): aus api importieren sie nur sich selbst und
         api.domain.errors, ihre Interface-Schicht dazu HasAdminRole.
         """
         # Nicht mit PyTestArch, aus demselben Grund wie bei social.
@@ -293,7 +313,7 @@ class ArchitectureTests(SimpleTestCase):
 
     def test_kein_subsystem_kennt_die_rechtsseiten(self) -> None:
         """
-        Dieselbe Grenze von der anderen Seite (ADR 5): nur api.models (damit Django
+        Dieselbe Grenze von der anderen Seite (ADR 6): nur api.models (damit Django
         die Tabellen laedt) und die Routen importieren sie.
         """
         # Nicht mit PyTestArch, aus demselben Grund wie bei den News.
@@ -303,15 +323,28 @@ class ArchitectureTests(SimpleTestCase):
                 self.assertEqual(_importers_of(module), {"models/__init__.py", "interfaces/urls.py"})
 
     def test_rechtsseiten_halten_die_schichten_ein(self) -> None:
-        """In jedem der drei Module gelten dieselben Schichten wie in api (ADR 5), auch ihre domain kennt kein HTTP."""
+        """In jedem der drei Module gelten dieselben Schichten wie in api (ADR 6), auch ihre domain kennt kein HTTP."""
         module: str
         for module in LEGAL_MODULES:
             with self.subTest(module=module):
-                package: str = f"api.{module}"
-                self.assert_does_not_import(f"{package}.models", [f"{package}.domain", f"{package}.interfaces"])
-                self.assert_does_not_import(f"{package}.domain", [f"{package}.interfaces"])
+                domain: str = f"api.domain.{module}"
+                interfaces: str = f"api.interfaces.{module}"
+                self.assert_does_not_import(f"api.models.{module}", [domain, interfaces])
+                self.assert_does_not_import(domain, [interfaces])
                 # Nicht mit PyTestArch: "from django.http import HttpResponse" meldet es nicht.
-                self.assertEqual(_http_imports(API_DIR / module / "domain"), set())
+                self.assertEqual(_http_imports(API_DIR / "domain" / module), set())
+
+
+class PackageLayoutTests(SimpleTestCase):
+    """Wo die Module liegen: aussen die Schicht, darunter das Modul (ADR 6)."""
+
+    def test_api_hat_nur_die_schichten(self) -> None:
+        """
+        Direkt unter api/ liegen nur die Schichten und was Django dort erwartet. Ein
+        Subsystem gehoert nach api/<schicht>/<modul>/, nicht nach api/<modul>/.
+        """
+        packages: set[str] = {init_file.parent.name for init_file in API_DIR.glob("*/__init__.py")}
+        self.assertEqual(packages, {*LAYERS, *OTHER_PACKAGES})
 
 
 class NotificationArchitectureTests(SimpleTestCase):

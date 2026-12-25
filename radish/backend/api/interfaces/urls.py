@@ -1,9 +1,5 @@
 from django.urls import path
 
-from api.datenschutz.interfaces import admin_views as admin_datenschutz_views
-from api.datenschutz.interfaces import public_views as public_datenschutz_views
-from api.impressum.interfaces import admin_views as admin_impressum_views
-from api.impressum.interfaces import public_views as public_impressum_views
 from api.interfaces.admin.views import (
     admin_chat_views,
     admin_effect_views,
@@ -13,14 +9,18 @@ from api.interfaces.admin.views import (
     admin_views,
     admin_wanted_views,
 )
+from api.interfaces.datenschutz.views import admin_views as admin_datenschutz_views
+from api.interfaces.datenschutz.views import public_views as public_datenschutz_views
+from api.interfaces.impressum.views import admin_views as admin_impressum_views
+from api.interfaces.impressum.views import public_views as public_impressum_views
+from api.interfaces.lizenzen.views import admin_views as admin_lizenzen_views
+from api.interfaces.lizenzen.views import public_views as public_lizenzen_views
+from api.interfaces.news.views import admin_views as admin_news_views
+from api.interfaces.news.views import public_views as public_news_views
 from api.interfaces.player.views import army_views, client_views, lobby_views, map_views
 from api.interfaces.public.views import wanted_views
 from api.interfaces.servers.views import server_views
 from api.interfaces.social.views import chat_views, friend_views, ignore_views, invitation_views, search_views
-from api.lizenzen.interfaces import admin_views as admin_lizenzen_views
-from api.lizenzen.interfaces import public_views as public_lizenzen_views
-from api.news.interfaces import admin_views as admin_news_views
-from api.news.interfaces import public_views as public_news_views
 
 app_name = "api"
 

@@ -1,6 +1,6 @@
 ---
 name: backend-entwickler
-description: Wie im Backend von radish (radish/backend/, Django 5.2, DRF, Channels, Python 3.14) gearbeitet wird. Umgesetzt wird nur nach einem freigegebenen Plan des Backendarchitekten. Beschreibt, wie man vorhandene Abläufe, Views, Serializer und Testhelfer findet und wiederverwendet, und die Schichten models, domain und interfaces mit den Bereichen admin, player, servers und auth samt ihren erlaubten Importen. Dazu Rollen je View, fachliche Fehler als DomainError, Transaktionen und die Sperrreihenfolge, Migrationen nur mit Schema, keine Geheimnisse im Repo oder in Antworten, Konfiguration über RADISH_-Variablen, den Python-Stil des Projekts (Type Hints für jede Variable, TypedDict, Docstrings im Google-Stil an öffentlichen Klassen und Funktionen, keine an privaten, sprechende Namen), Abstraktion statt Kopie und die Grenze für die zyklomatische Komplexität (höchstens 5). Zuletzt Tests mit Django/unittest und die Prüfung mit mypy, pylint und lizard. Die Architekturtests hält der Entwickler ein, ändert sie aber nie. Nutze diesen Skill immer, bevor du Code unter radish/backend/ schreibst, änderst, reviewst oder testest. Das gilt auch für kleine Bugfixes, neue Endpunkte, Views, Serializer, Models, Migrationen, Rollen, Abläufe in der domain, den WebSocket-Consumer, Aufrufe an die Instanzen, Asset-Dokumente, Settings oder Tests, selbst wenn „Django“ oder „Backend“ nicht ausdrücklich fällt.
+description: Wie im Backend von radish (radish/backend/, Django 5.2, DRF, Channels, Python 3.14) gearbeitet wird. Umgesetzt wird nur nach einem freigegebenen Plan des Backendarchitekten. Beschreibt, wie man vorhandene Abläufe, Views, Serializer und Testhelfer findet und wiederverwendet, und die Schichten models, domain und interfaces, die Ablage neuer Subsysteme unter <schicht>/<modul>/ und die erlaubten Importe. Dazu Rollen je View, fachliche Fehler als DomainError, Transaktionen und die Sperrreihenfolge, Migrationen nur mit Schema, keine Geheimnisse im Repo oder in Antworten, Konfiguration über RADISH_-Variablen, den Python-Stil des Projekts (Type Hints für jede Variable, TypedDict, Docstrings im Google-Stil an öffentlichen Klassen und Funktionen, keine an privaten, sprechende Namen), Abstraktion statt Kopie und die Grenze für die zyklomatische Komplexität (höchstens 5). Zuletzt Tests mit Django/unittest und die Prüfung mit mypy, pylint und lizard. Die Architekturtests hält der Entwickler ein, ändert sie aber nie. Nutze diesen Skill immer, bevor du Code unter radish/backend/ schreibst, änderst, reviewst oder testest. Das gilt auch für kleine Bugfixes, neue Endpunkte, Views, Serializer, Models, Migrationen, Rollen, Abläufe in der domain, den WebSocket-Consumer, Aufrufe an die Instanzen, Asset-Dokumente, Settings oder Tests, selbst wenn „Django“ oder „Backend“ nicht ausdrücklich fällt.
 ---
 
 # Arbeiten im Backend
@@ -101,16 +101,22 @@ der Befehl führt durch Plan, Freigabe und Umsetzung.
 ## Architektur
 
 ```
-api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,public,auth}
+api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,public,auth,<modul>}
 ```
+
+**Ein neues Subsystem** bekommt je Schicht einen eigenen Ordner: `api/models/<modul>/`,
+`api/domain/<modul>/`, `api/interfaces/<modul>/` (ADR 6), nie `api/<modul>/…`. Vorbilder:
+`social`, `news`. Alle seine Views liegen in `api/interfaces/<modul>/views/`, auch die
+für Admins und die ohne Anmeldung; nur URL und Rolle folgen dem Bereich. Wer ein vorhandenes
+Thema erweitert, bleibt an dessen Ort.
 
 | Ordner | Inhalt | Darf importieren |
 |---|---|---|
 | `api/models/` | ein Model je Datei, Enums wie `GameStatus` | Django, sonst nichts aus `api` |
 | `api/domain/<thema>/` | Geschäftslogik: Abläufe, Regeln, Transaktionen, Aufrufe an andere Dienste | `api.models`, Django-ORM; **kein** DRF, kein `django.http` |
 | `api/interfaces/<bereich>/` | `views/`, `serializers/`, `roles/` je Bereich | `api.domain`, `api.models`, `api.interfaces.auth`; **nie** einen anderen Bereich |
+| `api/interfaces/<modul>/` | `views/`, `serializers/` eines Subsystems (`social`, `notifications`, `news`, `impressum`, `datenschutz`, `lizenzen`, alle neuen) | `api.domain`, `api.models`, `api.interfaces.auth`, aus einem Bereich nur Rolle und `request_player`; kein Bereich importiert das Modul. Ein unabhängiges Modul darf weniger, siehe Architekturtests |
 | `api/interfaces/auth/` | Token prüfen (HTTP und WebSocket), Realm-Rolle und Client (`azp`) prüfen | keinen Bereich |
-| `api/<modul>/` (`news`, `impressum`, `datenschutz`, `lizenzen`) | abgeschlossenes Modul mit eigenen Schichten `models/`, `domain/`, `interfaces/` (ADR 5); nur diese vier, neue Module liegen verteilt unter `api/{models,domain,interfaces}/<modul>/` (ADR 6) | `models` und `domain` nur sich selbst und `api.domain.errors`, `interfaces` dazu die Rolle seines Bereichs |
 | `web/` | Frontend, `/config.json`, Wasm-Client und Asset-Manifest ausliefern | `api.domain`, nie `api.interfaces` |
 
 Durchgesetzt wird das, bis auf die Zeile `web`, von den Architekturtests. Sie sind
@@ -122,9 +128,9 @@ Vorgabe, nicht Teil der Arbeit (siehe „Architekturtests: einhalten, nicht anfa
   aus. Vorbild: `api/interfaces/player/views/client_views.py`.
 - **Rolle an jeder View:** `permission_classes = [IsAuthenticated, Has…Role]` des eigenen
   Bereichs. `api/tests/architecture/test_permissions.py` prüft das je URL-Bereich
-  (`/api/client/`, `/api/admin/`, `/api/servers/`). Neue Endpunkte gehören in einen dieser
+  (`/api/client/`, `/api/admin/`, `/api/servers/`). Die URL neuer Endpunkte gehört in einen dieser
   Bereiche oder, wenn der Plan Lesen ohne Anmeldung vorsieht, nach `/api/public/` (ADR 4,
-  ohne Rolle); einen neuen Bereich legst du nicht an.
+  ohne Rolle); einen neuen URL-Bereich legst du nicht an.
 - **Rolle und Client gehören zusammen** (ADR 2): Jede Rollenklasse prüft über
   `auth/roles/realm_roles.has_role` die Realm-Rolle **und** den Client, der das Token
   angefordert hat (`azp`): `radish-web` für `player` und `admin`, `radish-game-server`
@@ -354,10 +360,11 @@ Import in der Meldung.
 | `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
 | `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
 | kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
-| `news` importiert aus `api` nur sich selbst und `domain.errors`, `news.interfaces` dazu `HasAdminRole` | die News sind ein abgeschlossenes Modul mit eigenen Schichten (ADR 5) |
+| direkt unter `api` liegen nur `models`, `domain`, `interfaces`, `migrations`, `management` und `tests` | außen die Schicht, darunter das Modul (ADR 6) |
+| `models.news` und `domain.news` importieren aus `api` nur `news` selbst und `domain.errors`, `interfaces.news` dazu `HasAdminRole` | die News hängen an keiner anderen Komponente (ADR 6) |
 | nur `api.models` und `interfaces.urls` importieren `news` | dieselbe Grenze von der anderen Seite |
 | in `news` gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
-| `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre `interfaces` dazu `HasAdminRole` | drei abgeschlossene Module (ADR 5), die auch einander nicht kennen |
+| `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre Interface-Schicht dazu `HasAdminRole` | drei abgeschlossene Module (ADR 6), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
@@ -454,8 +461,8 @@ Vertrag und in diese Form; fehlt er, kommt er dazu.
 - **Bestehende Tests nur mit Erlaubnis ändern.** Muss einer angepasst werden, halt an,
   sag, welcher und warum, und frag. Die Architekturtests unter `api/tests/architecture/`
   änderst du auch mit Erlaubnis nicht (siehe „Architekturtests“).
-- Ein Testmodul je Thema, gegliedert wie der Code: `api/tests/interfaces/<bereich>/`,
-  `api/tests/domain/<thema>/`, `api/tests/models/`, `web/tests/`. Klassen `<Thema>Tests`, Methoden mit deutschem Namen in ASCII, z.B.
+- Ein Testmodul je Thema, gegliedert wie der Code: `api/tests/interfaces/<modul oder bereich>/`,
+  `api/tests/domain/<modul>/`, `api/tests/models/`, `web/tests/`. Klassen `<Thema>Tests`, Methoden mit deutschem Namen in ASCII, z.B.
   `test_vergebener_name_ist_feldfehler`. Ein Klassen-Docstring sagt, was die Klasse
   sichert. Die Tests folgen denselben Regeln wie der Code (Type Hints, pylint, lizard).
 - Basisklassen und Helfer nutzen statt nachbauen: `ArmyTestCase`, `GameTestCase`
