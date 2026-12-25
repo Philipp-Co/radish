@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { filter, map } from 'rxjs';
 
 import { AuthService } from '../../core/auth.service';
+import { NotificationListComponent } from './notifications/notification-list.component';
 import { SocialPanelComponent } from './social/social-panel.component';
 
 interface BackLink {
@@ -39,7 +40,8 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * "Radish sucht" (community/...) zu "Community" (community/) -- siehe backLink.
  *
  * Unten rechts steht fuer Nutzer mit der Rolle "Player" das Freunde-Panel
- * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403.
+ * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403. Ebenso die
+ * Hinweise (NotificationListComponent): unten links, auf dem Handy unter der Kopfleiste.
  *
  * Das Aussehen der Kopfleiste steht global in src/styles.css (.site-topbar),
  * damit die Rechtsseiten (LegalShellComponent) dieselbe Leiste zeigen. Die
@@ -49,7 +51,7 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  */
 @Component({
   selector: 'app-games-shell',
-  imports: [RouterLink, RouterOutlet, SocialPanelComponent],
+  imports: [NotificationListComponent, RouterLink, RouterOutlet, SocialPanelComponent],
   template: `
     <header class="site-topbar">
       <button class="secondary logout" type="button" (click)="logout()">Logout</button>
@@ -65,6 +67,7 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
 
     @if (auth.isPlayer()) {
       <app-social-panel />
+      <app-notification-list />
     }
   `,
   styles: [

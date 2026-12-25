@@ -48,6 +48,16 @@ NEWS_INTERFACES_MAY_IMPORT: re.Pattern[str] = re.compile(
 # auch einander nicht kennen.
 LEGAL_MODULES: tuple[str, ...] = ("impressum", "datenschutz", "lizenzen")
 
+# Die Notifications: ihre drei Pakete, und was sie aus api kennen duerfen. Ihr
+# WebSocket prueft die Rolle "Player".
+NOTIFICATIONS: str = r"^api\.(domain|models|interfaces)\.notifications(\.|$)"
+NOTIFICATIONS_MAY_IMPORT: re.Pattern[str] = re.compile(
+    r"^api\.(domain|models)\.notifications(\.|$)|^api\.domain\.errors$"
+)
+NOTIFICATIONS_INTERFACES_MAY_IMPORT: re.Pattern[str] = re.compile(
+    NOTIFICATIONS + r"|^api\.interfaces\.player\.roles\.has_player_role$"
+)
+
 
 def _imported_modules(node: ast.AST) -> list[str]:
     if isinstance(node, ast.ImportFrom):
@@ -78,6 +88,14 @@ def _importers_of(module: str) -> set[str]:
         for file in API_DIR.rglob("*.py")
         if file.relative_to(API_DIR).parts[0] not in (module, "tests")
         and any(pattern.search(name) for name in _imports_from_api(file))
+    }
+
+
+def _notification_importers() -> set[str]:
+    return {
+        str(file.relative_to(API_DIR))
+        for file in API_DIR.rglob("*.py")
+        if any(re.search(NOTIFICATIONS, name) for name in _imports_from_api(file))
     }
 
 
@@ -294,3 +312,47 @@ class ArchitectureTests(SimpleTestCase):
                 self.assert_does_not_import(f"{package}.domain", [f"{package}.interfaces"])
                 # Nicht mit PyTestArch: "from django.http import HttpResponse" meldet es nicht.
                 self.assertEqual(_http_imports(API_DIR / module / "domain"), set())
+
+
+class NotificationArchitectureTests(SimpleTestCase):
+    """
+    Die Grenzen der Notifications. Eine eigene Klasse, weil ArchitectureTests
+    sonst zu viele Methoden haette (pylint). Ihre Schichten sichern die Regeln
+    dort.
+    """
+
+    def test_notifications_kennt_kein_anderes_subsystem(self) -> None:
+        """
+        Die Notifications haengen an keiner anderen Komponente: aus api importieren
+        sie nur sich selbst und api.domain.errors, ihre Interface-Schicht dazu
+        has_player_role.
+        """
+        # Nicht mit PyTestArch, aus demselben Grund wie bei social.
+        layer: str
+        allowed: re.Pattern[str]
+        for layer, allowed in (
+            ("models", NOTIFICATIONS_MAY_IMPORT),
+            ("domain", NOTIFICATIONS_MAY_IMPORT),
+            ("interfaces", NOTIFICATIONS_INTERFACES_MAY_IMPORT),
+        ):
+            with self.subTest(layer=layer):
+                files: list[Path] = list((API_DIR / layer / "notifications").rglob("*.py"))
+                self.assertTrue(files)
+                imported: set[str] = set().union(*(_imports_from_api(file) for file in files))
+                self.assertEqual({name for name in imported if not allowed.search(name)}, set())
+
+    def test_nur_interfaces_verschicken_notifications(self) -> None:
+        """
+        Andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, damit
+        ihre domain unabhaengig bleibt.
+        """
+        # Nicht mit PyTestArch, aus demselben Grund wie bei den News.
+        importers: set[str] = _notification_importers()
+        # Gegenprobe: der Test findet Importe, hier den der Route.
+        self.assertIn("interfaces/routing.py", importers)
+        allowed: tuple[str, ...] = ("interfaces/", "tests/", "domain/notifications/", "models/notifications/")
+        self.assertEqual({name for name in importers if not name.startswith(allowed)}, set())
+
+    def test_domain_der_notifications_kennt_kein_http(self) -> None:
+        """Wie test_domain_kennt_kein_http, bemerkt aber auch "from django.http import HttpResponse"."""
+        self.assertEqual(_http_imports(API_DIR / "domain" / "notifications"), set())

@@ -125,6 +125,11 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     Gespraech alle 3s. Einladen und Annehmen fuehren in die Lobby. Welche
     Nachrichten schon gesehen sind, merkt sich der Browser (`localStorage`), also
     je Geraet.
+  - `notifications/` -- keine Unterseite, sondern die Hinweise an den Spieler als
+    Karten auf allen Seiten unter `/games`, nur mit der Rolle "Player": die
+    neuesten drei, bis man sie schliesst. `core/notification.service.ts` empfaengt
+    sie ueber `/ws/notifications/` und haelt hoechstens 20, nur im Speicher: Neu
+    laden verwirft sie.
   - `armies/` -- eigene Armeen (`api/client/armies/`): Liste mit Loeschen
     (`list/`), Anlegen und Bearbeiten unter `/games/armies/new` bzw.
     `/games/armies/:id` (`edit/`). Der Editor hat zwei Stufen auf einer

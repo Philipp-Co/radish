@@ -1,6 +1,6 @@
 # ADR 5: Abgeschlossene Module mit eigenen Schichten
 
-Status: Angenommen
+Status: Abgeloest durch adr_6_module-auf-die-schichten-verteilen.md
 Datum: 2026-12-24
 Bereich: Backend (radish/backend/)
 

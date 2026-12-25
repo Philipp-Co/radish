@@ -147,6 +147,15 @@ from api.impressum import models as impressum
 from api.datenschutz import models as datenschutz
 from api.lizenzen import models as lizenzen
 
+# ---------------------------------------------------------------------------
+# Notifications
+#
+# Wie das Freundesystem ein eigenes Paket; auf seine Tabelle greift nur
+# api/domain/notifications/notifications.py zu.
+# ---------------------------------------------------------------------------
+
+from api.models import notifications
+
 __all__ = [
     "GameServer",
     "Player",
@@ -207,4 +216,5 @@ __all__ = [
     "impressum",
     "datenschutz",
     "lizenzen",
+    "notifications",
 ]

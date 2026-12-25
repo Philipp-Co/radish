@@ -27,6 +27,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 - `src/app/core/` — `AuthService` (Authorization Code Flow mit PKCE gegen Keycloak, liest
   die Realm-Rollen aus dem Token), `authGuard`/`adminGuard`, `authInterceptor` (Bearer an
   `/api/`), `ApiService`, `GameSocketService` (WebSocket `/ws/echo/`),
+  `socketUrl()` in `socket-url.ts` (Adresse eines WebSockets samt Token),
+  `NotificationService` (Hinweise über `/ws/notifications/`, höchstens 20 im Speicher, verbindet selbst neu),
   `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels), `poll()` in
   `polling.ts` (Abfragen im Takt; neue Stellen nutzen das statt eigenem `interval`),
   `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
@@ -36,7 +38,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
   `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
   `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`).
-  `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
+  `games/social/` ist das Freunde-Panel der Shell, `games/notifications/` zeigt dort die Hinweise als Karten, beides nur mit
+  Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
 - `src/app/pages/{impressum,datenschutz,lizenzen}/` — die Rechtsseiten im Rahmen `pages/legal/legal-shell.component.ts`,
