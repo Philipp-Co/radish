@@ -44,6 +44,11 @@ NEWS_INTERFACES_MAY_IMPORT: re.Pattern[str] = re.compile(
 )
 
 
+# Impressum, Datenschutz und Lizenzen: drei Module derselben Bauart (ADR 5), die
+# auch einander nicht kennen.
+LEGAL_MODULES: tuple[str, ...] = ("impressum", "datenschutz", "lizenzen")
+
+
 def _imported_modules(node: ast.AST) -> list[str]:
     if isinstance(node, ast.ImportFrom):
         return ["." * node.level + (node.module or "")]
@@ -57,6 +62,33 @@ def _imports_from_api(file: Path) -> set[str]:
     imported: set[str] = {name for node in ast.walk(tree) for name in _imported_modules(node)}
     # Relative Importe beginnen mit einem Punkt und zeigen ebenfalls nach api.
     return {name for name in imported if name.startswith((".", "api."))}
+
+
+def _legal_module_may_import(module: str, is_interface: bool) -> re.Pattern[str]:
+    allowed: str = rf"^api\.{module}(\.|$)|^api\.domain\.errors$"
+    if is_interface:
+        allowed += r"|^api\.interfaces\.admin\.roles\.has_admin_role$"
+    return re.compile(allowed)
+
+
+def _importers_of(module: str) -> set[str]:
+    pattern: re.Pattern[str] = re.compile(rf"^api\.{module}(\.|$)")
+    return {
+        str(file.relative_to(API_DIR))
+        for file in API_DIR.rglob("*.py")
+        if file.relative_to(API_DIR).parts[0] not in (module, "tests")
+        and any(pattern.search(name) for name in _imports_from_api(file))
+    }
+
+
+def _imports_of(file: Path) -> set[str]:
+    tree: ast.Module = ast.parse(file.read_text(encoding="utf-8"))
+    return {name for node in ast.walk(tree) for name in _imported_modules(node)}
+
+
+def _http_imports(package_dir: Path) -> set[str]:
+    imported: set[str] = set().union(*(_imports_of(file) for file in package_dir.rglob("*.py")))
+    return {name for name in imported if any(f"{name}.".startswith(f"{module}.") for module in HTTP_MODULES)}
 
 
 class ArchitectureTests(SimpleTestCase):
@@ -217,3 +249,48 @@ class ArchitectureTests(SimpleTestCase):
             .should_not().import_modules_that().are_sub_modules_of(HTTP_MODULES)
             .assert_applies(self.with_external)
         )
+
+    def assert_legal_module_imports_only_allowed(self, module: str) -> None:
+        """Keine Datei des Moduls importiert mehr aus api, als _legal_module_may_import erlaubt."""
+        module_dir: Path = API_DIR / module
+        files: list[Path] = list(module_dir.rglob("*.py"))
+        self.assertTrue(files)
+        file: Path
+        for file in files:
+            with self.subTest(file=str(file.relative_to(API_DIR))):
+                allowed: re.Pattern[str] = _legal_module_may_import(module, module_dir / "interfaces" in file.parents)
+                forbidden: set[str] = {name for name in _imports_from_api(file) if not allowed.search(name)}
+                self.assertEqual(forbidden, set())
+
+    def test_rechtsseiten_kennen_kein_anderes_subsystem(self) -> None:
+        """
+        Impressum, Datenschutz und Lizenzen haengen an keiner anderen Komponente,
+        auch nicht aneinander (ADR 5): aus api importieren sie nur sich selbst und
+        api.domain.errors, ihre Interface-Schicht dazu HasAdminRole.
+        """
+        # Nicht mit PyTestArch, aus demselben Grund wie bei social.
+        module: str
+        for module in LEGAL_MODULES:
+            self.assert_legal_module_imports_only_allowed(module)
+
+    def test_kein_subsystem_kennt_die_rechtsseiten(self) -> None:
+        """
+        Dieselbe Grenze von der anderen Seite (ADR 5): nur api.models (damit Django
+        die Tabellen laedt) und die Routen importieren sie.
+        """
+        # Nicht mit PyTestArch, aus demselben Grund wie bei den News.
+        module: str
+        for module in LEGAL_MODULES:
+            with self.subTest(module=module):
+                self.assertEqual(_importers_of(module), {"models/__init__.py", "interfaces/urls.py"})
+
+    def test_rechtsseiten_halten_die_schichten_ein(self) -> None:
+        """In jedem der drei Module gelten dieselben Schichten wie in api (ADR 5), auch ihre domain kennt kein HTTP."""
+        module: str
+        for module in LEGAL_MODULES:
+            with self.subTest(module=module):
+                package: str = f"api.{module}"
+                self.assert_does_not_import(f"{package}.models", [f"{package}.domain", f"{package}.interfaces"])
+                self.assert_does_not_import(f"{package}.domain", [f"{package}.interfaces"])
+                # Nicht mit PyTestArch: "from django.http import HttpResponse" meldet es nicht.
+                self.assertEqual(_http_imports(API_DIR / module / "domain"), set())

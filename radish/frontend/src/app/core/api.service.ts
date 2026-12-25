@@ -117,6 +117,52 @@ export const NEWS_TITLE_MAX_LENGTH = 128;
 /** @brief So viele Zeichen darf der Text eines News-Eintrags haben (news/models/news_entry.py). */
 export const NEWS_TEXT_MAX_LENGTH = 4096;
 
+/** @brief Die Werte des Impressums (impressum/domain/details.py, ImpressumDocument); nie Gespeichertes ist leer. */
+export interface Impressum {
+  name: string;
+  street: string;
+  city: string;
+  represented_by: string;
+  phone: string;
+  email: string;
+  register_court: string;
+  register_number: string;
+  vat_id: string;
+  responsible_name: string;
+  responsible_street: string;
+  responsible_city: string;
+}
+
+/** @brief So viele Zeichen darf ein Wert des Impressums haben (impressum/models/impressum.py). */
+export const IMPRESSUM_VALUE_MAX_LENGTH = 128;
+
+/** @brief Die Werte der Datenschutzseite (datenschutz/domain/details.py); nie Gespeichertes ist leer. */
+export interface Datenschutz {
+  officer_name: string;
+  officer_email: string;
+}
+
+/** @brief So lang darf der Name des Datenschutzbeauftragten sein (datenschutz/models/datenschutz.py). */
+export const OFFICER_NAME_MAX_LENGTH = 128;
+
+/** @brief Eine Lizenz der Seite "Lizenzen" (lizenzen/domain/licenses.py, LicenseDocument). */
+export interface License {
+  id: number;
+  name: string;
+  usage: string;
+  license: string;
+  license_url: string;
+}
+
+/** @brief Was ein Admin zu einer neuen Lizenz eingibt (lizenzen/interfaces/serializers.py); alles ist Pflicht. */
+export type LicenseInput = Omit<License, 'id'>;
+
+/** @brief So viele Zeichen duerfen Name, Verwendung und Lizenz haben (lizenzen/models/license.py). */
+export const LICENSE_VALUE_MAX_LENGTH = 128;
+
+/** @brief So viele Zeichen darf die Adresse des Lizenztexts haben (lizenzen/models/license.py). */
+export const LICENSE_URL_MAX_LENGTH = 512;
+
 /** @brief Ein Beitrag von "Radish sucht" (domain/wanted/posts.py, WantedPostDocument). */
 export interface WantedPost extends Post {
   /** Zeitpunkt des Erstellens in ISO 8601; bleibt beim Aendern gleich. */
@@ -847,6 +893,74 @@ export class ApiService {
    */
   deleteNews(id: number): Observable<void> {
     return this.http.delete<void>(`/api/admin/news/${id}/`);
+  }
+
+  /**
+   * @brief Liefert das Impressum; geht auch ohne Anmeldung (impressum/interfaces/public_views.py).
+   *
+   * @return Alle Werte.
+   */
+  getImpressum(): Observable<Impressum> {
+    return this.http.get<Impressum>('/api/public/impressum/');
+  }
+
+  /**
+   * @brief Aendert Werte des Impressums; braucht die Rolle "Radish-Admin" (impressum/interfaces/admin_views.py).
+   *
+   * @param values Nur die Werte, die sich aendern sollen; ein leerer String leert den Wert.
+   * @return Alle Werte nach dem Speichern; schlaegt mit 400 je Feld fehl, wenn einer ungueltig ist.
+   */
+  updateImpressum(values: Partial<Impressum>): Observable<Impressum> {
+    return this.http.patch<Impressum>('/api/admin/impressum/', values);
+  }
+
+  /**
+   * @brief Liefert die Werte der Datenschutzseite; geht auch ohne Anmeldung (datenschutz/interfaces/public_views.py).
+   *
+   * @return Alle Werte.
+   */
+  getDatenschutz(): Observable<Datenschutz> {
+    return this.http.get<Datenschutz>('/api/public/datenschutz/');
+  }
+
+  /**
+   * @brief Aendert Werte der Datenschutzseite; braucht die Rolle "Radish-Admin"
+   *        (datenschutz/interfaces/admin_views.py).
+   *
+   * @param values Nur die Werte, die sich aendern sollen; ein leerer String leert den Wert.
+   * @return Alle Werte nach dem Speichern; schlaegt mit 400 je Feld fehl, wenn einer ungueltig ist.
+   */
+  updateDatenschutz(values: Partial<Datenschutz>): Observable<Datenschutz> {
+    return this.http.patch<Datenschutz>('/api/admin/datenschutz/', values);
+  }
+
+  /**
+   * @brief Liefert alle Lizenzen; geht auch ohne Anmeldung (lizenzen/interfaces/public_views.py).
+   *
+   * @return Die Lizenzen in der Reihenfolge, in der sie hinzugefuegt wurden.
+   */
+  listLicenses(): Observable<License[]> {
+    return this.http.get<License[]>('/api/public/lizenzen/');
+  }
+
+  /**
+   * @brief Fuegt eine Lizenz hinzu; braucht wie Entfernen die Rolle "Radish-Admin" (lizenzen/interfaces/admin_views.py).
+   *
+   * @param input Die Angaben zur Lizenz.
+   * @return Die gespeicherte Lizenz; schlaegt mit 400 je Feld fehl, wenn eine Angabe ungueltig ist.
+   */
+  addLicense(input: LicenseInput): Observable<License> {
+    return this.http.post<License>('/api/admin/lizenzen/', input);
+  }
+
+  /**
+   * @brief Entfernt eine Lizenz.
+   *
+   * @param id Id der Lizenz.
+   * @return Meldet nur den Erfolg; schlaegt mit 404 fehl, wenn es sie nicht mehr gibt.
+   */
+  removeLicense(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/admin/lizenzen/${id}/`);
   }
 
   /**

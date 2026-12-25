@@ -39,6 +39,10 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `games/social/` ist das Freunde-Panel der Shell, nur mit Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
+- `src/app/pages/{impressum,datenschutz,lizenzen}/` — die Rechtsseiten im Rahmen `pages/legal/legal-shell.component.ts`,
+  ohne Anmeldung, gelesen über `/api/public/<seite>/`. Drei getrennte Subsysteme, die einander nicht importieren; ähnlicher
+  Code bleibt deshalb doppelt. Admins ändern die Werte direkt in der Kachel; im Datenschutz ist das nur der
+  Datenschutzbeauftragte, die Texte stehen im Template.
 - `src/app/shared/post-card/` und `post-form/` — ein Beitrag als Karte und das Formular dafür, gemeinsam für News und
   „Radish sucht“. Die Karte zeigt beide auch ohne Anmeldung am Ende der Landing (`landing/news-section.component.ts`,
   darunter `landing/community-section.component.ts`).
@@ -69,8 +73,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 - Versionen hängen an Angular 20: ESLint 9 (angular-eslint 20 kann kein 10), Vitest ^3.
 - **Lizenzliste von Hand:** Wer eine Laufzeit-Abhängigkeit (`dependencies` in
   `package.json`), eine Schrift unter `public/fonts/` oder eine Bibliothek des Wasm-Clients
-  hinzufügt oder entfernt, trägt sie in `LICENSES` in
-  `src/app/pages/legal/lizenzen.component.ts` nach (Seite `/lizenzen`).
+  hinzufügt oder entfernt, trägt sie als Admin auf der Seite `/lizenzen` nach: lokal, danach mit
+  `scripts/db-dump-seed.sh` in die Startdaten, und auf jedem laufenden Server. Die Liste steht nur in der Datenbank.
 
 ## Tests
 
@@ -78,7 +82,7 @@ Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `
 neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
 jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`,
 `admin-maps.ts`, `games.ts`, `social.ts`, `wanted.ts`,
-`news.ts`).
+`news.ts`, `impressum.ts`, `licenses.ts`).
 
 - `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
   `Array.from(el.querySelectorAll(…))` statt Spread.

@@ -53,4 +53,20 @@ describe('ApiService', () => {
 
     expect(backend.expectOne({ method, url }).request.body).toEqual(body);
   });
+
+  const licenseInput = { name: 'RxJS', usage: 'Frontend', license: 'Apache-2.0', license_url: 'https://example.com/' };
+
+  it.each<[string, string, unknown, (api: ApiService) => Observable<unknown>]>([
+    ['GET', '/api/public/impressum/', null, (service) => service.getImpressum()],
+    ['PATCH', '/api/admin/impressum/', { phone: '1' }, (service) => service.updateImpressum({ phone: '1' })],
+    ['GET', '/api/public/datenschutz/', null, (service) => service.getDatenschutz()],
+    ['PATCH', '/api/admin/datenschutz/', { officer_name: 'A' }, (service) => service.updateDatenschutz({ officer_name: 'A' })],
+    ['GET', '/api/public/lizenzen/', null, (service) => service.listLicenses()],
+    ['POST', '/api/admin/lizenzen/', licenseInput, (service) => service.addLicense(licenseInput)],
+    ['DELETE', '/api/admin/lizenzen/7/', null, (service) => service.removeLicense(7)],
+  ])('liest und pflegt die Rechtsseiten mit %s %s', (method, url, body, call) => {
+    call(api).subscribe();
+
+    expect(backend.expectOne({ method, url }).request.body).toEqual(body);
+  });
 });
