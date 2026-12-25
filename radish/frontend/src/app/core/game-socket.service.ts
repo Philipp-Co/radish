@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { AuthService } from './auth.service';
+import { socketUrl } from './socket-url';
 
 /**
  * Callback, an den GameSocketService die dekodierten Bytes einer
@@ -144,13 +145,7 @@ export class GameSocketService {
       return;
     }
 
-    // Gleiche Origin wie die App selbst (siehe environment.ts,
-    // proxy.conf.json fuer ng serve) -- deshalb aus window.location
-    // zusammengesetzt statt aus einer festen Konfiguration.
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const url = `${wsProtocol}://${window.location.host}/ws/echo/?token=${encodeURIComponent(token)}`;
-
-    const socket = new WebSocket(url);
+    const socket = new WebSocket(socketUrl('/ws/echo/', token));
     socket.onopen = () => {
       console.log('GameSocketService: Verbindung geoeffnet.');
       this.startHeartbeat();

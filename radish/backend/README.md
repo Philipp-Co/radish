@@ -26,6 +26,9 @@ api/
     social/              Freundesystem (Rolle "Player"), ebenfalls /api/client/...; verbindet domain/social/ mit
                          Spielern und Matchmaking: setzt dessen abstrakte Klassen um (search.py, lobbies.py)
                          und übersetzt Ids in Kennung und Name (identities.py)
+    notifications/       Zustellung der Hinweise über ws/notifications/?token=… (Rolle "Player"): solange die
+                         Verbindung steht, sieht das Backend alle 5 s nach und schickt je Hinweis ein JSON mit
+                         sender, created_at, payload
     auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rolle und Client (azp)
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
@@ -40,6 +43,10 @@ api/
                          abstrakte Klasse (SocialSearch, LobbyGateway)
     wanted/              Beiträge von „Radish sucht“: anlegen, ändern, löschen, als Dokument lesen; kennt ebenfalls
                          kein anderes Thema der domain
+    notifications/       Hinweise an Spieler: notify legt einen mit Gültigkeitsdauer in der Datenbank ab,
+                         read_notifications entnimmt höchstens 10 und löscht sie. Als JSON höchstens 1024 Byte (Grenze von daphne),
+                         längere lehnt notify ab. Kennt kein anderes Thema der
+                         domain; nur diese Datei kennt die Tabelle, damit die Ablage austauschbar bleibt
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
   news/                  News, ein abgeschlossenes Modul mit eigenen Schichten models/, domain/, interfaces/ (ADR 5):
@@ -267,6 +274,9 @@ Meldung.
 | `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre `interfaces` dazu `HasAdminRole` | drei abgeschlossene Module (ADR 5), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
+| `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
+| außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |
+| `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain, hier auch für `from django.http import …` geprüft |
 
 Eine neue Regel ist eine neue Testmethode in dieser Datei.
 

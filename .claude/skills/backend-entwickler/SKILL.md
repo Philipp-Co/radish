@@ -110,7 +110,7 @@ api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,social,pu
 | `api/domain/<thema>/` | Geschäftslogik: Abläufe, Regeln, Transaktionen, Aufrufe an andere Dienste | `api.models`, Django-ORM; **kein** DRF, kein `django.http` |
 | `api/interfaces/<bereich>/` | `views/`, `serializers/`, `roles/` je Bereich | `api.domain`, `api.models`, `api.interfaces.auth`; **nie** einen anderen Bereich |
 | `api/interfaces/auth/` | Token prüfen (HTTP und WebSocket), Realm-Rolle und Client (`azp`) prüfen | keinen Bereich |
-| `api/<modul>/` (`news`, `impressum`, `datenschutz`, `lizenzen`) | abgeschlossenes Modul mit eigenen Schichten `models/`, `domain/`, `interfaces/` (ADR 5) | `models` und `domain` nur sich selbst und `api.domain.errors`, `interfaces` dazu die Rolle seines Bereichs |
+| `api/<modul>/` (`news`, `impressum`, `datenschutz`, `lizenzen`) | abgeschlossenes Modul mit eigenen Schichten `models/`, `domain/`, `interfaces/` (ADR 5); nur diese vier, neue Module liegen verteilt unter `api/{models,domain,interfaces}/<modul>/` (ADR 6) | `models` und `domain` nur sich selbst und `api.domain.errors`, `interfaces` dazu die Rolle seines Bereichs |
 | `web/` | Frontend, `/config.json`, Wasm-Client und Asset-Manifest ausliefern | `api.domain`, nie `api.interfaces` |
 
 Durchgesetzt wird das, bis auf die Zeile `web`, von den Architekturtests. Sie sind
@@ -360,6 +360,9 @@ Import in der Meldung.
 | `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre `interfaces` dazu `HasAdminRole` | drei abgeschlossene Module (ADR 5), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
+| `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
+| außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |
+| `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain, hier auch für `from django.http import …` geprüft |
 
 Daneben prüft `api/tests/architecture/test_permissions.py`, dass jede DRF-View unter
 `api/client`, `api/admin` und `api/servers` die Rolle ihres Bereichs nennt, dass es unter

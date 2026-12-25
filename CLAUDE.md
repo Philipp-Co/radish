@@ -91,6 +91,10 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   im Header `X-Correlation-Id` an die Instanz-API des game-servers weiter (`django_guid`
   auf beiden Seiten); `register_instance.py` erzeugt je Aufruf eine und schickt sie ans
   Backend.
+- **Hinweise an Spieler:** ein zweiter WebSocket, `ws/notifications/?token=…`, unabhängig vom Spiel. Je Hinweis ein
+  Textframe `{"sender", "created_at", "payload"}`, alle drei Text. Das Backend
+  (`api/interfaces/notifications/views/consumers.py`) löscht ihn beim Zustellen, das Frontend
+  (`core/notification.service.ts`) hält ihn im Speicher. Ändert sich das Format, ändern sich beide.
 - **Keycloak-Adresse:** Das Frontend hat keine im Build. Es lädt `/config.json` vom
   Backend (`backend/web/interfaces/config_view.py`, Issuer aus `RADISH_KEYCLOAK_BASE_URL`) und
   leitet nach Login und Logout an die eigene Origin zurück.

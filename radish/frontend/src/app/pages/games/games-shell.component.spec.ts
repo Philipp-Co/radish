@@ -9,21 +9,22 @@ import { AuthService } from '../../core/auth.service';
 import { GamesShellComponent } from './games-shell.component';
 
 describe('GamesShellComponent', () => {
-  it.each([true, false])('zeigt das Freunde-Panel nur mit der Rolle Player (%s)', async (isPlayer) => {
+  it.each([true, false])('zeigt Freunde-Panel und Hinweise nur mit der Rolle Player (%s)', async (isPlayer) => {
     vi.stubGlobal('localStorage', memoryStorage());
     const api = { getFriends: vi.fn(() => NEVER), getInvitations: vi.fn(() => NEVER), getChats: vi.fn(() => NEVER) };
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: ApiService, useValue: api },
-        { provide: AuthService, useValue: { isPlayer: signal(isPlayer) } },
+        { provide: AuthService, useValue: { isPlayer: signal(isPlayer), getValidAccessToken: async () => null } },
       ],
     });
     const fixture = TestBed.createComponent(GamesShellComponent);
     await fixture.whenStable();
 
-    const panel = (fixture.nativeElement as HTMLElement).querySelector('app-social-panel');
-    expect(panel !== null).toBe(isPlayer);
+    const shell: HTMLElement = fixture.nativeElement;
+    expect(shell.querySelector('app-social-panel') !== null).toBe(isPlayer);
+    expect(shell.querySelector('app-notification-list') !== null).toBe(isPlayer);
     expect(api.getFriends).toHaveBeenCalledTimes(isPlayer ? 1 : 0);
     fixture.destroy();
     vi.unstubAllGlobals();
