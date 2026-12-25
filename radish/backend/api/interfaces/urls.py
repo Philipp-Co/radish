@@ -13,6 +13,8 @@ from api.interfaces.player.views import army_views, client_views, lobby_views, m
 from api.interfaces.public.views import wanted_views
 from api.interfaces.servers.views import server_views
 from api.interfaces.social.views import chat_views, friend_views, ignore_views, invitation_views, search_views
+from api.news.interfaces import admin_views as admin_news_views
+from api.news.interfaces import public_views as public_news_views
 
 app_name = "api"
 
@@ -59,6 +61,7 @@ urlpatterns = [
         name="client-army-detail",
     ),
     path("public/wanted/", wanted_views.WantedPostListView.as_view(), name="public-wanted-list"),
+    path("public/news/", public_news_views.NewsListView.as_view(), name="public-news-list"),
     path("admin/chats/", admin_chat_views.AdminChatView.as_view(), name="admin-chats"),
     path("admin/wanted/", admin_wanted_views.AdminWantedPostListView.as_view(), name="admin-wanted-list"),
     path(
@@ -66,6 +69,8 @@ urlpatterns = [
         admin_wanted_views.AdminWantedPostDetailView.as_view(),
         name="admin-wanted-detail",
     ),
+    path("admin/news/", admin_news_views.AdminNewsListView.as_view(), name="admin-news-list"),
+    path("admin/news/<int:entry_id>/", admin_news_views.AdminNewsDetailView.as_view(), name="admin-news-detail"),
     path("admin/servers/", admin_views.AdminServerListView.as_view(), name="admin-server-list"),
     path(
         "admin/catalog/species/",

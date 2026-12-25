@@ -3,10 +3,11 @@ import { Router } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
 import { CommunitySectionComponent } from './community-section.component';
+import { NewsSectionComponent } from './news-section.component';
 
 @Component({
   selector: 'app-landing',
-  imports: [CommunitySectionComponent],
+  imports: [CommunitySectionComponent, NewsSectionComponent],
   template: `
     <header class="site-topbar">
       <span class="site-topbar-title">radish</span>
@@ -93,6 +94,7 @@ import { CommunitySectionComponent } from './community-section.component';
         <button (click)="primaryAction()">{{ heroLabel() }}</button>
       </section>
 
+      <app-news-section />
       <app-community-section />
     </main>
   `,

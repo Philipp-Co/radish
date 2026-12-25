@@ -48,7 +48,7 @@ describe('GamesListComponent', () => {
     expect(names(el)).toEqual(['Alpha', 'Beta']);
     expect(el.querySelector('li .entry-meta')?.textContent?.trim()).toBe('1000 P · 1/2');
     expect(text(el)).toContain('Seite 1 von 2');
-    expect(button(el, '← Zurueck').disabled).toBe(true);
+    expect(button(el, '← Zurück').disabled).toBe(true);
   });
 
   it('blaettert sofort weiter, ohne auf das Polling zu warten', async () => {

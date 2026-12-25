@@ -64,6 +64,11 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
 - `wanted` („Radish sucht“) ist ebenso abgeschlossen: `api/domain/wanted/` importiert aus `api` nur
   `api.domain.errors` und `api.models.wanted`, und nichts sonst unter `domain/` importiert `wanted`
   (beides Architekturtests). Admin- und Leseseite geben einen Beitrag gleich aus (`posts.post_document`).
+- `news` ist ein abgeschlossenes Modul mit eigenen Schichten (ADR 5): `api/news/{models,domain,interfaces}`,
+  Migrationen in `api/migrations/`. Es importiert aus `api` nur `api.domain.errors` und in `interfaces/`
+  `HasAdminRole`; nur `api/models/__init__.py` und `interfaces/urls.py` importieren es (Architekturtests). URLs und
+  Rechte folgen den Bereichen (`/api/public/news/`, `/api/admin/news/`). Ein weiteres Modul dieser Art muss
+  `docker/backend-migrate/Dockerfile` mitkopieren.
 - Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift
   nur `domain/social/chat.py` zu.
 - Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist

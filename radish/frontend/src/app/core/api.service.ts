@@ -80,17 +80,48 @@ export const CHAT_PAGE_SIZE = 20;
 /** @brief So viele Zeichen darf eine Nachricht haben (models/social/chat_message.py). */
 export const CHAT_TEXT_MAX_LENGTH = 128;
 
-/** @brief Ein Beitrag von "Radish sucht" (domain/wanted/posts.py, WantedPostDocument); der Text ist reiner Text. */
-export interface WantedPost {
+/** @brief Ein Beitrag der Community, wie ihn News und "Radish sucht" gleich liefern; der Text ist reiner Text. */
+export interface Post {
   id: number;
   title: string;
   text: string;
+}
+
+/** @brief Was ein Admin an einem Beitrag der Community eingibt. */
+export type PostInput = Pick<Post, 'title' | 'text'>;
+
+/** @brief Ein Eintrag der News (radish/backend/api/news/domain/entries.py, NewsEntryDocument). */
+export interface NewsEntry extends Post {
+  /** Ab wann Leser den Eintrag sehen, in ISO 8601; liegt bei geplanten Eintraegen in der Zukunft. */
+  published_at: string;
+}
+
+/** @brief Was ein Admin an einem News-Eintrag eingibt (news/interfaces/serializers.py). */
+export type NewsInput = Pick<NewsEntry, 'title' | 'text' | 'published_at'>;
+
+/**
+ * @brief Eine Seite der News, der neueste Eintrag zuerst (news/interfaces/public_views.py, NewsListView).
+ *
+ * page ist die tatsaechlich gelieferte Seite (ab 1): Eine zu grosse korrigiert das Backend auf die letzte.
+ */
+export interface NewsPage {
+  news: NewsEntry[];
+  count: number;
+  page: number;
+  page_size: number;
+}
+
+/** @brief So viele Zeichen darf der Titel eines News-Eintrags haben (news/models/news_entry.py). */
+export const NEWS_TITLE_MAX_LENGTH = 128;
+
+/** @brief So viele Zeichen darf der Text eines News-Eintrags haben (news/models/news_entry.py). */
+export const NEWS_TEXT_MAX_LENGTH = 4096;
+
+/** @brief Ein Beitrag von "Radish sucht" (domain/wanted/posts.py, WantedPostDocument). */
+export interface WantedPost extends Post {
   /** Zeitpunkt des Erstellens in ISO 8601; bleibt beim Aendern gleich. */
   created_at: string;
 }
-
-/** @brief Was ein Admin an einem Beitrag von "Radish sucht" eingibt (AdminWantedPostSerializer). */
-export type WantedPostInput = Pick<WantedPost, 'title' | 'text'>;
 
 /** @brief So viele Zeichen darf der Titel eines Beitrags haben (models/wanted/wanted_post.py). */
 export const WANTED_TITLE_MAX_LENGTH = 128;
@@ -766,6 +797,59 @@ export class ApiService {
   }
 
   /**
+   * @brief Liefert eine Seite der veroeffentlichten News; geht auch ohne Anmeldung (news/interfaces/public_views.py).
+   *
+   * @param page Die gewuenschte Seite ab 1.
+   * @return Die Seite, oder die letzte vorhandene, wenn es die gewuenschte nicht gibt; leer ohne Eintraege.
+   */
+  listNews(page: number): Observable<NewsPage> {
+    return this.http.get<NewsPage>('/api/public/news/', { params: { page } });
+  }
+
+  /**
+   * @brief Liefert eine Seite aller News, auch der geplanten; braucht die Rolle "Radish-Admin"
+   *        (news/interfaces/admin_views.py).
+   *
+   * @param page Die gewuenschte Seite ab 1.
+   * @return Die Seite wie bei listNews; geplante Eintraege stehen zuerst.
+   */
+  listAllNews(page: number): Observable<NewsPage> {
+    return this.http.get<NewsPage>('/api/admin/news/', { params: { page } });
+  }
+
+  /**
+   * @brief Legt einen News-Eintrag an; braucht wie Aendern und Loeschen die Rolle "Radish-Admin"
+   *        (news/interfaces/admin_views.py).
+   *
+   * @param input Titel und Text, beide nicht leer, und das Veroeffentlichungsdatum.
+   * @return Der gespeicherte Eintrag; 400 je Feld, wenn eine Eingabe leer, zu lang oder ungueltig ist.
+   */
+  createNews(input: NewsInput): Observable<NewsEntry> {
+    return this.http.post<NewsEntry>('/api/admin/news/', input);
+  }
+
+  /**
+   * @brief Ersetzt Titel, Text und Veroeffentlichungsdatum eines News-Eintrags.
+   *
+   * @param id Id des Eintrags.
+   * @param input Wie beim Anlegen.
+   * @return Der geaenderte Eintrag; 400 je Feld wie beim Anlegen, 404, wenn es ihn nicht mehr gibt.
+   */
+  updateNews(id: number, input: NewsInput): Observable<NewsEntry> {
+    return this.http.put<NewsEntry>(`/api/admin/news/${id}/`, input);
+  }
+
+  /**
+   * @brief Loescht einen News-Eintrag.
+   *
+   * @param id Id des Eintrags.
+   * @return Nichts; 404, wenn es den Eintrag nicht mehr gibt.
+   */
+  deleteNews(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/admin/news/${id}/`);
+  }
+
+  /**
    * @brief Liefert alle Beitraege von "Radish sucht"; geht auch ohne Anmeldung (wanted_views.py).
    *
    * @return Die Beitraege, der neueste zuerst; leer, wenn es keine gibt.
@@ -780,7 +864,7 @@ export class ApiService {
    * @param input Titel und Text, beide nicht leer.
    * @return Der gespeicherte Beitrag; 400 je Feld, wenn eine Eingabe leer oder zu lang ist.
    */
-  createWantedPost(input: WantedPostInput): Observable<WantedPost> {
+  createWantedPost(input: PostInput): Observable<WantedPost> {
     return this.http.post<WantedPost>('/api/admin/wanted/', input);
   }
 
@@ -791,7 +875,7 @@ export class ApiService {
    * @param input Titel und Text, beide nicht leer.
    * @return Der geaenderte Beitrag; 400 je Feld wie beim Anlegen, 404, wenn es ihn nicht mehr gibt.
    */
-  updateWantedPost(id: number, input: WantedPostInput): Observable<WantedPost> {
+  updateWantedPost(id: number, input: PostInput): Observable<WantedPost> {
     return this.http.put<WantedPost>(`/api/admin/wanted/${id}/`, input);
   }
 

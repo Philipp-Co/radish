@@ -108,6 +108,11 @@ export const routes: Routes = [
         title: 'radish -- Community',
       },
       {
+        path: 'community/news',
+        loadComponent: () => import('./pages/games/community/news/news.component').then((m) => m.NewsComponent),
+        title: 'radish -- News',
+      },
+      {
         path: 'community/radish-sucht',
         loadComponent: () =>
           import('./pages/games/community/wanted/wanted.component').then((m) => m.WantedComponent),

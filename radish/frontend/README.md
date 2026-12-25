@@ -79,8 +79,9 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
   `/api/`-Aufrufe), `ApiService` (Matchmaking-Endpunkte, `listServers()` fuer
   den Adminbereich).
 - `src/app/pages/landing` -- Startseite unter `/`, ohne Anmeldung. Am Ende stehen
-  die Beitraege von "Radish sucht" (`community-section.component.ts`): die drei
-  neuesten, auf Knopfdruck alle; ohne Beitraege fehlt der Abschnitt.
+  die News (`news-section.component.ts`) und darunter die Beitraege von "Radish
+  sucht" (`community-section.component.ts`): jeweils die drei neuesten, auf
+  Knopfdruck alle, die News dann mit Blaettern; ohne Beitraege fehlt der Abschnitt.
 - `src/app/pages/login` -- Login-Seite.
 - `src/app/pages/callback` -- Rueckweg von Keycloak, tauscht den Code gegen
   Tokens.
@@ -130,11 +131,18 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     Entitaet, in so vielen Slots je Klasse, wie ihr Entitaetsprofil
     vorsieht.
   - `community/` -- der Community-Bereich: Kacheln zu seinen Seiten.
+  - `community/news/` -- die News unter `/games/community/news`, seitenweise zu
+    20 (`api/public/news/`, geht auch ohne Token). Beim Blaettern ersetzt die neu
+    geladene Seite die alte, gemerkt wird nichts. Mit der Rolle "Radish-Admin"
+    lassen sich Eintraege hier anlegen, aendern und nach Rueckfrage loeschen
+    (`api/admin/news/`). Admins sehen auch geplante Eintraege: Liegt das
+    Veroeffentlichungsdatum in der Zukunft, sehen Leser sie erst ab dann
+    (`publish-date.ts` rechnet zwischen Formularfeld und API um).
   - `community/wanted/` -- "Radish sucht" unter `/games/community/radish-sucht`:
     alle Beitraege, der neueste zuerst (`api/public/wanted/`, geht auch ohne
-    Token). Den einzelnen Beitrag zeigt `shared/wanted-post/`. Mit der Rolle
+    Token). Den einzelnen Beitrag zeigt hier wie bei den News `shared/post-card/`. Mit der Rolle
     "Radish-Admin" lassen sich Beitraege hier anlegen, aendern und nach
-    Rueckfrage loeschen (`api/admin/wanted/`, `wanted-post-form.component.ts`).
+    Rueckfrage loeschen (`api/admin/wanted/`, Formular wie bei den News `shared/post-form/`).
   - `admin/` -- nur sichtbar/erreichbar mit der Keycloak-Realm-Rolle
     "Radish-Admin", mit Unternavigation (`admin-shell.component.ts`):
     - `/games/admin/servers` -- listet die angemeldeten Game-Server auf

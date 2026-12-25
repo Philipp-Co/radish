@@ -42,6 +42,9 @@ api/
                          kein anderes Thema der domain
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
+  news/                  News, ein abgeschlossenes Modul mit eigenen Schichten models/, domain/, interfaces/ (ADR 5):
+                         GET public/news/ liefert die veröffentlichten seitenweise zu 20; admin/news/ pflegt
+                         alle, auch geplante (published_at in der Zukunft)
   models/                Datenbankmodelle, eine Datei je Model
   migrations/            Migrationen (generiert)
   management/            seed-Kommando (der Dump der Kataloge liegt als seed.sql in der Repo-Wurzel)
@@ -252,6 +255,9 @@ Meldung.
 | `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
 | `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
 | kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
+| `news` importiert aus `api` nur sich selbst und `domain.errors`, `news.interfaces` dazu `HasAdminRole` | die News sind ein abgeschlossenes Modul mit eigenen Schichten (ADR 5) |
+| nur `api.models` und `interfaces.urls` importieren `news` | dieselbe Grenze von der anderen Seite |
+| in `news` gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 
 Eine neue Regel ist eine neue Testmethode in dieser Datei.
 
