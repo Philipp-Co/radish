@@ -560,8 +560,8 @@ Was in einer neuen Datenbank stehen soll, liegt als SQL-Dump in
 `seed.sql` in der Wurzel des Repositorys (`pg_dump
 --data-only`, nur Daten, kein Schema): nur die Kataloge, die ein Admin pflegt,
 also Spezies, Einheitentypen mit ihren Profilen, Waffen, Ausrüstung, Gelände mit
-seinen Bildern, die Einheitenbilder, die Effekte (die PNGs als `bytea`) und die
-Karten mit ihren Feldern. Benutzer, Spieler, Armeen,
+seinen Bildern, die Einheitenbilder, die Effekte (die PNGs als `bytea`), die
+Karten mit ihren Feldern und die Lizenzen der Seite `/lizenzen`. Benutzer, Spieler, Armeen,
 Spiele und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
 Das Schema kommt weiter aus den Migrationen.
 

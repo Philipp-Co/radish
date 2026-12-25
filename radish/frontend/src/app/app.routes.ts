@@ -302,17 +302,17 @@ export const routes: Routes = [
     children: [
       {
         path: 'impressum',
-        loadComponent: () => import('./pages/legal/impressum.component').then((m) => m.ImpressumComponent),
+        loadComponent: () => import('./pages/impressum/impressum.component').then((m) => m.ImpressumComponent),
         title: 'radish -- Impressum',
       },
       {
         path: 'datenschutz',
-        loadComponent: () => import('./pages/legal/datenschutz.component').then((m) => m.DatenschutzComponent),
+        loadComponent: () => import('./pages/datenschutz/datenschutz.component').then((m) => m.DatenschutzComponent),
         title: 'radish -- Datenschutz',
       },
       {
         path: 'lizenzen',
-        loadComponent: () => import('./pages/legal/lizenzen.component').then((m) => m.LizenzenComponent),
+        loadComponent: () => import('./pages/lizenzen/lizenzen.component').then((m) => m.LizenzenComponent),
         title: 'radish -- Lizenzen',
       },
     ],

@@ -1,5 +1,9 @@
 from django.urls import path
 
+from api.datenschutz.interfaces import admin_views as admin_datenschutz_views
+from api.datenschutz.interfaces import public_views as public_datenschutz_views
+from api.impressum.interfaces import admin_views as admin_impressum_views
+from api.impressum.interfaces import public_views as public_impressum_views
 from api.interfaces.admin.views import (
     admin_chat_views,
     admin_effect_views,
@@ -13,6 +17,8 @@ from api.interfaces.player.views import army_views, client_views, lobby_views, m
 from api.interfaces.public.views import wanted_views
 from api.interfaces.servers.views import server_views
 from api.interfaces.social.views import chat_views, friend_views, ignore_views, invitation_views, search_views
+from api.lizenzen.interfaces import admin_views as admin_lizenzen_views
+from api.lizenzen.interfaces import public_views as public_lizenzen_views
 from api.news.interfaces import admin_views as admin_news_views
 from api.news.interfaces import public_views as public_news_views
 
@@ -62,6 +68,9 @@ urlpatterns = [
     ),
     path("public/wanted/", wanted_views.WantedPostListView.as_view(), name="public-wanted-list"),
     path("public/news/", public_news_views.NewsListView.as_view(), name="public-news-list"),
+    path("public/impressum/", public_impressum_views.ImpressumView.as_view(), name="public-impressum"),
+    path("public/datenschutz/", public_datenschutz_views.DatenschutzView.as_view(), name="public-datenschutz"),
+    path("public/lizenzen/", public_lizenzen_views.LicenseListView.as_view(), name="public-lizenzen-list"),
     path("admin/chats/", admin_chat_views.AdminChatView.as_view(), name="admin-chats"),
     path("admin/wanted/", admin_wanted_views.AdminWantedPostListView.as_view(), name="admin-wanted-list"),
     path(
@@ -71,6 +80,14 @@ urlpatterns = [
     ),
     path("admin/news/", admin_news_views.AdminNewsListView.as_view(), name="admin-news-list"),
     path("admin/news/<int:entry_id>/", admin_news_views.AdminNewsDetailView.as_view(), name="admin-news-detail"),
+    path("admin/impressum/", admin_impressum_views.AdminImpressumView.as_view(), name="admin-impressum"),
+    path("admin/datenschutz/", admin_datenschutz_views.AdminDatenschutzView.as_view(), name="admin-datenschutz"),
+    path("admin/lizenzen/", admin_lizenzen_views.AdminLicenseListView.as_view(), name="admin-lizenzen-list"),
+    path(
+        "admin/lizenzen/<int:license_id>/",
+        admin_lizenzen_views.AdminLicenseDetailView.as_view(),
+        name="admin-lizenzen-detail",
+    ),
     path("admin/servers/", admin_views.AdminServerListView.as_view(), name="admin-server-list"),
     path(
         "admin/catalog/species/",

@@ -40,6 +40,12 @@ COPY radish/backend/api/models/ /app/api/models/
 # Module mit eigenen Schichten (ADR 5): nur ihre Modelle, api/models/ importiert sie.
 COPY radish/backend/api/news/__init__.py /app/api/news/
 COPY radish/backend/api/news/models/ /app/api/news/models/
+COPY radish/backend/api/impressum/__init__.py /app/api/impressum/
+COPY radish/backend/api/impressum/models/ /app/api/impressum/models/
+COPY radish/backend/api/datenschutz/__init__.py /app/api/datenschutz/
+COPY radish/backend/api/datenschutz/models/ /app/api/datenschutz/models/
+COPY radish/backend/api/lizenzen/__init__.py /app/api/lizenzen/
+COPY radish/backend/api/lizenzen/models/ /app/api/lizenzen/models/
 COPY radish/backend/api/migrations/ /app/api/migrations/
 COPY docker/backend-migrate/entrypoint.sh /entrypoint.sh
 # Nicht als root; der Migrator schreibt nichts ins Dateisystem. COPY

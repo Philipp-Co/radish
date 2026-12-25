@@ -497,6 +497,18 @@ Unter `https://<RADISH_HOST>/` mit `radish-admin` und dem `RADISH_ADMIN_PASSWORD
 Adminbereich, spielen kann dieses Konto nicht (keine Rolle „Player“). Spieler
 registrieren sich auf der Login-Seite selbst. Testkonten gibt es auf dem Server nicht.
 
+### Impressum, Datenschutz und Lizenzen ausfüllen
+
+Als `radish-admin` angemeldet lassen sich die Seiten direkt ändern (Links in der Fußzeile).
+Das ist einmal nötig, auch nach dem Aktualisieren eines Servers, der diese Seiten noch mit
+festem Inhalt hatte:
+
+- **`/impressum`:** Alle Werte sind anfangs leer.
+- **`/datenschutz`:** Name und E-Mail des Datenschutzbeauftragten sind anfangs leer. Die übrigen
+  Texte stehen im Frontend.
+- **`/lizenzen`:** Die Liste kommt mit den Startdaten. Auf einem Server, der schon läuft, ist sie
+  leer: Dort jeden Eintrag von Hand hinzufügen, ebenso später jede neue Bibliothek oder Schrift.
+
 ## Keycloak-Admin-Konsole
 
 Nur über einen SSH-Tunnel, vom eigenen Rechner:

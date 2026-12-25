@@ -45,6 +45,12 @@ api/
   news/                  News, ein abgeschlossenes Modul mit eigenen Schichten models/, domain/, interfaces/ (ADR 5):
                          GET public/news/ liefert die veröffentlichten seitenweise zu 20; admin/news/ pflegt
                          alle, auch geplante (published_at in der Zukunft)
+  impressum/             Die Werte des Impressums (eine Zeile), ein Modul wie news/: GET public/impressum/,
+                         PATCH admin/impressum/ ändert nur die genannten Felder
+  datenschutz/           Ebenso für die Datenschutzseite, bisher nur Name und E-Mail des Datenschutzbeauftragten;
+                         die Texte stehen im Frontend
+  lizenzen/              Die Liste der Lizenzen, ein Modul wie news/: GET public/lizenzen/, POST admin/lizenzen/,
+                         DELETE admin/lizenzen/<id>/; ihre Tabelle gehört zu den Startdaten
   models/                Datenbankmodelle, eine Datei je Model
   migrations/            Migrationen (generiert)
   management/            seed-Kommando (der Dump der Kataloge liegt als seed.sql in der Repo-Wurzel)
@@ -258,6 +264,9 @@ Meldung.
 | `news` importiert aus `api` nur sich selbst und `domain.errors`, `news.interfaces` dazu `HasAdminRole` | die News sind ein abgeschlossenes Modul mit eigenen Schichten (ADR 5) |
 | nur `api.models` und `interfaces.urls` importieren `news` | dieselbe Grenze von der anderen Seite |
 | in `news` gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
+| `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre `interfaces` dazu `HasAdminRole` | drei abgeschlossene Module (ADR 5), die auch einander nicht kennen |
+| nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
+| in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 
 Eine neue Regel ist eine neue Testmethode in dieser Datei.
 

@@ -1,16 +1,19 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { DataProtectionOfficerComponent } from './data-protection-officer.component';
+
 /**
  * @brief Seite "Datenschutz" unter "/datenschutz", ohne Anmeldung erreichbar.
  *
  * Beispiel einer Datenschutzerklaerung, angelehnt an das, was radish tut (Server-Logs,
  * Anmeldung ueber Keycloak, Token im sessionStorage, selbst gehostete Schriften); offene
- * Werte stehen in eckigen Klammern. Die echte Erklaerung liefern die Zustaendigen.
+ * Werte stehen in eckigen Klammern. Die echte Erklaerung liefern die Zustaendigen. Nur Name und E-Mail
+ * des Datenschutzbeauftragten kommen vom Backend (DataProtectionOfficerComponent).
  */
 @Component({
   selector: 'app-datenschutz',
-  imports: [RouterLink],
+  imports: [DataProtectionOfficerComponent, RouterLink],
   template: `
     <h1>Daten&shy;schutz</h1>
     <p class="muted">Beispielinhalt – noch keine gültigen Angaben.</p>
@@ -23,13 +26,7 @@ import { RouterLink } from '@angular/router';
       </p>
     </article>
 
-    <article class="card text-card">
-      <h2>Datenschutzbeauftragter</h2>
-      <p>
-        [Name des Datenschutzbeauftragten]<br />
-        E-Mail: <a href="mailto:datenschutz@example.com">datenschutz&#64;example.com</a>
-      </p>
-    </article>
+    <app-data-protection-officer />
 
     <article class="card text-card">
       <h2>Aufruf der Website</h2>

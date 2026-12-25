@@ -82,6 +82,13 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
   die News (`news-section.component.ts`) und darunter die Beitraege von "Radish
   sucht" (`community-section.component.ts`): jeweils die drei neuesten, auf
   Knopfdruck alle, die News dann mit Blaettern; ohne Beitraege fehlt der Abschnitt.
+- `src/app/pages/impressum`, `datenschutz`, `lizenzen` -- die Rechtsseiten, ohne
+  Anmeldung, im Rahmen `pages/legal/legal-shell.component.ts`. Die Werte kommen vom
+  Backend (`api/public/impressum/`, `.../datenschutz/`, `.../lizenzen/`) und sind vor dem
+  ersten Speichern leer. Mit der Rolle "Radish-Admin" stehen sie in Eingabefeldern, je
+  Kachel gespeichert (`api/admin/...`); Lizenzen lassen sich hinzufuegen und nach
+  Rueckfrage entfernen. Ueberschriften und Felder stehen im Code, im Datenschutz auch
+  alle Texte ausser Name und E-Mail des Datenschutzbeauftragten.
 - `src/app/pages/login` -- Login-Seite.
 - `src/app/pages/callback` -- Rueckweg von Keycloak, tauscht den Code gegen
   Tokens.

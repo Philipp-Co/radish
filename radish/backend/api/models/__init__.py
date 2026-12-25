@@ -137,6 +137,16 @@ from api.models import wanted
 
 from api.news import models as news
 
+# ---------------------------------------------------------------------------
+# Impressum, Datenschutz und Lizenzen
+#
+# Drei weitere Module dieser Art, je mit eigener Tabelle.
+# ---------------------------------------------------------------------------
+
+from api.impressum import models as impressum
+from api.datenschutz import models as datenschutz
+from api.lizenzen import models as lizenzen
+
 __all__ = [
     "GameServer",
     "Player",
@@ -194,4 +204,7 @@ __all__ = [
     "social",
     "wanted",
     "news",
+    "impressum",
+    "datenschutz",
+    "lizenzen",
 ]

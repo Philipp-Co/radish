@@ -69,6 +69,10 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
   `HasAdminRole`; nur `api/models/__init__.py` und `interfaces/urls.py` importieren es (Architekturtests). URLs und
   Rechte folgen den Bereichen (`/api/public/news/`, `/api/admin/news/`). Ein weiteres Modul dieser Art muss
   `docker/backend-migrate/Dockerfile` mitkopieren.
+- `impressum`, `datenschutz` und `lizenzen` sind drei Module derselben Bauart, die auch einander nicht kennen
+  (Architekturtests); ähnlicher Code bleibt deshalb doppelt. `impressum` und `datenschutz` haben höchstens eine Zeile
+  (Id 1), nie Gespeichertes ist leer, `PATCH` ändert nur die genannten Felder. `lizenzen_license` steht in den Startdaten
+  (`scripts/db-dump-seed.sh`).
 - Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift
   nur `domain/social/chat.py` zu.
 - Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist
