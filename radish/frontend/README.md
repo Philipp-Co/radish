@@ -121,8 +121,10 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
   - `social/` -- keine Unterseite, sondern das einklappbare Freunde-Panel unten
     rechts auf allen Seiten unter `/games`, nur mit der Rolle "Player": Spieler
     suchen (ganzer Name), Freundschaften, Ignorieren, Einladungen und Chat. Den
-    Zustand haelt `core/social.service.ts` und fragt ihn alle 10s ab, ein offenes
-    Gespraech alle 3s. Einladen und Annehmen fuehren in die Lobby. Welche
+    Zustand haelt `core/social.service.ts`: Es laedt ihn neu, sobald ein Hinweis
+    von `social.…` eintrifft und nach jedem Verbinden, dazu alle 60s, weil nicht
+    jede Aenderung einen Hinweis ausloest. Ein offenes Gespraech laedt ebenso.
+    Einladen und Annehmen fuehren in die Lobby. Welche
     Nachrichten schon gesehen sind, merkt sich der Browser (`localStorage`), also
     je Geraet.
   - `notifications/` -- keine Unterseite, sondern die Hinweise an den Spieler als

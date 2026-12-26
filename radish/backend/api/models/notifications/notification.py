@@ -4,7 +4,7 @@ from django.db import models
 class Notification(models.Model):
     """Ein Hinweis, der auf seine Zustellung wartet; zugestellte und abgelaufene werden geloescht."""
 
-    # Anzeigetext des Absenders, keine Id: das Modul koennte sie nicht aufloesen.
+    # Das verschickende Subsystem, z.B. "social.chat", nie ein Spieler (ADR 7).
     sender = models.TextField()
     # Fasst eine Player.id, bewusst ohne Fremdschluessel: das Modul kennt kein
     # anderes Subsystem.

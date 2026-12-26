@@ -28,8 +28,9 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   die Realm-Rollen aus dem Token), `authGuard`/`adminGuard`, `authInterceptor` (Bearer an
   `/api/`), `ApiService`, `GameSocketService` (WebSocket `/ws/echo/`),
   `socketUrl()` in `socket-url.ts` (Adresse eines WebSockets samt Token),
-  `NotificationService` (Hinweise über `/ws/notifications/`, höchstens 20 im Speicher, verbindet selbst neu),
-  `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels), `poll()` in
+  `NotificationService` (Hinweise über `/ws/notifications/`, höchstens 20 im Speicher, verbindet selbst neu;
+  `connected` und `arrived` melden Verbindung und Hinweis an andere Services),
+  `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels, lädt bei Hinweisen von `social.…` nach), `poll()` in
   `polling.ts` (Abfragen im Takt; neue Stellen nutzen das statt eigenem `interval`),
   `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
   Keycloak-Adresse, lädt `main.ts` vor dem Start; in Tests über `src/test-providers.ts`).

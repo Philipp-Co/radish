@@ -92,7 +92,8 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   auf beiden Seiten); `register_instance.py` erzeugt je Aufruf eine und schickt sie ans
   Backend.
 - **Hinweise an Spieler:** ein zweiter WebSocket, `ws/notifications/?token=…`, unabhängig vom Spiel. Je Hinweis ein
-  Textframe `{"sender", "created_at", "payload"}`, alle drei Text. Das Backend
+  Textframe `{"sender", "created_at", "payload"}`, alle drei Text. `sender` ist das verschickende Subsystem, z.B. `social.chat`, nie
+  ein Spieler; wer was getan hat, steht im `payload` (ADR 7). Das Backend
   (`api/interfaces/notifications/views/consumers.py`) löscht ihn beim Zustellen, das Frontend
   (`core/notification.service.ts`) hält ihn im Speicher. Ändert sich das Format, ändern sich beide.
 - **Keycloak-Adresse:** Das Frontend hat keine im Build. Es lädt `/config.json` vom

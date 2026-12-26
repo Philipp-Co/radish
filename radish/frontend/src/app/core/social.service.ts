@@ -1,12 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, Subject, Subscription, forkJoin, startWith, switchMap } from 'rxjs';
+import { Observable, Subject, Subscription, auditTime, filter, forkJoin, merge, startWith, switchMap } from 'rxjs';
 
 import { apiErrorMessage } from './api-error';
 import { ApiService, Chat, FriendLists, PlayerIdentity } from './api.service';
+import { NotificationService } from './notification.service';
 import { poll } from './polling';
 
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = 60_000;
+
+const NEWS_BUNDLE_MS = 500;
+
+const SOCIAL_SENDER_PREFIX = 'social.';
 
 const SEEN_KEY = 'radish.social.seen';
 
@@ -30,13 +35,16 @@ export function hasNews(chat: Chat, seen: SeenMessages): boolean {
 /**
  * @brief Freunde, Einladungen und Gespraeche des angemeldeten Spielers.
  *
- * Fragt sie zwischen start() und stop() im Takt ab und fuehrt die Aktionen des
- * Freunde-Panels aus. Welche Nachrichten gesehen sind, merkt sich nur dieser
- * Browser (localStorage).
+ * Laedt sie zwischen start() und stop(), sobald ein Hinweis von social eintrifft
+ * (NotificationService), und fuehrt die Aktionen des Freunde-Panels aus. Nicht jede
+ * Aenderung loest einen Hinweis aus, etwa eine abgelehnte Anfrage; deshalb fragt der
+ * Service zusaetzlich in langem Takt ab. Welche Nachrichten gesehen sind, merkt sich
+ * nur dieser Browser (localStorage).
  */
 @Injectable({ providedIn: 'root' })
 export class SocialService {
   private readonly api = inject(ApiService);
+  private readonly notifications = inject(NotificationService);
   private readonly refreshes = new Subject<void>();
   private readonly seen = signal<SeenMessages>(loadSeen());
   private subscription: Subscription | null = null;
@@ -64,10 +72,20 @@ export class SocialService {
     () => this.invitations().length + this.friends().incoming.length + this.newsFrom().size,
   );
 
-  /** @brief Beginnt die Abfrage; ein zweiter Aufruf ohne stop() ersetzt die erste. */
+  /**
+   * @brief Meldet, dass es Neues geben kann: ein Hinweis von social ist da oder die Verbindung steht wieder.
+   *
+   * Mehrere Anlaesse kurz nacheinander ergeben eine Meldung.
+   */
+  readonly possibleNews: Observable<unknown> = merge(
+    this.notifications.connected,
+    this.notifications.arrived.pipe(filter((message) => message.sender.startsWith(SOCIAL_SENDER_PREFIX))),
+  ).pipe(auditTime(NEWS_BUNDLE_MS));
+
+  /** @brief Laedt sofort und beginnt die Abfrage; ein zweiter Aufruf ohne stop() ersetzt die erste. */
   start(): void {
     this.stop();
-    this.subscription = this.refreshes
+    this.subscription = merge(this.refreshes, this.possibleNews)
       .pipe(
         startWith(undefined),
         switchMap(() => poll(POLL_INTERVAL_MS, () => this.load())),

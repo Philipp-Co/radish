@@ -9,6 +9,7 @@ class FakeSocket {
   static opened: FakeSocket[] = [];
 
   readyState = 1;
+  onopen: ((event: object) => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: ((event: { wasClean: boolean; code: number }) => void) | null = null;
 
@@ -101,6 +102,21 @@ describe('NotificationService', () => {
     expect(FakeSocket.opened[1].url).toContain('token=neues-token');
     FakeSocket.opened[1].deliver('nachher');
     expect(payloads()).toEqual(['nachher', 'vorher']);
+  });
+
+  it('meldet jede geoeffnete Verbindung und jeden Hinweis', async () => {
+    const reports: string[] = [];
+    service.connected.subscribe(() => reports.push('verbunden'));
+    service.arrived.subscribe((message) => reports.push(message.payload));
+
+    const first = await connected();
+    first.onopen!({});
+    first.deliver('eins');
+    first.drop(false);
+    await vi.advanceTimersByTimeAsync(RECONNECT_DELAY_MS);
+    FakeSocket.opened[1].onopen!({});
+
+    expect(reports).toEqual(['verbunden', 'eins', 'verbunden']);
   });
 
   it('versucht es ohne Token spaeter wieder', async () => {

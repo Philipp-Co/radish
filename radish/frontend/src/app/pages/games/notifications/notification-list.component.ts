@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 
 import { NotificationService } from '../../../core/notification.service';
+import { notificationTitle } from './notification-title';
 
 const MAX_VISIBLE = 3;
 
@@ -21,10 +22,10 @@ const MAX_VISIBLE = 3;
       @for (notification of visible(); track notification.id) {
         <article class="card notification">
           <div class="list-header">
-            <h2>{{ notification.sender }}</h2>
+            <h2>{{ notification.title }}</h2>
             <button
               type="button"
-              [attr.aria-label]="'Hinweis von ' + notification.sender + ' schließen'"
+              [attr.aria-label]="'Hinweis schließen: ' + notification.payload"
               (click)="service.dismiss(notification.id)"
             >
               Schließen
@@ -117,7 +118,12 @@ const MAX_VISIBLE = 3;
 export class NotificationListComponent implements OnInit, OnDestroy {
   protected readonly service = inject(NotificationService);
 
-  protected readonly visible = computed(() => this.service.notifications().slice(0, MAX_VISIBLE));
+  protected readonly visible = computed(() =>
+    this.service
+      .notifications()
+      .slice(0, MAX_VISIBLE)
+      .map((notification) => ({ ...notification, title: notificationTitle(notification.sender) })),
+  );
   protected readonly hiddenCount = computed(() => this.service.notifications().length - this.visible().length);
 
   ngOnInit(): void {

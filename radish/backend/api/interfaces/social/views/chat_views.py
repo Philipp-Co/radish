@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import TypedDict
 
+from django.db import transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -11,6 +12,7 @@ from api.domain.social import chat
 from api.interfaces.player.roles.has_player_role import HasPlayerRole
 from api.interfaces.player.views.request_player import request_player
 from api.interfaces.social.identities import PlayerIdentity, identities, user_id_of
+from api.interfaces.social.notices import notify_chat_message
 from api.interfaces.social.serializers.chat_message_serializer import ChatMessageSerializer
 from api.interfaces.social.serializers.chat_page_serializer import ChatPageSerializer
 from api.models import Player
@@ -54,7 +56,8 @@ class ChatView(APIView):
     """
     Das Gespraech mit einem Spieler. GET: hoechstens 20 Nachrichten, die neueste
     zuerst, aeltere mit "?before=" (social.chat.messages_between); das Frontend
-    pollt das. POST: eine Nachricht senden (social.chat.send).
+    pollt das. POST: eine Nachricht senden (social.chat.send)
+    und den Empfaenger darauf hinweisen.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
@@ -70,9 +73,12 @@ class ChatView(APIView):
     def post(self, request: Request, identifier: str) -> Response:
         serializer: ChatMessageSerializer = ChatMessageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user_id: int = request_player(request).id
-        message: ChatMessage = chat.send(user_id, user_id_of(identifier), serializer.validated_data["text"])
-        return Response(_document(message, identities([user_id])), status=status.HTTP_201_CREATED)
+        player: Player = request_player(request)
+        recipient_id: int = user_id_of(identifier)
+        with transaction.atomic():
+            message: ChatMessage = chat.send(player.id, recipient_id, serializer.validated_data["text"])
+            notify_chat_message(player, recipient_id)
+        return Response(_document(message, identities([player.id])), status=status.HTTP_201_CREATED)
 
 
 def _before(request: Request) -> int | None:

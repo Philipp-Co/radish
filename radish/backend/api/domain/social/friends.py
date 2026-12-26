@@ -22,6 +22,14 @@ class FriendshipStatus(StrEnum):
 
 
 @dataclass
+class BefriendResult:
+    """Ergebnis von befriend; "changed" ist False, wenn Anfrage oder Freundschaft schon bestand."""
+
+    status: FriendshipStatus
+    changed: bool
+
+
+@dataclass
 class FriendLists:
     """Die Ids der anderen, nach ihrer Beziehung zu einem User: Freunde, Anfragen an ihn und von ihm, Ignorierte."""
 
@@ -35,7 +43,7 @@ class FriendLists:
         return [*self.friends, *self.incoming, *self.outgoing, *self.ignored]
 
 
-def befriend(user_id: int, other_id: int) -> FriendshipStatus:
+def befriend(user_id: int, other_id: int) -> BefriendResult:
     """Fragt eine Freundschaft an oder bestaetigt die Anfrage des anderen.
 
     Laesst sich wiederholen, ohne dass sich etwas aendert.
@@ -46,7 +54,7 @@ def befriend(user_id: int, other_id: int) -> FriendshipStatus:
 
     Returns:
         FRIENDS, wenn die Gegenanfrage vorlag oder beide schon Freunde sind,
-        sonst REQUESTED.
+        sonst REQUESTED; dazu, ob dieser Aufruf etwas geaendert hat.
 
     Raises:
         Invalid: Das Ziel ist man selbst.
@@ -58,13 +66,14 @@ def befriend(user_id: int, other_id: int) -> FriendshipStatus:
         lock_pair(user_id, other_id)
         check_reachable(user_id, other_id)
         if Relationship.objects.filter(user_id=user_id, other_id=other_id).exists():
-            return FriendshipStatus.FRIENDS
+            return BefriendResult(FriendshipStatus.FRIENDS, changed=False)
         _check_room_for_friend(user_id, other_id)
         if FriendRequest.objects.filter(sender_id=other_id, recipient_id=user_id).exists():
             _confirm(user_id, other_id)
-            return FriendshipStatus.FRIENDS
-        FriendRequest.objects.get_or_create(sender_id=user_id, recipient_id=other_id)
-        return FriendshipStatus.REQUESTED
+            return BefriendResult(FriendshipStatus.FRIENDS, changed=True)
+        created: bool
+        _, created = FriendRequest.objects.get_or_create(sender_id=user_id, recipient_id=other_id)
+        return BefriendResult(FriendshipStatus.REQUESTED, changed=created)
 
 
 def end_friendship(user_id: int, other_id: int) -> None:

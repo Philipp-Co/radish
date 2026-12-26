@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import type { MockInstance } from 'vitest';
 
 import { gameDetail } from '../../../../testing/games';
 import { chat, chatMessage, friendLists, memoryStorage, player } from '../../../../testing/social';
 import { ApiService } from '../../../core/api.service';
+import { NotificationMessage, NotificationService } from '../../../core/notification.service';
 import { SocialPanelComponent } from './social-panel.component';
 
 type ApiMethod =
@@ -20,11 +21,18 @@ const page = (newest: number, count: number) =>
 describe('SocialPanelComponent', () => {
   let api: Record<ApiMethod, ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<SocialPanelComponent>;
+  let arrived: Subject<NotificationMessage>;
   let navigate: MockInstance<Router['navigate']>;
   let el: HTMLElement;
 
   async function open(): Promise<void> {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ApiService, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: ApiService, useValue: api },
+        { provide: NotificationService, useValue: { connected: NEVER, arrived } },
+      ],
+    });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(SocialPanelComponent);
     el = fixture.nativeElement as HTMLElement;
@@ -55,6 +63,7 @@ describe('SocialPanelComponent', () => {
   }
 
   beforeEach(() => {
+    arrived = new Subject();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     vi.stubGlobal('localStorage', memoryStorage());
     const done = () => vi.fn(() => of(undefined));
@@ -237,8 +246,16 @@ describe('SocialPanelComponent', () => {
     it('holt die Luecke, wenn zwischen zwei Abfragen mehr als eine Seite dazukam', async () => {
       await openChat();
       api.getMessages.mockImplementation((_id: string, before?: number) => of(before ? page(11, 11) : page(31, 20)));
-      await tick(3000);
+      await tick(60_000);
       expect(texts().length).toBe(31);
+    });
+
+    it('zeigt eine neue Nachricht, sobald ein Hinweis von social eintrifft', async () => {
+      await openChat();
+      api.getMessages.mockReturnValue(of([chatMessage(3, 'bert')]));
+      arrived.next({ sender: 'social.chat', created_at: '2026-12-26T10:15:00+00:00', payload: 'Text' });
+      await tick(500);
+      expect(texts()).toEqual(['Text 1', 'Text 2', 'Text 3']);
     });
 
     it('entfernt und ignoriert erst nach Rueckfrage', async () => {
