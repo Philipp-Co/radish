@@ -1016,6 +1016,16 @@ export class ApiService {
     return this.http.get<ForumThreadPage>(`/api/forum/topics/${topicId}/threads/`, { params });
   }
 
+  /**
+   * @brief Liefert die drei neuesten offenen Threads aus allen Topics samt Inhalt, der neueste zuerst
+   *        (interfaces/forum/views/thread_views.py, NewestThreadsView).
+   *
+   * @return Hoechstens drei Threads, leer ohne offene; 403 ohne Zugang zum Forum (AuthService.canUseForum).
+   */
+  listNewestForumThreads(): Observable<ForumThread[]> {
+    return this.http.get<{ threads: ForumThread[] }>('/api/forum/threads/newest/').pipe(map(({ threads }) => threads));
+  }
+
   /** @brief Liefert einen Thread samt Inhalt, ohne seine Posts; 404, wenn es ihn nicht gibt. */
   getForumThread(id: number): Observable<ForumThread> {
     return this.http.get<ForumThread>(`/api/forum/threads/${id}/`);

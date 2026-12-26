@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, of, throwError } from 'rxjs';
 
 import { newsEntry, newsPage } from '../../../../../testing/news';
@@ -297,5 +299,29 @@ describe('NewsComponent', () => {
       expect(page.querySelector('app-post-card .error')!.textContent).toBe('Diesen News-Eintrag gibt es nicht.');
       expect(titles()).toEqual(['News 21', 'News 20']);
     });
+  });
+
+  it('rollt nur nach dem ersten Laden zum verlinkten Eintrag', async () => {
+    const scrolledTo: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTo.push(this.id);
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'news', component: NewsComponent }]),
+        { provide: ApiService, useValue: api },
+        { provide: AuthService, useValue: { isAdmin: signal(false) } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/news#news-20');
+    await harness.fixture.whenStable();
+    expect(scrolledTo).toEqual(['news-20']);
+
+    Array.from(harness.fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((candidate) => candidate.textContent!.trim() === 'Weiter →')!
+      .click();
+    await harness.fixture.whenStable();
+
+    expect(scrolledTo).toEqual(['news-20', '']);
   });
 });

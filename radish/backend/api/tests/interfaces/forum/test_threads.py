@@ -28,6 +28,13 @@ class ThreadApiTests(ForumTestCase):
             listed, {"threads": [{**summary, "is_author": False}], "count": 1, "page": 1, "page_size": 20}
         )
 
+    def test_neueste_threads_liefern_auch_den_inhalt(self) -> None:
+        url: str = self.create_thread(self.anna)
+
+        newest: dict[str, object] = self.bert.get("/api/forum/threads/newest/").json()
+
+        self.assertEqual(newest, {"threads": [self.bert.get(url).json()]})
+
     def test_geschlossene_threads_nur_auf_nachfrage(self) -> None:
         url: str = self.create_thread(self.anna)
         thread_id: int = self.anna.get(url).json()["id"]

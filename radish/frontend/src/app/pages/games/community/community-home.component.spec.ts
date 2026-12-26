@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 
 import { forumThread, forumTopic, postPage, threadPage } from '../../../../testing/forum';
+import { newsPage } from '../../../../testing/news';
 import { routes } from '../../../app.routes';
 import { ApiService } from '../../../core/api.service';
 import { AuthService } from '../../../core/auth.service';
@@ -38,6 +39,8 @@ describe('CommunityHomeComponent', () => {
     };
     const api = {
       getCurrentGame: () => of({ game: null }),
+      listNews: () => of(newsPage([])),
+      listNewestForumThreads: () => of([]),
       listWantedPosts: () => of([]),
       listForumTopics: () => of([forumTopic(1)]),
       getForumTopic: () => of(forumTopic(1)),

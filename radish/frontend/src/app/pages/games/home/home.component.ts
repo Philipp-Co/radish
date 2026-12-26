@@ -3,51 +3,8 @@ import { RouterLink } from '@angular/router';
 
 import { ApiService, GameDetail } from '../../../core/api.service';
 import { AuthService } from '../../../core/auth.service';
-
-interface HubTile {
-  link: string;
-  title: string;
-  description: string;
-}
-
-const TILES: HubTile[] = [
-  {
-    link: '/games/current',
-    title: 'Aktuelles Spiel',
-    description: 'Zurueck ins eigene laufende Spiel.',
-  },
-  {
-    link: '/games/list',
-    title: 'Laufende Spiele',
-    description: 'Offene Partien im Ueberblick -- und dort einer beitreten.',
-  },
-  {
-    link: '/games/create',
-    title: 'Spiel erstellen',
-    description: 'Eine neue Lobby eroeffnen und auf einen Gegner warten.',
-  },
-  {
-    link: '/games/armies',
-    title: 'Armee',
-    description: 'Armeen zusammenstellen und ausruesten.',
-  },
-  {
-    link: '/games/how-to',
-    title: 'How To',
-    description: 'Wie das Spiel funktioniert und wie man es steuert.',
-  },
-  {
-    link: '/games/community',
-    title: 'Community',
-    description: 'Neues rund um radish und wie man mitmachen kann.',
-  },
-];
-
-const ADMIN_TILE: HubTile = {
-  link: '/games/admin',
-  title: 'Admin',
-  description: 'Game-Server, Katalog und Gelaende pflegen.',
-};
+import { NewestNewsComponent } from './newest-news.component';
+import { NewestThreadsComponent } from './newest-threads.component';
 
 /**
  * Startseite nach dem Login (siehe app.routes.ts, "games" leitet hierher
@@ -58,14 +15,14 @@ const ADMIN_TILE: HubTile = {
  * der Lobby zu "lobby". Ohne Spiel steht an derselben Stelle ein gleich
  * aufgebauter Platzhalter, damit die Kacheln darunter nicht springen.
  *
- * Die Kacheln sind die einzige Navigation zwischen den Bereichen
- * (GamesShellComponent hat kein Menue), Admin nur mit der Rolle
- * "Radish-Admin". "Spiel beitreten" fehlt bewusst: das erreicht man nur
- * ueber ein Spiel in "Laufende Spiele".
+ * Darunter die neuesten News, die Kacheln und, nur mit Zugang zum Forum, die
+ * neuesten Threads. Die Kacheln sind die einzige Navigation zwischen den
+ * Bereichen (GamesShellComponent hat kein Menue): "Spielen" (PlayComponent),
+ * "Community" und, nur mit der Rolle "Radish-Admin", "Admin".
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [NewestNewsComponent, NewestThreadsComponent, RouterLink],
   template: `
     <section class="welcome">
       <h2>
@@ -109,14 +66,31 @@ const ADMIN_TILE: HubTile = {
       </section>
     }
 
-    <nav class="tiles" aria-label="Bereiche">
-      @for (tile of tiles(); track tile.link) {
-        <a class="card tile" [routerLink]="tile.link">
-          <strong>{{ tile.title }}</strong>
-          <span class="muted">{{ tile.description }}</span>
+    <app-newest-news />
+
+    <section>
+      <h2 class="tiles-heading">Persönlicher Bereich</h2>
+      <nav class="tiles" aria-label="Persönlicher Bereich">
+        <a class="card tile" routerLink="/games/play">
+          <strong>Spielen</strong>
+          <span class="muted">Spiele finden und erstellen, Armeen aufstellen, Regeln nachlesen.</span>
         </a>
-      }
-    </nav>
+        <a class="card tile" routerLink="/games/community">
+          <strong>Community</strong>
+          <span class="muted">Neues rund um radish und wie man mitmachen kann.</span>
+        </a>
+        @if (auth.isAdmin()) {
+          <a class="card tile" routerLink="/games/admin">
+            <strong>Admin</strong>
+            <span class="muted">Game-Server, Katalog und Gelände pflegen.</span>
+          </a>
+        }
+      </nav>
+    </section>
+
+    @if (auth.canUseForum()) {
+      <app-newest-threads />
+    }
   `,
   styles: [
     `
@@ -182,10 +156,6 @@ export class HomeComponent implements OnInit {
   protected readonly auth = inject(AuthService);
 
   readonly game = signal<GameDetail | null>(null);
-
-  tiles(): HubTile[] {
-    return this.auth.isAdmin() ? [...TILES, ADMIN_TILE] : TILES;
-  }
 
   ngOnInit(): void {
     // Schlaegt die Abfrage fehl, bleibt der Hinweis einfach weg -- die

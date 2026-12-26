@@ -19,7 +19,7 @@ export const routes: Routes = [
   },
   {
     // authGuard steht hier an der Elternroute und gilt damit fuer alle
-    // Unterseiten (home/current/lobby/list/create/join/armies/admin) mit -- siehe
+    // Unterseiten (home/play/current/lobby/list/create/join/armies/admin) mit -- siehe
     // GamesShellComponent, das das Menue zwischen ihnen rendert. admin/ hat
     // zusaetzlich noch adminGuard (siehe dort).
     path: 'games',
@@ -35,6 +35,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/games/home/home.component').then((m) => m.HomeComponent),
         title: 'radish -- Start',
+      },
+      {
+        path: 'play',
+        loadComponent: () => import('./pages/games/play/play.component').then((m) => m.PlayComponent),
+        title: 'radish -- Spielen',
       },
       {
         path: 'current',

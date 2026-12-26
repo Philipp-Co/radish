@@ -1,8 +1,9 @@
 import { NgTemplateOutlet, formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, switchMap } from 'rxjs';
 
 import { apiErrorMessage } from '../../../../core/api-error';
@@ -30,6 +31,9 @@ import { LATEST_DATE_TIME_INPUT, isDateTime, isPlanned, publishDate, toDateTimeI
  * ein Formular offen. Solange laesst sich weder blaettern noch loeschen, und waehrend eine Seite laedt
  * oder geloescht wird, laesst sich keines oeffnen: Eine neu geladene Seite koennte den Eintrag nicht mehr
  * enthalten, und die Eingabe ginge verloren.
+ *
+ * Mit der Sprungmarke "news-<id>" rollt die Seite nach dem ersten Laden zu diesem Eintrag; der Router
+ * selbst kann das nicht, weil es den Eintrag beim Seitenwechsel noch nicht gibt.
  */
 @Component({
   selector: 'app-news',
@@ -63,7 +67,7 @@ import { LATEST_DATE_TIME_INPUT, isDateTime, isPlanned, publishDate, toDateTimeI
             <ng-container [ngTemplateOutlet]="publishAtField" />
           </app-post-form>
         } @else {
-          <app-post-card [post]="entry" [date]="entry.published_at">
+          <app-post-card [id]="'news-' + entry.id" [post]="entry" [date]="entry.published_at">
             @if (auth.isAdmin()) {
               @if (isPlanned(entry)) {
                 <p class="planned">Geplant, für Leser noch nicht sichtbar.</p>
@@ -148,7 +152,8 @@ import { LATEST_DATE_TIME_INPUT, isDateTime, isPlanned, publishDate, toDateTimeI
         flex-direction: column;
         gap: 0.75rem;
       }
-      .intro {
+      .intro,
+      app-post-card {
         scroll-margin-top: 4.5rem;
       }
       .intro h2 {
@@ -187,6 +192,8 @@ import { LATEST_DATE_TIME_INPUT, isDateTime, isPlanned, publishDate, toDateTimeI
 })
 export class NewsComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
 
   protected readonly titleMaxLength = NEWS_TITLE_MAX_LENGTH;
@@ -216,8 +223,11 @@ export class NewsComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    let linkedEntry = this.router.parseUrl(this.router.url).fragment;
     this.loadedPages.subscribe((page) => {
       this.page.set(page);
+      this.scrollTo(linkedEntry);
+      linkedEntry = null;
       this.loadError.set(null);
       this.requesting.set(false);
       this.deleting.set(false);
@@ -268,6 +278,12 @@ export class NewsComponent implements OnInit {
         this.deleteError.set({ id, message: apiErrorMessage(err, 'News konnte nicht gelöscht werden.') });
       },
     });
+  }
+
+  private scrollTo(elementId: string | null): void {
+    if (elementId !== null) {
+      afterNextRender(() => document.getElementById(elementId)?.scrollIntoView(), { injector: this.injector });
+    }
   }
 
   private openForm(target: number | 'new', date: string): void {

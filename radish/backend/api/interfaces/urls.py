@@ -71,6 +71,7 @@ urlpatterns = [
     path("forum/topics/", topic_views.TopicListView.as_view(), name="forum-topic-list"),
     path("forum/topics/<int:topic_id>/", topic_views.TopicView.as_view(), name="forum-topic"),
     path("forum/topics/<int:topic_id>/threads/", thread_views.ThreadListView.as_view(), name="forum-thread-list"),
+    path("forum/threads/newest/", thread_views.NewestThreadsView.as_view(), name="forum-newest-threads"),
     path("forum/threads/<int:thread_id>/", thread_views.ThreadView.as_view(), name="forum-thread"),
     path("forum/threads/<int:thread_id>/posts/", post_views.PostListView.as_view(), name="forum-post-list"),
     path("forum/posts/<int:post_id>/", post_views.PostView.as_view(), name="forum-post"),

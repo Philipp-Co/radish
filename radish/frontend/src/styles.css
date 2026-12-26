@@ -326,6 +326,12 @@ body:has(app-social-panel) app-site-footer {
   gap: var(--tile-gap);
 }
 
+/* Ueberschrift (h2) direkt ueber den Kacheln. */
+.tiles-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.5rem;
+}
+
 .tiles > .tile {
   display: flex;
   flex-direction: column;

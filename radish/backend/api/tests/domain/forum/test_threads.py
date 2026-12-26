@@ -69,6 +69,23 @@ class ThreadTests(TestCase):
         self.assertEqual(self._titles(closed=False, number="2"), titles[:1])
         self.assertEqual(threads.threads_page(self.topic_id, ANNA.id, False, None)["count"], 21)
 
+    def test_neueste_sind_die_drei_juengsten_offenen_aus_allen_topics(self) -> None:
+        self.assertEqual(threads.newest_threads(ANNA.id), {"threads": []})
+        other_topic_id: int = topics.create_topic("Armeen", "Was man aufstellt.")["id"]
+        self._create("A")
+        self._create("B")
+        answered: ThreadDocument = threads.create_thread(other_topic_id, BERT, "C", "Worum es geht.", "Der Text.")
+        Post.objects.create(thread_id=answered["id"], author_id=BERT.id, content="Ja.")
+        threads.set_thread_closed(self._create("D")["id"], ANNA.id, True)
+        self._create("E")
+
+        newest: list[ThreadDocument] = threads.newest_threads(ANNA.id)["threads"]
+
+        self.assertEqual(
+            [(thread["title"], thread["topic_id"], thread["is_author"], thread["post_count"]) for thread in newest],
+            [("E", self.topic_id, True, 0), ("C", other_topic_id, False, 1), ("B", self.topic_id, True, 0)],
+        )
+
     def test_autor_aendert_die_texte(self) -> None:
         thread: ThreadDocument = self._create()
 

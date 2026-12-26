@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 # So viele Threads gibt es hoechstens auf einmal.
 PAGE_SIZE: int = 20
+# So viele Threads zeigt der Hub.
+NEWEST_COUNT: int = 3
 
 
 class ThreadSummary(TypedDict):
@@ -55,6 +57,12 @@ class ThreadPageDocument(TypedDict):
     page_size: int
 
 
+class NewestThreadsDocument(TypedDict):
+    """Die neuesten Threads des ganzen Forums samt Inhalt, wie sie die API liefert."""
+
+    threads: list[ThreadDocument]
+
+
 def threads_page(topic_id: int, reader_id: int, closed: bool, number: str | None) -> ThreadPageDocument:
     """Laedt eine Seite der Threads eines Topics, der neueste zuerst.
 
@@ -75,13 +83,31 @@ def threads_page(topic_id: int, reader_id: int, closed: bool, number: str | None
     page: Page[Thread] = Paginator(
         Thread.objects.filter(topic_id=topic_id, is_closed=closed).select_related("author").order_by("-id"), PAGE_SIZE
     ).get_page(number)
-    post_counts: dict[int, int] = _post_counts([thread.id for thread in page.object_list])
     return {
-        # Ein eben geloeschter Thread fehlt in post_counts.
-        "threads": [_summary(thread, reader_id, post_counts.get(thread.id, 0)) for thread in page.object_list],
+        "threads": _summaries(list(page.object_list), reader_id),
         "count": page.paginator.count,
         "page": page.number,
         "page_size": PAGE_SIZE,
+    }
+
+
+def newest_threads(reader_id: int) -> NewestThreadsDocument:
+    """Laedt die zuletzt angelegten offenen Threads aus allen Topics.
+
+    Args:
+        reader_id: Wer liest; bestimmt is_author.
+
+    Returns:
+        Hoechstens NEWEST_COUNT Threads samt Inhalt, der neueste zuerst; leer, wenn es keine offenen gibt.
+    """
+    newest: list[Thread] = list(
+        Thread.objects.filter(is_closed=False).select_related("author").order_by("-id")[:NEWEST_COUNT]
+    )
+    return {
+        "threads": [
+            {**summary, "content": thread.content}
+            for thread, summary in zip(newest, _summaries(newest, reader_id), strict=True)
+        ]
     }
 
 
@@ -296,6 +322,12 @@ def _post_counts(thread_ids: list[int]) -> dict[int, int]:
     return dict(
         Thread.objects.filter(id__in=thread_ids).annotate(post_count=Count("posts")).values_list("id", "post_count")
     )
+
+
+def _summaries(threads: list[Thread], reader_id: int) -> list[ThreadSummary]:
+    post_counts: dict[int, int] = _post_counts([thread.id for thread in threads])
+    # Ein eben geloeschter Thread fehlt in post_counts.
+    return [_summary(thread, reader_id, post_counts.get(thread.id, 0)) for thread in threads]
 
 
 def _summary(thread: Thread, reader_id: int, post_count: int) -> ThreadSummary:

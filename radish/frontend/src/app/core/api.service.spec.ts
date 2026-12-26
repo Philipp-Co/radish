@@ -66,6 +66,7 @@ describe('ApiService', () => {
     ['GET', '/api/forum/topics/7/threads/?page=2', null, (service) => service.listForumThreads(7, false, 2)],
     ['GET', '/api/forum/topics/7/threads/?page=2&closed=1', null, (service) => service.listForumThreads(7, true, 2)],
     ['POST', '/api/forum/topics/7/threads/', threadInput, (service) => service.createForumThread(7, threadInput)],
+    ['GET', '/api/forum/threads/newest/', null, (service) => service.listNewestForumThreads()],
     ['GET', '/api/forum/threads/5/', null, (service) => service.getForumThread(5)],
     ['PUT', '/api/forum/threads/5/', threadInput, (service) => service.updateForumThread(5, threadInput)],
     ['DELETE', '/api/forum/threads/5/', null, (service) => service.deleteForumThread(5)],
