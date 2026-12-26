@@ -41,7 +41,8 @@ api/
     forum/               Forum unter /api/forum/... (Rolle "Player" oder "Admin-Forum", ADR 8): Topics lesen, Threads
                          und Posts schreiben, eigene ändern und löschen, solange der Thread offen ist. request_author.py macht aus dem Player des
                          Tokens Id und Name für domain/forum/. Listen kommen seitenweise zu 20 mit ?page=,
-                         geschlossene Threads mit ?closed=1. forum/admin/... (nur "Admin-Forum") pflegt Topics,
+                         geschlossene Threads mit ?closed=1. forum/threads/newest/ liefert für den Hub die drei
+                         neuesten offenen Threads aus allen Topics. forum/admin/... (nur "Admin-Forum") pflegt Topics,
                          schließt, öffnet und verschiebt Threads und löscht fremde Beiträge
     impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
     datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/

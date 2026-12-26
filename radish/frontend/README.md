@@ -94,9 +94,16 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
 - `src/app/pages/callback` -- Rueckweg von Keycloak, tauscht den Code gegen
   Tokens.
 - `src/app/pages/games` -- Rahmen mit Menue (`games-shell.component.ts`) und
-  sieben Unterseiten als eigene Kind-Routen (`/games/current`, `/games/lobby`,
+  seinen Unterseiten als eigene Kind-Routen (`/games/home`, `/games/play`, `/games/current`, `/games/lobby`,
   `/games/list`, `/games/create`, `/games/join`, `/games/armies`,
   `/games/admin`):
+  - `home/` -- der Hub nach dem Login: das eigene Spiel, die drei neuesten News, der
+    persoenliche Bereich mit den Kacheln "Spielen", "Community" und fuer Admins "Admin",
+    darunter die drei neuesten offenen Threads (`api/forum/threads/newest/`), nur mit
+    Zugang zum Forum. News und Threads sind Kacheln mit den ersten 128 Zeichen
+    (`teaser-list.component.ts`) und fuehren zum ganzen Text; die News-Seite rollt dafuer
+    zur Sprungmarke `#news-<id>`.
+  - `play/` -- "Spielen": Kacheln zu `current/`, `list/`, `create/`, `armies/` und `how-to/`.
   - `current/` -- eigenes laufendes Spiel, falls vorhanden (`api/client/game/current/`);
     bettet dafuer `shared/game-canvas/` direkt ein, ohne auf `/game/:name`
     umzuleiten. Steht das Spiel noch nicht auf `running`, leitet die Seite

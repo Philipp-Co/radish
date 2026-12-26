@@ -35,7 +35,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
   Keycloak-Adresse, lädt `main.ts` vor dem Start; in Tests über `src/test-providers.ts`).
 - `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
-  mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
+  mit den Kind-Routen `home` (der Hub), `play` (Kacheln zu allem rund ums Spielen), `current`, `lobby`, `list`, `create`, `join`, `how-to`,
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
   `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
   `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`, `community/forum` das Forum mit Topics
@@ -72,7 +72,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
 - **Einheitliches Seitenschema** (`src/styles.css`): Kartenkopf als `.list-header`
   (Überschrift links, Button oder Link rechts), Listen als `.entry-list` mit `.entry`
   (links `.entry-info` mit `.entry-title` und `.entry-meta`, Punkte zuerst; rechts
-  `.entry-actions`). Neue Seiten nutzen das, statt Kopfzeilen oder Listen selbst zu bauen;
+  `.entry-actions`), Kacheln als `.tiles` mit der Überschrift `.tiles-heading`. Neue Seiten
+  nutzen das, statt Kopfzeilen oder Listen selbst zu bauen;
   nur echte Wertetabellen bleiben Tabellen, in einem `overflow-x: auto`-Rahmen. Auf 375 px
   darf nichts aus einer `.card` ragen.
 - TypeScript `strict` und `strictTemplates`.

@@ -15,6 +15,7 @@ interface BackLink {
 const HUB: BackLink = { link: 'home', label: 'Zum Hub' };
 
 const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
+  { page: /^games\/(current|lobby|list|create|armies|how-to)$/, link: 'play', label: 'Spielen' },
   { page: /^games\/join$/, link: 'list', label: 'Laufende Spiele' },
   { page: /^games\/armies\//, link: 'armies', label: 'Armeen' },
   { page: /^games\/community\/forum\/(\d+)\/\d+$/, link: 'community/forum/:id', label: 'Topic' },
@@ -24,6 +25,7 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
 
 /**
  * Rahmen um die Unterseiten "Start" (home/, der Hub nach dem Login),
+ * "Spielen" (play/, die Kacheln zu allem rund ums Spielen),
  * "Aktuelles Spiel" (current/), "Laufende Spiele"
  * (list/), "Spiel erstellen" (create/), "Spiel beitreten" (join/), "Armee"
  * (armies/, samt armies/new und armies/:id), "Community" (community/, samt
@@ -37,6 +39,7 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * (siehe HomeComponent). In der Kopfleiste steht links der Logout, rechts
  * auf allen Unterseiten ausser dem Hub selbst ein Zurueck-Button: meist
  * "Zum Hub" (home/), auf Unterseiten zweiter Ebene dagegen zu ihrer Liste:
+ * die Seiten rund ums Spielen (current/, lobby/, list/, create/, armies/, how-to/) zu "Spielen" (play/),
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
  * Armee (armies/:id, armies/new) zu "Armeen" (armies/), "News" und
  * "Radish sucht" (community/...) zu "Community" (community/), ein Thread des Forums zu seinem
@@ -89,6 +92,7 @@ export class GamesShellComponent {
 
   /**
    * Ziel des Zurueck-Buttons oben rechts: auf dem Hub (home/) keiner,
+   * auf den Seiten rund ums Spielen zurueck zu "Spielen" (play/),
    * auf "Spiel beitreten" (join/) zurueck zur Spieleliste, in einer
    * einzelnen Armee (armies/...) zurueck zur Armeeliste und auf einer Seite
    * der Community (community/...) zurueck zu deren Kacheln -- jeweils dorthin,

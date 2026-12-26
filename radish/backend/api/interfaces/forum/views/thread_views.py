@@ -39,6 +39,15 @@ class ThreadListView(APIView):
         return Response(thread, status=status.HTTP_201_CREATED)
 
 
+class NewestThreadsView(APIView):
+    """Die neuesten offenen Threads aus allen Topics, fuer den Hub (threads.newest_threads)."""
+
+    permission_classes = [IsAuthenticated, HasForumRole]
+
+    def get(self, request: Request) -> Response:
+        return Response(threads.newest_threads(request_author(request).id))
+
+
 class ThreadView(APIView):
     """
     Ein Thread ohne seine Posts (threads.thread_document). Der Autor ersetzt seine

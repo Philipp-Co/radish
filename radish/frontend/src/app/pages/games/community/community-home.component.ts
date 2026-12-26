@@ -8,7 +8,7 @@ import { AuthService } from '../../../core/auth.service';
   selector: 'app-community-home',
   imports: [RouterLink],
   template: `
-    <h2>Community</h2>
+    <h2 class="tiles-heading">Community</h2>
     <nav class="tiles" aria-label="Community">
       <a class="card tile" routerLink="/games/community/news">
         <strong>News</strong>
@@ -26,14 +26,6 @@ import { AuthService } from '../../../core/auth.service';
       }
     </nav>
   `,
-  styles: [
-    `
-      h2 {
-        margin: 0 0 0.75rem;
-        font-size: 1.5rem;
-      }
-    `,
-  ],
 })
 export class CommunityHomeComponent {
   protected readonly auth = inject(AuthService);

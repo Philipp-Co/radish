@@ -75,7 +75,7 @@ const WEAPON_ATTRIBUTES: Attribute[] = [
  * Teile -- wie das Spiel funktioniert (Ablauf, Aufbau einer Armee, Attribute,
  * Kampfformel) und wie man es steuert (Kamera, Aufstellen, Ziehen, Angreifen,
  * Zug beenden). Reine Anzeige, ohne Aufrufe ans Backend; erreichbar ueber die
- * Kachel "How To" auf der Startseite (HomeComponent).
+ * Kachel "How To" unter "Spielen" (PlayComponent).
  *
  * Die Regeln stehen hier in Worten nach, was radish/game rechnet
  * (control/attack_unit.c, control/victory.c, control/move_unit.c,
