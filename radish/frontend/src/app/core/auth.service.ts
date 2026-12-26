@@ -169,6 +169,12 @@ export class AuthService {
   /** @brief Ob der angemeldete Nutzer die Keycloak-Realm-Rolle "Player" hat; "radish-admin" hat sie nicht. */
   readonly isPlayer = computed(() => this.roles().includes('Player'));
 
+  /** @brief Ob der angemeldete Nutzer das Forum verwaltet (Keycloak-Realm-Rolle "Admin-Forum"). */
+  readonly isForumAdmin = computed(() => this.roles().includes('Admin-Forum'));
+
+  /** @brief Ob der angemeldete Nutzer ins Forum darf: "Player" oder "Admin-Forum"; "radish-admin" hat keine davon. */
+  readonly canUseForum = computed(() => this.isPlayer() || this.isForumAdmin());
+
   constructor() {
     const current = this.tokens();
     if (current) {

@@ -108,7 +108,7 @@ das das Ergebnis beim Backend meldet (`POST /api/servers/<name>/game-finished/`)
 | `radish/game-server/` | Django im game-server-Container: startet und bricht die Spiele seiner Instanzen ab — siehe [radish/game-server/README.md](radish/game-server/README.md) |
 | `docker/` | Dockerfiles der fünf Images (`backend`, `backend-migrate`, `game-server`, `keycloak` und `keycloak-config` für den Server), Keycloak-Realm samt Login-Theme, Init-Skript der Datenbank |
 | `deploy/` | Betrieb auf einem Server: Compose-Datei mit Caddy davor, `.env`-Generator — siehe [deploy/README.md](deploy/README.md) |
-| `docs/` | Beschreibungen, die über ein Unterprojekt hinausgehen: [logging.md](docs/logging.md) (Zeilenformat, Stufen, Einstellen über `RADISH_LOG_LEVEL`/`RADISH_LOG_PATH`, Correlation-Id, Melden im Code) |
+| `docs/` | Beschreibungen, die über ein Unterprojekt hinausgehen: [logging.md](docs/logging.md) (Zeilenformat, Stufen, Einstellen über `RADISH_LOG_LEVEL`/`RADISH_LOG_PATH`, Correlation-Id, Melden im Code), [rollen-und-berechtigungen.md](docs/rollen-und-berechtigungen.md) (welche Rolle was darf und wer sie vergibt, bisher für das Forum) |
 | `scripts/` | Abhängigkeiten holen (`fetch-deps.sh`), Seed-Dump schreiben, Hilfen für Tokens, Spiele und das Anmelden eines Servers |
 
 Nicht im Repository, aber zum Bauen nötig (siehe
@@ -561,8 +561,8 @@ Was in einer neuen Datenbank stehen soll, liegt als SQL-Dump in
 --data-only`, nur Daten, kein Schema): nur die Kataloge, die ein Admin pflegt,
 also Spezies, Einheitentypen mit ihren Profilen, Waffen, Ausrüstung, Gelände mit
 seinen Bildern, die Einheitenbilder, die Effekte (die PNGs als `bytea`), die
-Karten mit ihren Feldern und die Lizenzen der Seite `/lizenzen`. Benutzer, Spieler, Armeen,
-Spiele und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
+Karten mit ihren Feldern, die Lizenzen der Seite `/lizenzen` und die Topics des Forums.
+Benutzer, Spieler, Armeen, Spiele, die Threads und Posts des Forums und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
 Das Schema kommt weiter aus den Migrationen.
 
 Der Dump liegt **nicht im Repo**: `.gitignore` schließt `seed.sql` (und alle
@@ -626,13 +626,20 @@ Höhe und ob es ein Siegfeld ist:
 DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table api_gamemap --table api_gamemaptile
 ```
 
+Und für die Topics des Forums, ohne Threads und Posts:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table forum_topic
+```
+
 `--table` lädt nur diese Tabellen samt ihren Sequenzen, und auch nur, wenn sie
 alle leer sind. Einzelne Bilder lassen sich im Adminbereich unter
 „Einheitenbilder“ hochladen, die Geländebilder unter „Gelände“ → „Aussehen“, die
 Effekte unter „Effekte“; Karten entstehen im Editor unter „Karten“.
 
 Nach dem Pflegen der Kataloge wird der Dump aus der laufenden `backend-db` neu
-geschrieben und geprüft; committet wird er nicht. `pg_dump` läuft dabei im Container
+geschrieben und geprüft; committet wird er nicht. Testeinträge vorher löschen: Lizenzen und
+Topics sind in jeder neuen Umgebung sichtbar, die Lizenzen auch ohne Anmeldung. `pg_dump` läuft dabei im Container
 (`docker compose exec`), lokal braucht es weder Python noch Postgres-Werkzeuge:
 
 ```bash

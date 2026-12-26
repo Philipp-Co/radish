@@ -36,3 +36,14 @@ export const adminGuard: CanActivateFn = () => {
 
   return router.createUrlTree(['/games/home']);
 };
+
+/**
+ * @brief Schuetzt das Forum: nur mit der Rolle "Player" oder "Admin-Forum" geht es weiter, sonst zurueck zur Community.
+ *
+ * Setzt authGuard an der Elternroute "games" voraus. Durchgesetzt werden die Rollen im Backend
+ * (radish/backend/api/interfaces/forum/roles/).
+ */
+export const forumGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  return inject(AuthService).canUseForum() || router.createUrlTree(['/games/community']);
+};

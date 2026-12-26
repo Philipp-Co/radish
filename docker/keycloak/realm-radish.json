@@ -127,6 +127,10 @@
         "description": "Administrator mit Zugriff auf den Adminbereich (z.B. Liste der angemeldeten Game-Server)."
       },
       {
+        "name": "Admin-Forum",
+        "description": "Verwaltet das Forum: pflegt die Topics und loescht fremde Beitraege."
+      },
+      {
         "name": "default-roles-radish",
         "description": "${role_default-roles}",
         "composite": true,
@@ -215,6 +219,24 @@
       ],
       "email": "radish-admin@example.com",
       "firstName": "Radish",
+      "lastName": "Admin"
+    },
+    {
+      "username": "forum-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "forum-admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "Admin-Forum"
+      ],
+      "email": "forum-admin@example.com",
+      "firstName": "Forum",
       "lastName": "Admin"
     }
   ]

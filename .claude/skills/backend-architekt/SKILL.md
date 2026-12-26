@@ -143,11 +143,12 @@ Leser gleich sind.
      warum. `admin`, `player` und
      `servers` importieren einander nicht; was mehrere brauchen, gehört nach `domain/`.
      Die domain kennt kein DRF und kein `django.http`. Eine neue Regel dieser Art ist eine
-     neue Testmethode in `test_architecture.py` (siehe Architekturtests unten).
+     neue Testmethode im Verzeichnis ihres Subsystems (siehe Architekturtests unten).
    - **Endpunkte und Rollen:** je Endpunkt Methode, URL, Bereich, Rolle samt Client
      (`permission_classes = [IsAuthenticated, Has…Role]`, ADR 2), View-Art nach dem gewählten
-     Vorbild, Serializer für Ein- und Ausgabe, Statuscodes. Ein neuer URL-Bereich braucht
-     einen Eintrag in `test_permissions.py` (siehe Architekturtests unten).
+     Vorbild, Serializer für Ein- und Ausgabe, Statuscodes. Ein Subsystem mit eigener Admin-Rolle bekommt
+     eigene URL-Bereiche (`/api/<subsystem>/` und `/api/<subsystem>/admin/`, ADR 8, Vorbild `forum`). Ein neuer URL-Bereich braucht
+     einen Eintrag in der `test_permissions.py` seines Subsystems (siehe Architekturtests unten).
    - **Architekturtests:** Prüfe, ob der Entwurf einen neuen Architekturtest sinnvoll
      macht, und führe das Ergebnis im Plan (siehe „Architekturtests“ unten). Der Entwurf
      passt in die bestehenden Regeln; braucht er eine Änderung an einer bestehenden Regel,
@@ -361,8 +362,10 @@ Grenzen), aber nur für das, was sich ändert. Dazu:
 
 ## Architekturtests
 
-Die Architekturtests unter `api/tests/architecture/` (`test_architecture.py` mit
-PyTestArch, `test_permissions.py`) halten Regeln fest, nach denen sich jeder künftige Code
+Die Architekturtests unter `api/tests/architecture/` (je Subsystem ein Verzeichnis mit seinem
+Namen, darin `test_architecture.py` mit PyTestArch und, wenn es Views hat,
+`test_permissions.py`; Regeln ohne Subsystem in `gemeinsam/`,
+Helfer in `helpers.py` und `permission_helpers.py`) halten Regeln fest, nach denen sich jeder künftige Code
 richten muss. Der Entwickler (`backend-entwickler`) hält sie ein, ändert sie aber nie. Neue
 Architekturtests legt nur der Architekt an, und nur nach Absprache mit dem Nutzer.
 
@@ -392,8 +395,9 @@ kurzer Begründung.
 genannt; geschrieben wird erst nach seinem ausdrücklichen Ja, und nur der Kandidat, dem
 er zugestimmt hat. Dann:
 
-- Der neue Test kommt als neue Testmethode in die passende Datei unter
-  `api/tests/architecture/` (oder als neue Datei dort), im Stil von `backend-entwickler`:
+- Der neue Test kommt als neue Testmethode in das Verzeichnis seines Subsystems unter
+  `api/tests/architecture/`; ein neues Subsystem bekommt ein eigenes. Sammeldateien über mehrere
+  Subsysteme gibt es nicht. Geschrieben wird er im Stil von `backend-entwickler`:
   Type Hints, deutscher Name in ASCII (`test_web_kennt_keine_interfaces`), Docstring mit
   der Regel und ihrem Grund. Vorhandene Methoden, Helfer und Konstanten der Datei bleiben,
   wie sie sind; neue kommen dazu.

@@ -11,6 +11,8 @@ from api.interfaces.admin.views import (
 )
 from api.interfaces.datenschutz.views import admin_views as admin_datenschutz_views
 from api.interfaces.datenschutz.views import public_views as public_datenschutz_views
+from api.interfaces.forum.views import admin_views as admin_forum_views
+from api.interfaces.forum.views import post_views, thread_views, topic_views
 from api.interfaces.impressum.views import admin_views as admin_impressum_views
 from api.interfaces.impressum.views import public_views as public_impressum_views
 from api.interfaces.lizenzen.views import admin_views as admin_lizenzen_views
@@ -66,6 +68,30 @@ urlpatterns = [
         army_views.ArmyDetailView.as_view(),
         name="client-army-detail",
     ),
+    path("forum/topics/", topic_views.TopicListView.as_view(), name="forum-topic-list"),
+    path("forum/topics/<int:topic_id>/", topic_views.TopicView.as_view(), name="forum-topic"),
+    path("forum/topics/<int:topic_id>/threads/", thread_views.ThreadListView.as_view(), name="forum-thread-list"),
+    path("forum/threads/<int:thread_id>/", thread_views.ThreadView.as_view(), name="forum-thread"),
+    path("forum/threads/<int:thread_id>/posts/", post_views.PostListView.as_view(), name="forum-post-list"),
+    path("forum/posts/<int:post_id>/", post_views.PostView.as_view(), name="forum-post"),
+    path("forum/admin/topics/", admin_forum_views.AdminTopicListView.as_view(), name="forum-admin-topic-list"),
+    path("forum/admin/topics/<int:topic_id>/", admin_forum_views.AdminTopicView.as_view(), name="forum-admin-topic"),
+    path(
+        "forum/admin/threads/<int:thread_id>/",
+        admin_forum_views.AdminThreadView.as_view(),
+        name="forum-admin-thread",
+    ),
+    path(
+        "forum/admin/threads/<int:thread_id>/closed/",
+        admin_forum_views.AdminThreadClosedView.as_view(),
+        name="forum-admin-thread-closed",
+    ),
+    path(
+        "forum/admin/threads/<int:thread_id>/topic/",
+        admin_forum_views.AdminThreadTopicView.as_view(),
+        name="forum-admin-thread-topic",
+    ),
+    path("forum/admin/posts/<int:post_id>/", admin_forum_views.AdminPostView.as_view(), name="forum-admin-post"),
     path("public/wanted/", wanted_views.WantedPostListView.as_view(), name="public-wanted-list"),
     path("public/news/", public_news_views.NewsListView.as_view(), name="public-news-list"),
     path("public/impressum/", public_impressum_views.ImpressumView.as_view(), name="public-impressum"),

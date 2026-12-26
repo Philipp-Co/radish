@@ -20,7 +20,7 @@ npm run build -- --configuration production
 `npm start` braucht das laufende Backend und Keycloak (`docker compose up`). Keycloak
 (:8081) spricht der Browser direkt an; `http://localhost:4200` ist im Client `radish-web`
 eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Player),
-`radish-admin`/`radish-admin` (nur Radish-Admin, ohne Player).
+`radish-admin`/`radish-admin` (nur Radish-Admin, ohne Player), `forum-admin`/`forum-admin` (nur Admin-Forum).
 
 ## Aufbau
 
@@ -38,7 +38,10 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   mit den Kind-Routen `home`, `current`, `lobby`, `list`, `create`, `join`, `how-to`,
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
   `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
-  `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`).
+  `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`, `community/forum` das Forum mit Topics
+  (`forum.component.ts`), Threads (`topic.component.ts`) und Posts (`thread.component.ts`, `thread-posts.component.ts`) über
+  `/api/forum/`; Zugang mit Player oder Admin-Forum (`AuthService.canUseForum`, `forumGuard`), Verwalten nur mit
+  Admin-Forum).
   `games/social/` ist das Freunde-Panel der Shell, `games/notifications/` zeigt dort die Hinweise als Karten, beides nur mit
   Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
@@ -47,10 +50,14 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   ohne Anmeldung, gelesen über `/api/public/<seite>/`. Drei getrennte Subsysteme, die einander nicht importieren; ähnlicher
   Code bleibt deshalb doppelt. Admins ändern die Werte direkt in der Kachel; im Datenschutz ist das nur der
   Datenschutzbeauftragte, die Texte stehen im Template.
+- `src/app/shared/text-form/` — Formular aus einer Liste von Textfeldern, speichert selbst über `store`; `post-form` baut
+  darauf auf, das Forum nutzt es direkt.
 - `src/app/shared/post-card/` und `post-form/` — ein Beitrag als Karte und das Formular dafür, gemeinsam für News und
   „Radish sucht“. Die Karte zeigt beide auch ohne Anmeldung am Ende der Landing (`landing/news-section.component.ts`,
   darunter `landing/community-section.component.ts`).
-- `src/app/shared/pagination/` — Leiste zum Blättern für Listen, die das Backend seitenweise liefert (Spieleliste, News).
+- `src/app/shared/pagination/` — Leiste zum Blättern für Listen, die das Backend seitenweise liefert (Spieleliste, News, Forum).
+  Jede solche Liste auf einer Seite blättert damit; nur der Chat lädt ältere Nachrichten nach. `core/page-loader.ts` hält die
+  geladene Seite, neue Listen nutzen das.
 - `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
   alle Dateien aus `/wasm/assets/manifest.json` ins Wasm-Dateisystem und ruft die
   exportierten C-Funktionen per `ccall`. Die Konstanten `ZUC_STATE_*` spiegeln
@@ -86,7 +93,7 @@ Vitest über `@angular/build:unit-test`, jsdom, kein Browser. Specs liegen als `
 neben der Quelle; `src/test-providers.ts` liefert `provideZonelessChangeDetection()` an
 jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-media.ts`,
 `admin-maps.ts`, `games.ts`, `social.ts`, `wanted.ts`,
-`news.ts`, `impressum.ts`, `licenses.ts`).
+`news.ts`, `forum.ts`, `impressum.ts`, `licenses.ts`).
 
 - `tsconfig.json` hat `lib: ["ES2022", "dom"]` ohne `dom.iterable`:
   `Array.from(el.querySelectorAll(…))` statt Spread.

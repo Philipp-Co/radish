@@ -34,7 +34,7 @@ Datei hier beschreibt nur, was über die Grenzen geht.
 | `radish/backend/` | Django + Channels: Matchmaking, Armeen, Katalog, Keycloak-Auth, WebSocket-Brücke; liefert Frontend (`/`) und Wasm-Client (`/wasm/`) aus |
 | `radish/game-server/` | Django-App `instances` im game-server-Container: setzt Spiele der lokalen Instanzen auf und bricht sie ab |
 | `radish/frontend/` | Angular 20 (zonenlos, Signals), wird vom Backend ausgeliefert |
-| `docs/` | Beschreibungen über die Unterprojekte hinweg: `logging.md` (Format, Stufen, Einstellen, Correlation-Id, Melden im Code). Ändert sich das Log oder wie es benutzt wird, wird sie mitgezogen |
+| `docs/` | Beschreibungen über die Unterprojekte hinweg: `logging.md` (Format, Stufen, Einstellen, Correlation-Id, Melden im Code). Ändert sich das Log oder wie es benutzt wird, wird sie mitgezogen. `rollen-und-berechtigungen.md`: Rollen, Rechte und Zuweisung, nur fachlich, ohne technische Details; ändert sich, wer was darf, wird sie mitgezogen |
 | `docs/adrs/` | Architekturentscheidungen (ADRs) als `adr_<nummer>_<name>.md`, fortlaufend nummeriert. Neue ADRs nur nach Rücksprache mit dem Menschen; Ablauf und Vorlage in den Skills `frontend-architekt` und `backend-architekt` |
 | `docker/` | Dockerfiles, Keycloak-Realm und Login-Theme, DB-Init-Skript |
 | `deploy/` | Betrieb auf einem Server: Compose mit Caddy (HTTPS), eine Postgres mit Schemas `radish` und `keycloak`, gehärtete Container (`x-gehaertet`), Images aus ghcr.io, `.env` aus `generate-env.sh`; Anleitung samt Benutzern, SSH, Firewall und Docker-Einstellungen in `deploy/README.md` |
@@ -161,6 +161,6 @@ endet), `game-server` (Django :8090, vier Instanzen auf UDP 9999–10002), `keyc
 `docker/keycloak/realm-radish.json` ab, läuft einmal und endet; eine Änderung an der Datei
 gilt nach `docker compose up`, ohne `down -v`). Logins aus `docker/keycloak/realm-radish.json`:
 `test-user`/`test-user`, `test-user-2`/`test-user-2` (Player), `radish-admin`/`radish-admin`
-(nur Radish-Admin). Hilfsskripte für Tokens und Spiele liegen unter
+(nur Radish-Admin), `forum-admin`/`forum-admin` (nur Admin-Forum). Hilfsskripte für Tokens und Spiele liegen unter
 `scripts/`. Die CI (`.github/workflows/ci.yml`) fährt bei jedem Push C-Tests, Wasm-Build,
 Backend, game-server und Frontend und baut danach die Images.

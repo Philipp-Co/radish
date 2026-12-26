@@ -12,11 +12,12 @@
 # Profilen, Waffen, Ausruestung, Gelaende mit seinen Bildern (TerrainImage,
 # TerrainDecor), die Einheitenbilder (UnitSprite mit seinen PNGs und
 # Atlanten), die Effekte (Effect mit seinen PNGs und Atlanten), die Karten
-# (GameMap mit ihren Feldern, GameMapTile) und die Lizenzen (License). Die PNGs
+# (GameMap mit ihren Feldern, GameMapTile), die Lizenzen (License) und die Topics
+# des Forums (Topic). Die PNGs
 # stehen als bytea in Hex im Dump, es gibt sie sonst nirgends: der Client-Build
 # bringt weder Einheiten- noch Tile- noch Effekt-Bilder mit.
 # Sie verweisen nur untereinander. Nicht dabei sind die Daten, die im Betrieb
-# entstehen -- Benutzer und Spieler (kommen ueber Keycloak), Armeen, Spiele
+# entstehen -- Threads, Posts und Autoren des Forums, Benutzer und Spieler (kommen ueber Keycloak), Armeen, Spiele
 # und die Spielserver-Instanzen (melden sich selbst an) -- und alles, was
 # migrate selbst anlegt (contenttypes, Permissions).
 #
@@ -74,6 +75,7 @@ docker compose exec -T backend-db pg_dump \
     --table "$DB_SCHEMA.api_gamemap" \
     --table "$DB_SCHEMA.api_gamemaptile" \
     --table "$DB_SCHEMA.lizenzen_license" \
+    --table "$DB_SCHEMA.forum_topic" \
     > "$RAW"
 
 sed \

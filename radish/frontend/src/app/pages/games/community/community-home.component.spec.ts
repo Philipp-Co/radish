@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 
+import { forumThread, forumTopic, postPage, threadPage } from '../../../../testing/forum';
 import { routes } from '../../../app.routes';
 import { ApiService } from '../../../core/api.service';
 import { AuthService } from '../../../core/auth.service';
@@ -12,6 +13,7 @@ import { AuthService } from '../../../core/auth.service';
 describe('CommunityHomeComponent', () => {
   let harness: RouterTestingHarness;
   let isAuthenticated: boolean;
+  const canUseForum = signal(true);
 
   async function open(url: string): Promise<HTMLElement> {
     await harness.navigateByUrl(url);
@@ -25,13 +27,24 @@ describe('CommunityHomeComponent', () => {
 
   beforeEach(async () => {
     isAuthenticated = true;
+    canUseForum.set(true);
     const auth = {
       isAuthenticated: () => isAuthenticated,
       isPlayer: signal(false),
       isAdmin: signal(false),
+      isForumAdmin: signal(false),
+      canUseForum,
       displayName: signal('Anna'),
     };
-    const api = { getCurrentGame: () => of({ game: null }), listWantedPosts: () => of([]) };
+    const api = {
+      getCurrentGame: () => of({ game: null }),
+      listWantedPosts: () => of([]),
+      listForumTopics: () => of([forumTopic(1)]),
+      getForumTopic: () => of(forumTopic(1)),
+      listForumThreads: () => of(threadPage([])),
+      getForumThread: () => of(forumThread(5)),
+      listForumPosts: () => of(postPage([])),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -53,12 +66,25 @@ describe('CommunityHomeComponent', () => {
 
   it.each([
     ['/games/community/radish-sucht', '/games/community', 'Community'],
+    ['/games/community/forum', '/games/community', 'Community'],
+    ['/games/community/forum/1', '/games/community/forum', 'Forum'],
+    ['/games/community/forum/1/5', '/games/community/forum/1', 'Topic'],
     ['/games/community', '/games/home', 'Zum Hub'],
   ])('fuehrt von %s zurueck zu %s', async (url, href, label) => {
     const back = backLink(await open(url));
 
     expect(back.getAttribute('href')).toBe(href);
     expect(back.textContent).toContain(label);
+  });
+
+  it('zeigt die Kachel zum Forum nur mit Zugang und fuehrt sonst zurueck', async () => {
+    expect(textOfLink(await open('/games/community'), '/games/community/forum')).toContain('Forum');
+
+    canUseForum.set(false);
+    const page = await open('/games/community/forum/1');
+
+    expect(TestBed.inject(Title).getTitle()).toBe('radish -- Community');
+    expect(page.querySelector('a[href="/games/community/forum"]')).toBeNull();
   });
 
   it('verlangt eine Anmeldung', async () => {

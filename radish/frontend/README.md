@@ -57,7 +57,8 @@ Login: `test-user` / `test-user` bzw. `test-user-2` / `test-user-2` (beide
 Rolle "Player" -- zwei Spieler, um Lobby und Spielstart durchzuspielen) oder
 `radish-admin` /
 `radish-admin` (Rolle "Radish-Admin", schaltet zusaetzlich den
-Admin-Tab frei -- siehe realm-radish.json).
+Admin-Tab frei -- siehe realm-radish.json). `forum-admin` / `forum-admin` hat nur
+die Rolle "Admin-Forum".
 
 ## Produktivbuild
 
@@ -152,6 +153,10 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     (`api/admin/news/`). Admins sehen auch geplante Eintraege: Liegt das
     Veroeffentlichungsdatum in der Zukunft, sehen Leser sie erst ab dann
     (`publish-date.ts` rechnet zwischen Formularfeld und API um).
+  - `community/forum/` -- das Forum unter `/games/community/forum`: Topics als Kacheln,
+    darunter Threads und Posts, seitenweise zu 20. Zugang mit "Player" oder
+    "Admin-Forum"; nur mit "Admin-Forum" lassen sich Topics pflegen, Threads
+    schliessen und verschieben und fremde Beitraege loeschen.
   - `community/wanted/` -- "Radish sucht" unter `/games/community/radish-sucht`:
     alle Beitraege, der neueste zuerst (`api/public/wanted/`, geht auch ohne
     Token). Den einzelnen Beitrag zeigt hier wie bei den News `shared/post-card/`. Mit der Rolle

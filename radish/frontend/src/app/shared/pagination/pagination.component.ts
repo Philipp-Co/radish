@@ -1,5 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
+import { pageCount } from './page-count';
+
 /** @brief Leiste zum Blaettern unter einer Liste, die das Backend seitenweise liefert. */
 @Component({
   selector: 'app-pagination',
@@ -46,6 +48,6 @@ export class PaginationComponent {
   @Output() readonly pageChange = new EventEmitter<number>();
 
   protected get pageCount(): number {
-    return Math.max(1, Math.ceil(this.count / this.pageSize));
+    return pageCount(this.count, this.pageSize);
   }
 }
