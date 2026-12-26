@@ -487,7 +487,8 @@ rm ~/seed.sql
 ```
 
 Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
-Server im Admin-Bereich (Rolle `Radish-Admin`); was sich lokal ändert, kommt nicht von
+Server im Admin-Bereich (Rolle `Radish-Admin`), die Topics des Forums im Forum selbst (Rolle
+`Admin-Forum`); was sich lokal ändert, kommt nicht von
 selbst hinüber.
 
 ### Anmelden
@@ -524,12 +525,12 @@ und rät, in der Konsole einen dauerhaften anzulegen.
 In der Konsole ändert man nur noch, was nicht im Repo steht: Spieler-Konten, das Passwort
 von `radish-admin`, den Mailversand. Realm-Einstellungen, Clients und Rollen gleicht
 `keycloak-config` bei jedem Start mit dem Image ab (siehe „Keycloak-Realm“); eine Änderung
-daran in der Konsole ist beim nächsten `docker compose up` wieder weg.
+an denen aus dem Repo ist beim nächsten `docker compose up` wieder weg.
 
-### Rollen im Terminal vergeben
+### Rollen im Terminal anlegen und zuweisen
 
 Ohne Browser geht es mit `kcadm.sh` im Keycloak-Container. Die Rollen von radish sind
-Realm-Rollen: `Player`, `Radish-Admin`, `Technischer-User-Backend`,
+Realm-Rollen: `Player`, `Radish-Admin`, `Admin-Forum`, `Technischer-User-Backend`,
 `Technischer-User-Server`. Aus `/opt/radish/deploy` eine Shell öffnen:
 
 ```bash
@@ -544,16 +545,44 @@ K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kcadm.config"
 $K config credentials $C --server http://localhost:8080 --realm master --user admin
 ```
 
-Wer den Benutzernamen nicht genau kennt, sucht nach einem Teil davon:
+#### Neue Rolle anlegen
+
+Welche Rollen es gibt:
+
+```bash
+$K get roles $C -r radish --fields name
+```
+
+Eine neue anlegen, hier `Admin-Forum`:
+
+```bash
+$K create roles $C -r radish -s name=Admin-Forum -s 'description=Verwaltet das Forum: pflegt die Topics und loescht fremde Beitraege.'
+```
+
+`Role with name Admin-Forum already exists` heißt: Es gibt sie schon, nichts zu tun. Bei
+`Admin-Forum` ist das nach einem Update der Normalfall, denn die Rolle steht in
+`docker/keycloak/realm-radish.json`, und `keycloak-config` legt sie beim Start an. Von Hand
+braucht man sie nur vorher. Der Name muss Zeichen für Zeichen stimmen, auch in Groß- und
+Kleinschreibung: Nach ihm prüft das Backend.
+
+Eine von Hand angelegte Rolle und ihre Zuweisungen lässt `keycloak-config` stehen. Sie fehlt
+aber auf jedem neu aufgesetzten Server. Eine Rolle, die radish braucht, gehört deshalb immer
+auch in `docker/keycloak/realm-radish.json`. Was eine Rolle darf, steht in
+[docs/rollen-und-berechtigungen.md](../docs/rollen-und-berechtigungen.md).
+
+#### Rolle einer Person zuweisen
+
+Die Person braucht ein Konto, sie registriert sich also zuerst selbst. Wer den Benutzernamen
+nicht genau kennt, sucht nach einem Teil davon:
 
 ```bash
 $K get users $C -r radish -q username=<teil> --fields username,email
 ```
 
-Rolle vergeben, ansehen und wieder entziehen (`--rolename` darf mehrfach stehen):
+Rolle zuweisen, ansehen und wieder entziehen (`--rolename` darf mehrfach stehen):
 
 ```bash
-$K add-roles $C -r radish --uusername <benutzer> --rolename Player
+$K add-roles $C -r radish --uusername <benutzer> --rolename Admin-Forum
 ```
 
 ```bash
@@ -561,8 +590,16 @@ $K get-roles $C -r radish --uusername <benutzer>
 ```
 
 ```bash
-$K remove-roles $C -r radish --uusername <benutzer> --rolename Player
+$K remove-roles $C -r radish --uusername <benutzer> --rolename Admin-Forum
 ```
+
+Wer eine Rolle hat:
+
+```bash
+$K get roles/Admin-Forum/users $C -r radish --fields username
+```
+
+#### Danach
 
 Aufräumen, damit kein Token im Container liegen bleibt:
 
@@ -593,7 +630,10 @@ Realm auf den Stand des Images, bevor Backend und game-server starten
 | Rollen der Service-Accounts von Backend und game-server | im Realm `master` alles außer dem Brute-Force-Schutz, auch den Admin und sein Passwort |
 | im Realm `master` den Brute-Force-Schutz (dieselben Werte wie in `radish`) | |
 
-Was in der Konsole an der linken Spalte geändert wird, überschreibt der nächste Start.
+Was in der Konsole an der linken Spalte geändert wird, überschreibt der nächste Start. Das
+gilt für Clients und Rollen, die im Repo stehen; auch ein von Hand angelegter Mapper an einem
+dieser Clients verschwindet. Ganze Clients und Rollen, die jemand von Hand anlegt, lässt der
+Abgleich stehen. Er löscht nur, was er selbst angelegt hat und was aus dem Repo entfernt wurde.
 Dauerhaft ändert man es in `docker/keycloak/realm-radish.json` bzw.
 `docker/keycloak/realm-production.jq` und mit neuen Images.
 
@@ -628,8 +668,10 @@ Vorher:
 2. Prüfen, dass `RADISH_KEYCLOAK_ADMIN_PASSWORD` in `.env` das Passwort ist, mit dem man
    sich in der Konsole als `admin` im Realm `master` anmeldet. Wenn nicht: in `.env`
    eintragen.
-3. Von Hand angelegte Clients, Realm-Rollen oder Mapper, die bleiben sollen, gehören
+3. Von Hand angelegte Mapper an den Clients von radish, die bleiben sollen, gehören
    vorher in `docker/keycloak/realm-radish.json`; sonst entfernt der Abgleich sie.
+   Eigene Clients und Realm-Rollen lässt er stehen; was radish braucht, gehört trotzdem
+   dorthin, sonst fehlt es auf einem neuen Server.
 
 Dann wie unter „Aktualisieren“.
 
@@ -731,7 +773,8 @@ sudo docker compose logs keycloak | grep -E "Migrating|started in"
 Alle Daten, die der Anwendung und die von Keycloak, stehen in der einen Datenbank. Ein
 Dump enthält beide Schemas, also auch die Passwort-Hashes der Spieler und alle
 Chatnachrichten im Klartext, die noch nicht gelöscht sind – deshalb nur für dich lesbar
-(`umask 077`) und in dein Home-Verzeichnis:
+(`umask 077`) und in dein Home-Verzeichnis. Der Dump nimmt immer die ganze Datenbank, neue
+Tabellen wie die des Forums sind also ohne Zutun dabei:
 
 ```bash
 (umask 077; sudo docker compose exec -T db pg_dump -U radish radish > ~/radish-$(date +%F).sql)

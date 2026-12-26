@@ -33,10 +33,14 @@ brauchen keine Datenbank.
 api/models  ←  api/domain  ←  api/interfaces/{admin,player,servers,public,auth,<modul>}
 ```
 
-Durchgesetzt von `api/tests/architecture/test_architecture.py` (PyTestArch): nicht nach
+Durchgesetzt von den Tests unter `api/tests/architecture/` (PyTestArch): nicht nach
 oben importieren; `admin`, `player` und `servers` importieren einander nicht — was mehrere
 brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`); `auth` importiert keinen
-dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Regel ist eine neue Testmethode dort.
+dieser Bereiche; `public` und die drei importieren einander nicht. Jedes Subsystem hat dort ein eigenes
+Verzeichnis mit seinem Namen (`news/test_architecture.py`, mit Views dazu `news/test_permissions.py`), auch die Bereiche `admin`, `player`, `servers`, `public` und
+`auth`; Regeln ohne Subsystem, etwa die Schichten, liegen in `gemeinsam/`, Helfer in `helpers.py`
+und `permission_helpers.py`. Eine neue Regel ist
+eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
 
 - **Neue Subsysteme** liegen je Schicht in einem eigenen Ordner: `api/models/<modul>/`, `api/domain/<modul>/`,
   `api/interfaces/<modul>/` (ADR 6), nie unter `api/<modul>/` und ihre Views nie unter `interfaces/{admin,player,public}/`.
@@ -50,11 +54,13 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
   ADR 2). Der Testnutzer
   `radish-admin` hat **nur** Radish-Admin, nicht Player. Jede DRF-View nennt
   `permission_classes = [IsAuthenticated, Has…Role]` ihres Bereichs selbst; ohne greift
-  nur der Standard `IsAuthenticated`. `api/tests/architecture/test_permissions.py`
-  prüft das je URL-Bereich — ein neuer Bereich braucht dort einen Eintrag.
+  nur der Standard `IsAuthenticated`. Das prüft jedes Subsystem
+  selbst in `api/tests/architecture/<subsystem>/test_permissions.py`, dort stehen seine URL-Bereiche mit ihrer Rolle.
+  Fehlt die Datei, schlägt `gemeinsam/test_routen.py` fehl.
 - Einzige Ausnahme von der Rollenpflicht ist `public` (ADR 4): `/api/public/<subsystem>/…` liest jeder ohne
   Anmeldung. Jede View dort setzt `authentication_classes = []` und `permission_classes = [AllowAny]`, bietet nur
-  GET an und liefert nur, was zur Veröffentlichung bestimmt ist. Rechte und Methoden prüft `test_permissions.py`.
+  GET an und liefert nur, was zur Veröffentlichung bestimmt ist. Rechte und Methoden prüft die
+  `test_permissions.py` des Subsystems.
 - `social` (Freundesystem) ist in sich abgeschlossen (ADR 3): `api/domain/social/` importiert
   aus `api` nur `api.domain.errors` und `api.models.social`, und nichts sonst unter `domain/`
   importiert `social` (beides Architekturtests). Was es von außen braucht, beschreibt es als abstrakte Klasse
@@ -77,6 +83,14 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
   (Architekturtests); ähnlicher Code bleibt deshalb doppelt. `impressum` und `datenschutz` haben höchstens eine Zeile
   (Id 1), nie Gespeichertes ist leer, `PATCH` ändert nur die genannten Felder. `lizenzen_license` steht in den Startdaten
   (`scripts/db-dump-seed.sh`).
+- `forum` ist ebenso abgeschlossen (Architekturtests) und liegt in `api/{models,domain,interfaces}/forum/` (ADR 6). Es hat einen eigenen
+  URL-Bereich (ADR 8): `/api/forum/…` verlangt „Player“ **oder** „Admin-Forum“ (`HasForumRole`, beide über `radish-web`),
+  `/api/forum/admin/…` nur „Admin-Forum“ (`HasForumAdminRole`); „Radish-Admin“ genügt für keines von beiden,
+  der Testnutzer `forum-admin` hat nur „Admin-Forum“. Benutzer kennt es nur als Id und Name (`AuthorIdentity`, aus
+  `interfaces/forum/request_author.py`); `forum_author.id` = `Player.id`, kein Fremdschlüssel. Die Spieler-Id steht in
+  keiner Antwort, stattdessen `is_author`. Funktionen `…_own_…` prüfen die Autorschaft, die übrigen sind für Forum-Admins.
+  Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post. `forum_topic` steht in den Startdaten
+  (`scripts/db-dump-seed.sh`), Threads, Posts und Autoren nie. Titel, Texte und Namen kommen nie ins Log.
 - `notifications` (Hinweise an Spieler) liegt wie `social` in `api/{models,domain,interfaces}/notifications/` und
   kennt kein anderes Subsystem. Andere verschicken mit
   `api.domain.notifications.notifications.notify`, aber nur aus ihrer Interface-Schicht, nie aus `domain/` (beides

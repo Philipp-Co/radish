@@ -54,6 +54,35 @@ describe('ApiService', () => {
     expect(backend.expectOne({ method, url }).request.body).toEqual(body);
   });
 
+  const topicInput = { name: 'Strategie', description: 'Wie man gewinnt.' };
+  const threadInput = { title: 'Erster Zug', description: 'Kurz.', content: 'Lang.' };
+  const postInput = { content: 'Ja.' };
+
+  it.each<[string, string, unknown, (api: ApiService) => Observable<unknown>]>([
+    ['GET', '/api/forum/topics/7/', null, (service) => service.getForumTopic(7)],
+    ['POST', '/api/forum/admin/topics/', topicInput, (service) => service.createForumTopic(topicInput)],
+    ['PUT', '/api/forum/admin/topics/7/', topicInput, (service) => service.updateForumTopic(7, topicInput)],
+    ['DELETE', '/api/forum/admin/topics/7/', null, (service) => service.deleteForumTopic(7)],
+    ['GET', '/api/forum/topics/7/threads/?page=2', null, (service) => service.listForumThreads(7, false, 2)],
+    ['GET', '/api/forum/topics/7/threads/?page=2&closed=1', null, (service) => service.listForumThreads(7, true, 2)],
+    ['POST', '/api/forum/topics/7/threads/', threadInput, (service) => service.createForumThread(7, threadInput)],
+    ['GET', '/api/forum/threads/5/', null, (service) => service.getForumThread(5)],
+    ['PUT', '/api/forum/threads/5/', threadInput, (service) => service.updateForumThread(5, threadInput)],
+    ['DELETE', '/api/forum/threads/5/', null, (service) => service.deleteForumThread(5)],
+    ['DELETE', '/api/forum/admin/threads/5/', null, (service) => service.deleteForumThreadAsAdmin(5)],
+    ['PUT', '/api/forum/admin/threads/5/closed/', { closed: true }, (service) => service.setForumThreadClosed(5, true)],
+    ['PUT', '/api/forum/admin/threads/5/topic/', { topic_id: 8 }, (service) => service.moveForumThread(5, 8)],
+    ['GET', '/api/forum/threads/5/posts/?page=2', null, (service) => service.listForumPosts(5, 2)],
+    ['POST', '/api/forum/threads/5/posts/', postInput, (service) => service.createForumPost(5, postInput)],
+    ['PUT', '/api/forum/posts/3/', postInput, (service) => service.updateForumPost(3, postInput)],
+    ['DELETE', '/api/forum/posts/3/', null, (service) => service.deleteForumPost(3)],
+    ['DELETE', '/api/forum/admin/posts/3/', null, (service) => service.deleteForumPostAsAdmin(3)],
+  ])('spricht das Forum mit %s %s an', (method, url, body, call) => {
+    call(api).subscribe();
+
+    expect(backend.expectOne({ method, url }).request.body).toEqual(body);
+  });
+
   const licenseInput = { name: 'RxJS', usage: 'Frontend', license: 'Apache-2.0', license_url: 'https://example.com/' };
 
   it.each<[string, string, unknown, (api: ApiService) => Observable<unknown>]>([

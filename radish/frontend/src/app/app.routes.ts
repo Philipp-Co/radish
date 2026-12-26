@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { adminGuard, authGuard } from './core/auth.guard';
+import { adminGuard, authGuard, forumGuard } from './core/auth.guard';
 import { CATALOG_MODELS } from './pages/games/admin/catalog/catalog-config';
 
 export const routes: Routes = [
@@ -117,6 +117,31 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/games/community/wanted/wanted.component').then((m) => m.WantedComponent),
         title: 'radish -- Radish sucht',
+      },
+      {
+        // forumGuard sitzt hier und gilt damit fuer Uebersicht, Topics und Threads.
+        path: 'community/forum',
+        canActivate: [forumGuard],
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/games/community/forum/forum.component').then((m) => m.ForumComponent),
+            title: 'radish -- Forum',
+          },
+          {
+            path: ':topicId',
+            loadComponent: () =>
+              import('./pages/games/community/forum/topic.component').then((m) => m.TopicComponent),
+            title: 'radish -- Forum: Topic',
+          },
+          {
+            path: ':topicId/:threadId',
+            loadComponent: () =>
+              import('./pages/games/community/forum/thread.component').then((m) => m.ThreadComponent),
+            title: 'radish -- Forum: Thread',
+          },
+        ],
       },
       {
         // Zusaetzlich zu authGuard an der Elternroute "games" noch

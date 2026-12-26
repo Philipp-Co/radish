@@ -42,8 +42,12 @@ ersten Start per `--import-realm`.
 ## Folgen
 
 - **Aenderungen am Realm nur noch ueber das Repo.** Was jemand in der Admin-Konsole an
-  Realm-Einstellungen, Clients oder Rollen aendert, ueberschreibt der naechste Start; ein
-  von Hand angelegter Client oder eine Rolle verschwindet.
+  Realm-Einstellungen, Clients oder Rollen aus dem Repo aendert, ueberschreibt der naechste
+  Start; ein von Hand angelegter Mapper an einem solchen Client verschwindet.
+- **Von Hand angelegte Rollen und Clients bleiben stehen** (berichtigt am 2026-12-26, vorher
+  stand hier das Gegenteil; an einem Test-Keycloak mit `keycloak-config-cli` 6.6.0 ✔). Der
+  Abgleich loescht nur, was er selbst angelegt hat und was dann aus dem Repo verschwindet.
+  Auf einem neuen Server fehlen sie; was radish braucht, gehoert deshalb ins Repo.
 - **Benutzer werden nie abgeglichen oder geloescht.** Die Datei fuer den Abgleich enthaelt
   nur die Service-Accounts (fuer deren Rollen), keine Spieler, nicht `radish-admin` und
   keine Passwoerter.

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { Router } from '@angular/router';
 
-import { adminGuard, authGuard } from './auth.guard';
+import { adminGuard, authGuard, forumGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('Guards', () => {
@@ -45,5 +45,22 @@ describe('Guards', () => {
       isAuthenticated.set(true);
       expect(serialize(run(adminGuard))).toBe('/games/home');
     });
+  });
+});
+
+describe('forumGuard', () => {
+  it.each([
+    [true, true],
+    [false, '/games/community'],
+  ])('fuehrt mit Zugang %s zu %s', (canUseForum, expected) => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthService, useValue: { canUseForum: signal(canUseForum) } }],
+    });
+
+    const result = TestBed.runInInjectionContext(() =>
+      forumGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    );
+
+    expect(result === true || TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe(expected);
   });
 });

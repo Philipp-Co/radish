@@ -17,6 +17,8 @@ const HUB: BackLink = { link: 'home', label: 'Zum Hub' };
 const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
   { page: /^games\/join$/, link: 'list', label: 'Laufende Spiele' },
   { page: /^games\/armies\//, link: 'armies', label: 'Armeen' },
+  { page: /^games\/community\/forum\/(\d+)\/\d+$/, link: 'community/forum/:id', label: 'Topic' },
+  { page: /^games\/community\/forum\/\d+$/, link: 'community/forum', label: 'Forum' },
   { page: /^games\/community\//, link: 'community', label: 'Community' },
 ];
 
@@ -37,7 +39,8 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * "Zum Hub" (home/), auf Unterseiten zweiter Ebene dagegen zu ihrer Liste:
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
  * Armee (armies/:id, armies/new) zu "Armeen" (armies/), "News" und
- * "Radish sucht" (community/...) zu "Community" (community/) -- siehe backLink.
+ * "Radish sucht" (community/...) zu "Community" (community/), ein Thread des Forums zu seinem
+ * Topic und das zu "Forum" (community/forum) -- siehe backLink.
  *
  * Unten rechts steht fuer Nutzer mit der Rolle "Player" das Freunde-Panel
  * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403. Ebenso die
@@ -104,7 +107,12 @@ export class GamesShellComponent {
     if (path === 'games/home') {
       return null;
     }
-    return PARENT_PAGES.find((parent) => parent.page.test(path)) ?? HUB;
+    const parent = PARENT_PAGES.find(({ page }) => page.test(path));
+    if (!parent) {
+      return HUB;
+    }
+    const [, id] = parent.page.exec(path) ?? [];
+    return { label: parent.label, link: parent.link.replace(':id', id) };
   }
 
   logout(): void {

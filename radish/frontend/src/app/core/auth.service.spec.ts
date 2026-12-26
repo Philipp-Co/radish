@@ -72,6 +72,18 @@ describe('AuthService', () => {
       expect(auth.displayName()).toBe('Jürgen');
     });
 
+    it.each([
+      [['Player'], true, false],
+      [['Admin-Forum'], true, true],
+      [['Radish-Admin'], false, false],
+    ])('laesst mit den Rollen %s ins Forum: %s, als Forum-Admin: %s', (roles, canUseForum, isForumAdmin) => {
+      storeTokens({ accessToken: jwt({ realm_access: { roles } }), expiresInMs: 3_600_000 });
+      const auth = create();
+
+      expect(auth.canUseForum()).toBe(canUseForum);
+      expect(auth.isForumAdmin()).toBe(isForumAdmin);
+    });
+
     it('faellt beim Namen auf preferred_username zurueck', () => {
       storeTokens({ accessToken: jwt({ preferred_username: 'test-user' }), expiresInMs: 3_600_000 });
       expect(create().displayName()).toBe('test-user');

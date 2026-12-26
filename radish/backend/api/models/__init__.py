@@ -156,6 +156,15 @@ from api.models import lizenzen
 
 from api.models import notifications
 
+# ---------------------------------------------------------------------------
+# Forum
+#
+# Wie das Freundesystem ein eigenes Paket: importiert wird
+# from api.models.forum import Topic.
+# ---------------------------------------------------------------------------
+
+from api.models import forum
+
 __all__ = [
     "GameServer",
     "Player",
@@ -217,4 +226,5 @@ __all__ = [
     "datenschutz",
     "lizenzen",
     "notifications",
+    "forum",
 ]

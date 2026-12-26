@@ -301,7 +301,7 @@ if not KEYCLOAK_CLIENT_SECRET:
 #
 # Ohne eigene permission_classes ist eine View nicht offen (DRF faellt sonst
 # auf AllowAny zurueck), sondern verlangt wenigstens ein gueltiges Token. Die
-# Rolle setzt jede View selbst; api/tests/architecture/test_permissions.py
+# Rolle setzt jede View selbst; api/tests/architecture/<subsystem>/test_permissions.py
 # prueft, dass sie zum URL-Bereich passt.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

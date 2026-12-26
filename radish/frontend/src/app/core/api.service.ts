@@ -117,6 +117,83 @@ export const NEWS_TITLE_MAX_LENGTH = 128;
 /** @brief So viele Zeichen darf der Text eines News-Eintrags haben (models/news/news_entry.py). */
 export const NEWS_TEXT_MAX_LENGTH = 4096;
 
+/** @brief Ein Topic des Forums (radish/backend/api/domain/forum/topics.py, TopicDocument). */
+export interface ForumTopic {
+  id: number;
+  name: string;
+  description: string;
+  /** Geschlossene Threads zaehlen nicht mit. */
+  open_thread_count: number;
+}
+
+/** @brief Was ein Forum-Admin an einem Topic eingibt (interfaces/forum/serializers/topic_serializer.py). */
+export type ForumTopicInput = Pick<ForumTopic, 'name' | 'description'>;
+
+/** @brief Ein Thread in der Liste seines Topics (domain/forum/threads.py, ThreadSummary). */
+export interface ForumThreadSummary {
+  id: number;
+  topic_id: number;
+  title: string;
+  description: string;
+  author_name: string;
+  /** Ob der angemeldete Nutzer der Autor ist. */
+  is_author: boolean;
+  /** Dann kommen keine Posts mehr dazu, und nur Forum-Admins loeschen noch. */
+  is_closed: boolean;
+  created_at: string;
+  /** Wann der Autor den Text zuletzt geaendert hat; null, wenn nie. */
+  updated_at: string | null;
+  post_count: number;
+}
+
+/** @brief Ein einzelner Thread samt Inhalt (domain/forum/threads.py, ThreadDocument). */
+export interface ForumThread extends ForumThreadSummary {
+  content: string;
+}
+
+/** @brief Was der Autor an einem Thread eingibt (interfaces/forum/serializers/thread_serializer.py). */
+export type ForumThreadInput = Pick<ForumThread, 'title' | 'description' | 'content'>;
+
+/** @brief Eine Seite der Threads eines Topics, der neueste zuerst; page ist die tatsaechlich gelieferte. */
+export interface ForumThreadPage {
+  threads: ForumThreadSummary[];
+  count: number;
+  page: number;
+  page_size: number;
+}
+
+/** @brief Ein Post unter einem Thread (domain/forum/posts.py, PostDocument). */
+export interface ForumPost {
+  id: number;
+  content: string;
+  author_name: string;
+  /** Ob der angemeldete Nutzer der Autor ist. */
+  is_author: boolean;
+  created_at: string;
+  updated_at: string | null;
+}
+
+/** @brief Was der Autor an einem Post eingibt (interfaces/forum/serializers/post_serializer.py). */
+export type ForumPostInput = Pick<ForumPost, 'content'>;
+
+/** @brief Eine Seite der Posts eines Threads, der aelteste zuerst; page ist die tatsaechlich gelieferte. */
+export interface ForumPostPage {
+  posts: ForumPost[];
+  count: number;
+  page: number;
+  page_size: number;
+}
+
+/** @brief So viele Zeichen duerfen die Texte des Forums haben (radish/backend/api/models/forum/). */
+export const FORUM_MAX_LENGTH = {
+  topicName: 128,
+  topicDescription: 1024,
+  threadTitle: 128,
+  threadDescription: 512,
+  threadContent: 8192,
+  postContent: 4096,
+} as const;
+
 /** @brief Die Werte des Impressums (domain/impressum/details.py, ImpressumDocument); nie Gespeichertes ist leer. */
 export interface Impressum {
   name: string;
@@ -893,6 +970,116 @@ export class ApiService {
    */
   deleteNews(id: number): Observable<void> {
     return this.http.delete<void>(`/api/admin/news/${id}/`);
+  }
+
+  /** @brief Liefert alle Topics des Forums, nach Namen (interfaces/forum/views/topic_views.py). */
+  listForumTopics(): Observable<ForumTopic[]> {
+    return this.http.get<{ topics: ForumTopic[] }>('/api/forum/topics/').pipe(map(({ topics }) => topics));
+  }
+
+  /** @brief Liefert ein Topic; 404, wenn es das nicht gibt. */
+  getForumTopic(id: number): Observable<ForumTopic> {
+    return this.http.get<ForumTopic>(`/api/forum/topics/${id}/`);
+  }
+
+  /**
+   * @brief Legt ein Topic an; braucht wie Aendern und Loeschen die Rolle "Admin-Forum"
+   *        (interfaces/forum/views/admin_views.py).
+   *
+   * @param input Name und Beschreibung, beide nicht leer.
+   * @return Das gespeicherte Topic; 400 je Feld, 409 am Feld name, wenn er vergeben ist.
+   */
+  createForumTopic(input: ForumTopicInput): Observable<ForumTopic> {
+    return this.http.post<ForumTopic>('/api/forum/admin/topics/', input);
+  }
+
+  /** @brief Ersetzt Name und Beschreibung eines Topics; Fehler wie beim Anlegen, 404, wenn es das nicht mehr gibt. */
+  updateForumTopic(id: number, input: ForumTopicInput): Observable<ForumTopic> {
+    return this.http.put<ForumTopic>(`/api/forum/admin/topics/${id}/`, input);
+  }
+
+  /** @brief Loescht ein Topic samt allen Threads und Posts. */
+  deleteForumTopic(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/admin/topics/${id}/`);
+  }
+
+  /**
+   * @brief Liefert eine Seite der Threads eines Topics, der neueste zuerst (interfaces/forum/views/thread_views.py).
+   *
+   * @param topicId Id des Topics.
+   * @param closed true liefert nur geschlossene Threads, false nur offene.
+   * @param page Die gewuenschte Seite ab 1.
+   * @return Die Seite, oder die letzte vorhandene, wenn es die gewuenschte nicht gibt; 404 ohne das Topic.
+   */
+  listForumThreads(topicId: number, closed: boolean, page: number): Observable<ForumThreadPage> {
+    const params: Record<string, number> = closed ? { page, closed: 1 } : { page };
+    return this.http.get<ForumThreadPage>(`/api/forum/topics/${topicId}/threads/`, { params });
+  }
+
+  /** @brief Liefert einen Thread samt Inhalt, ohne seine Posts; 404, wenn es ihn nicht gibt. */
+  getForumThread(id: number): Observable<ForumThread> {
+    return this.http.get<ForumThread>(`/api/forum/threads/${id}/`);
+  }
+
+  /** @brief Legt einen Thread an und liefert ihn; 400 je Feld, 404, wenn es das Topic nicht mehr gibt. */
+  createForumThread(topicId: number, input: ForumThreadInput): Observable<ForumThread> {
+    return this.http.post<ForumThread>(`/api/forum/topics/${topicId}/threads/`, input);
+  }
+
+  /** @brief Ersetzt die Texte eines eigenen Threads; 403, wenn er fremd ist, 409, wenn er geschlossen ist. */
+  updateForumThread(id: number, input: ForumThreadInput): Observable<ForumThread> {
+    return this.http.put<ForumThread>(`/api/forum/threads/${id}/`, input);
+  }
+
+  /** @brief Loescht einen eigenen Thread samt allen Posts; 403, wenn er fremd ist, 409, wenn er geschlossen ist. */
+  deleteForumThread(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/threads/${id}/`);
+  }
+
+  /** @brief Loescht einen beliebigen Thread samt allen Posts; braucht die Rolle "Admin-Forum". */
+  deleteForumThreadAsAdmin(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/admin/threads/${id}/`);
+  }
+
+  /** @brief Schliesst einen Thread oder oeffnet ihn wieder und liefert ihn; braucht die Rolle "Admin-Forum". */
+  setForumThreadClosed(id: number, closed: boolean): Observable<ForumThread> {
+    return this.http.put<ForumThread>(`/api/forum/admin/threads/${id}/closed/`, { closed });
+  }
+
+  /** @brief Verschiebt einen Thread samt Posts in ein anderes Topic und liefert ihn; braucht "Admin-Forum". */
+  moveForumThread(id: number, topicId: number): Observable<ForumThread> {
+    return this.http.put<ForumThread>(`/api/forum/admin/threads/${id}/topic/`, { topic_id: topicId });
+  }
+
+  /**
+   * @brief Liefert eine Seite der Posts eines Threads, der aelteste zuerst (interfaces/forum/views/post_views.py).
+   *
+   * @param threadId Id des Threads.
+   * @param page Die gewuenschte Seite ab 1.
+   * @return Die Seite, oder die letzte vorhandene, wenn es die gewuenschte nicht gibt; 404 ohne den Thread.
+   */
+  listForumPosts(threadId: number, page: number): Observable<ForumPostPage> {
+    return this.http.get<ForumPostPage>(`/api/forum/threads/${threadId}/posts/`, { params: { page } });
+  }
+
+  /** @brief Schreibt einen Post und liefert ihn; 400 am Feld content, 409, wenn der Thread geschlossen ist. */
+  createForumPost(threadId: number, input: ForumPostInput): Observable<ForumPost> {
+    return this.http.post<ForumPost>(`/api/forum/threads/${threadId}/posts/`, input);
+  }
+
+  /** @brief Ersetzt den Text eines eigenen Posts; 403, wenn er fremd ist, 409, wenn der Thread geschlossen ist. */
+  updateForumPost(id: number, input: ForumPostInput): Observable<ForumPost> {
+    return this.http.put<ForumPost>(`/api/forum/posts/${id}/`, input);
+  }
+
+  /** @brief Loescht einen eigenen Post; 403, wenn er fremd ist, 409, wenn der Thread geschlossen ist. */
+  deleteForumPost(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/posts/${id}/`);
+  }
+
+  /** @brief Loescht einen beliebigen Post; braucht die Rolle "Admin-Forum". */
+  deleteForumPostAsAdmin(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/admin/posts/${id}/`);
   }
 
   /**

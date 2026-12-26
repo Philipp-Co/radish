@@ -1,7 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** @brief Seite "Community" unter /games/community: die Kacheln zu allem, was mit der Community zu tun hat. */
+import { AuthService } from '../../../core/auth.service';
+
+/** @brief Seite "Community" unter /games/community: die Kacheln zu ihren Seiten, das Forum nur mit Zugang. */
 @Component({
   selector: 'app-community-home',
   imports: [RouterLink],
@@ -16,6 +18,12 @@ import { RouterLink } from '@angular/router';
         <strong>Radish sucht</strong>
         <span class="muted">Wofür wir gerade Leute suchen.</span>
       </a>
+      @if (auth.canUseForum()) {
+        <a class="card tile" routerLink="/games/community/forum">
+          <strong>Forum</strong>
+          <span class="muted">Fragen, Ideen und Gespräche rund um radish.</span>
+        </a>
+      }
     </nav>
   `,
   styles: [
@@ -27,4 +35,6 @@ import { RouterLink } from '@angular/router';
     `,
   ],
 })
-export class CommunityHomeComponent {}
+export class CommunityHomeComponent {
+  protected readonly auth = inject(AuthService);
+}

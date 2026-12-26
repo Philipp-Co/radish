@@ -73,6 +73,8 @@ PLAYER_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Play
 # steht fuer ein Token eines Nutzers mit der Realm-Rolle "Radish-Admin"
 # (siehe docker/keycloak/realm-radish.json, User "radish-admin").
 ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Radish-Admin"]}}
+# Nur "Admin-Forum", ohne "Player", wie der User "forum-admin".
+FORUM_ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Admin-Forum"]}}
 SERVER_TOKEN: TestToken = {"azp": "radish-game-server", "realm_access": {"roles": ["Technischer-User-Server"]}}
 
 # Fester Katalog fuer die Tests: die Spezies "Menschen" und je TerrainCode

@@ -38,6 +38,11 @@ api/
                          sender, created_at, payload
     news/                GET public/news/ liefert die veröffentlichten News seitenweise zu 20; admin/news/ pflegt
                          alle, auch geplante (published_at in der Zukunft)
+    forum/               Forum unter /api/forum/... (Rolle "Player" oder "Admin-Forum", ADR 8): Topics lesen, Threads
+                         und Posts schreiben, eigene ändern und löschen, solange der Thread offen ist. request_author.py macht aus dem Player des
+                         Tokens Id und Name für domain/forum/. Listen kommen seitenweise zu 20 mit ?page=,
+                         geschlossene Threads mit ?closed=1. forum/admin/... (nur "Admin-Forum") pflegt Topics,
+                         schließt, öffnet und verschiebt Threads und löscht fremde Beiträge
     impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
     datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/
     lizenzen/            GET public/lizenzen/, POST admin/lizenzen/, DELETE admin/lizenzen/<id>/
@@ -66,6 +71,10 @@ api/
     datenschutz/         Ebenso für die Datenschutzseite, bisher nur Name und E-Mail des Datenschutzbeauftragten;
                          die Texte stehen im Frontend
     lizenzen/            Die Liste der Lizenzen; ihre Tabelle gehört zu den Startdaten
+    forum/               Forum: Topics (topics.py), Threads (threads.py) und Posts (posts.py). Was nur der Autor darf, heißt
+                         ..._own_..., das Gegenstück für Forum-Admins prüft keine Autorschaft. Von einem Benutzer kennt es nur Id und Name
+                         (authors.py); die Id hat den Wert von Player.id, ohne Fremdschlüssel. Kennt kein anderes
+                         Thema der domain. Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
   models/                Datenbankmodelle, eine Datei je Model
@@ -259,9 +268,13 @@ bisher aber nicht genutzt.
 
 ### Architektur mit PyTestArch
 
-Die Architekturregeln stehen als Tests in
-[`api/tests/architecture/test_architecture.py`](api/tests/architecture/test_architecture.py)
-und laufen mit `python manage.py test api` – nach dem Vorbild von ArchUnit für
+Die Architekturregeln stehen als Tests unter
+[`api/tests/architecture/`](api/tests/architecture/), je Subsystem in einem
+Verzeichnis mit seinem Namen (`news/test_architecture.py`). Was keinem Subsystem
+gehört, etwa die Schichten, liegt in `gemeinsam/`, gemeinsame Helfer in
+`helpers.py` und `permission_helpers.py`. Ein Subsystem mit Views hat daneben eine
+`test_permissions.py`: jede View verlangt die Rolle ihres URL-Bereichs, öffentliche lesen
+nur (ADR 4). Fehlt sie, schlägt `gemeinsam/test_routen.py` fehl. Sie laufen mit `python manage.py test api` – nach dem Vorbild von ArchUnit für
 Java, mit [PyTestArch](https://github.com/zyskarch/pytestarch). Trotz des Namens
 braucht es kein pytest: eine Regel wirft bei einem Verstoß ein `AssertionError`,
 das unittest als fehlgeschlagenen Test meldet, mit dem verbotenen Import in der
@@ -271,6 +284,7 @@ Meldung.
 |---|---|
 | `models` importiert weder `domain` noch `interfaces` | Schichten: nach unten importieren ist erlaubt, nach oben nicht |
 | `domain` importiert nicht `interfaces` | Geschäftslogik kennt kein HTTP |
+| `domain` importiert weder `rest_framework` noch `django.http` | Fehler wirft die domain als `DomainError`, die Antwort baut `interfaces/exception_handler.py` |
 | `interfaces.admin`, `.player` und `.servers` importieren einander nicht | die Verantwortungsbereiche bleiben getrennt; was mehrere brauchen, gehört nach `domain/` (z.B. `games.ending.end_started_game`) |
 | `interfaces.auth` importiert keinen dieser Bereiche | alle Bereiche nutzen auth, nicht umgekehrt |
 | `domain.social` und `models.social` importieren aus `api` nur sich selbst und `domain.errors` | das Freundesystem ist in sich abgeschlossen (ADR 3); was es braucht, setzt `interfaces.social` um |
@@ -285,11 +299,13 @@ Meldung.
 | `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre Interface-Schicht dazu `HasAdminRole` | drei abgeschlossene Module (ADR 6), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
+| `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst und `domain.errors`, `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
+| nur `api.models` und `interfaces.urls` importieren `forum` | dieselbe Grenze von der anderen Seite |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
 | außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |
-| `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain, hier auch für `from django.http import …` geprüft |
+| `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain |
 
-Eine neue Regel ist eine neue Testmethode in dieser Datei.
+Eine neue Regel ist eine neue Testmethode im Verzeichnis ihres Subsystems.
 
 ### Tests
 
