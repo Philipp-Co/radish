@@ -1,0 +1,91 @@
+from datetime import timedelta
+from unittest import mock
+
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from api.domain.errors import Invalid
+from api.models import GameServer, Player
+from api.models.notifications import Notification
+from api.models.social import ChatMessage
+from api.tests.helpers import TestResponse
+from api.tests.social_test_case import SocialTestCase
+
+
+class SocialNoticeTests(SocialTestCase):
+    """Wer angeschrieben, angefragt, bestaetigt oder eingeladen wird, bekommt genau einen Hinweis."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        GameServer.objects.create(name="server", address="10.0.0.1", port=7000)
+
+    def send(self, client: APIClient, other: Player) -> TestResponse:
+        """Schreibt dem anderen eine Nachricht."""
+        return client.post(f"/api/client/chats/{other.identifier}/", {"text": "streng geheim"}, format="json")
+
+    def invite(self, client: APIClient, other: Player) -> TestResponse:
+        """Laedt den anderen zu einem Spiel ein."""
+        return client.post("/api/client/invitations/", {"identifier": other.identifier}, format="json")
+
+    def assert_only_notice(self, sender: str, receiver: Player, payload: str, valid: timedelta) -> None:
+        """Prueft, dass genau dieser Hinweis wartet, und entfernt ihn."""
+        notice: Notification = Notification.objects.get()
+        self.assertEqual((notice.sender, notice.receiver, notice.payload), (sender, receiver.id, payload))
+        self.assertAlmostEqual(notice.valid_until - notice.created_at, valid, delta=timedelta(seconds=1))
+        notice.delete()
+
+    def test_nachricht_weist_den_empfaenger_ohne_ihren_text_hin(self) -> None:
+        self.send(self.as_anna, self.bert)
+
+        self.assert_only_notice(
+            "social.chat", self.bert, "anna hat dir eine Nachricht geschrieben.", timedelta(minutes=1)
+        )
+
+    def test_einladung_weist_den_eingeladenen_hin(self) -> None:
+        self.invite(self.as_anna, self.bert)
+
+        self.assert_only_notice(
+            "social.invitations", self.bert, "anna hat dich zum Spielen aufgefordert.", timedelta(minutes=15)
+        )
+
+    def test_nur_neue_anfrage_und_erste_bestaetigung_loesen_einen_hinweis_aus(self) -> None:
+        self.befriend(self.as_anna, self.bert)
+        self.befriend(self.as_anna, self.bert)
+        self.assert_only_notice("social.friends", self.bert, "anna möchte mit dir befreundet sein.", timedelta(days=1))
+
+        self.befriend(self.as_bert, self.anna)
+        self.befriend(self.as_bert, self.anna)
+        self.assert_only_notice(
+            "social.friends", self.anna, "bert hat deine Freundschaftsanfrage angenommen.", timedelta(days=1)
+        )
+
+    def test_wer_ignoriert_wird_loest_keinen_hinweis_aus(self) -> None:
+        self.ignore(self.as_bert, self.anna)
+
+        response: TestResponse
+        for response in (
+            self.send(self.as_anna, self.bert),
+            self.befriend(self.as_anna, self.bert),
+            self.invite(self.as_anna, self.bert),
+        ):
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Notification.objects.exists())
+
+    def test_auch_der_laengste_name_passt_in_jeden_hinweis(self) -> None:
+        # Vier Byte je Zeichen, so lang wie Player.name hoechstens sein darf.
+        carl: Player = self.create_player("carl")
+        carl.name = "🥕" * 255
+        carl.save()
+        as_carl: APIClient = self.client_for(carl)
+        self.befriend(self.as_bert, carl)
+
+        self.assertEqual(self.send(as_carl, self.anna).status_code, status.HTTP_201_CREATED)
+        self.assertEqual(self.befriend(as_carl, self.anna).status_code, status.HTTP_200_OK)
+        self.assertEqual(self.befriend(as_carl, self.bert).data, {"status": "friends"})
+        self.assertEqual(self.invite(as_carl, self.anna).status_code, status.HTTP_201_CREATED)
+
+    def test_ohne_hinweis_wird_auch_die_nachricht_nicht_gespeichert(self) -> None:
+        with mock.patch("api.interfaces.social.notices.notify", side_effect=Invalid("zu lang")):
+            self.assertEqual(self.send(self.as_anna, self.bert).status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.assertFalse(ChatMessage.objects.exists())

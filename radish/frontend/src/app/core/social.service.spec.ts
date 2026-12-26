@@ -1,24 +1,35 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { chat, friendLists, memoryStorage, player } from '../../testing/social';
 import { ApiService } from './api.service';
+import { NotificationMessage, NotificationService } from './notification.service';
 import { SocialService } from './social.service';
 
 describe('SocialService', () => {
   let api: Record<'getFriends' | 'getInvitations' | 'getChats', ReturnType<typeof vi.fn>>;
   let social: SocialService;
+  let notifications: { connected: Subject<void>; arrived: Subject<NotificationMessage> };
 
   function create(): SocialService {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: ApiService, useValue: api }] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ApiService, useValue: api },
+        { provide: NotificationService, useValue: notifications },
+      ],
+    });
     social = TestBed.inject(SocialService);
     social.start();
     return social;
   }
 
+  const arriveFrom = (sender: string) =>
+    notifications.arrived.next({ sender, created_at: '2026-12-26T10:15:00+00:00', payload: 'Text' });
+
   beforeEach(() => {
+    notifications = { connected: new Subject(), arrived: new Subject() };
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     vi.stubGlobal('localStorage', memoryStorage());
     api = {
@@ -49,15 +60,44 @@ describe('SocialService', () => {
     expect(social.newsFrom().size).toBe(0);
 
     api.getChats.mockReturnValue(of([chat('bert', 8)]));
-    vi.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(60_000);
     expect(social.newsFrom().has('id-bert')).toBe(true);
   });
 
   it('behaelt den letzten Stand, wenn eine Abfrage scheitert', () => {
     create();
     api.getInvitations.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 502 })));
-    vi.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(60_000);
     expect(social.invitations()).toEqual([player('carl')]);
+  });
+
+  it('laedt bei Hinweisen von social gebuendelt nach, bei anderen nicht', () => {
+    create();
+    arriveFrom('community.news');
+    vi.advanceTimersByTime(1000);
+    expect(api.getFriends).toHaveBeenCalledTimes(1);
+
+    arriveFrom('social.chat');
+    arriveFrom('social.friends');
+    vi.advanceTimersByTime(1000);
+    expect(api.getFriends).toHaveBeenCalledTimes(2);
+
+    social.stop();
+    arriveFrom('social.chat');
+    vi.advanceTimersByTime(60_000);
+    expect(api.getFriends).toHaveBeenCalledTimes(2);
+  });
+
+  it('laedt nach jedem Verbinden nach, sonst nur einmal je Minute', () => {
+    create();
+    notifications.connected.next();
+    vi.advanceTimersByTime(500);
+    expect(api.getChats).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(59_999);
+    expect(api.getChats).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(1);
+    expect(api.getChats).toHaveBeenCalledTimes(3);
   });
 
   it('fragt nach einer Aktion sofort neu ab, auch wenn sie scheitert', () => {

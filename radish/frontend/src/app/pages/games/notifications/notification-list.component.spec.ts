@@ -59,12 +59,19 @@ describe('NotificationListComponent', () => {
     expect(element.textContent).not.toContain('Alle schließen');
   });
 
+  it('zeigt statt des technischen Absenders eine Ueberschrift', async () => {
+    await show([{ ...notification(1), sender: 'social.chat' }]);
+
+    expect(titles()).toEqual(['Nachricht']);
+    expect(element.textContent).not.toContain('social.chat');
+  });
+
   it('zeigt die neuesten drei und rueckt beim Schliessen nach', async () => {
     await show([5, 4, 3, 2, 1].map((id) => notification(id)));
     expect(titles()).toEqual(['Absender 5', 'Absender 4', 'Absender 3']);
     expect(element.textContent).toContain('Noch 2 weitere');
 
-    await click(element.querySelector('[aria-label="Hinweis von Absender 4 schließen"]')!);
+    await click(element.querySelector('[aria-label="Hinweis schließen: Text 4"]')!);
     expect(titles()).toEqual(['Absender 5', 'Absender 3', 'Absender 2']);
     expect(element.textContent).toContain('Noch 1 weitere');
 

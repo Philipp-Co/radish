@@ -65,6 +65,8 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
   Namen ergänzt `interfaces/social/identities.py`. Wer Player löscht, muss dort mit aufräumen.
   Wer ein Spiel in der Lobby löscht, zieht in der Interface-Schicht seine Einladungen zurück
   (`LeaveGameView`, `ServerView`); eine Einladung gilt über `lobby_id` nur für ihr eines Spiel.
+  Hinweise an den anderen Spieler verschicken die Views über `interfaces/social/notices.py`, in derselben Transaktion
+  wie die Aktion; `domain/social/` weiß davon nichts.
 - `wanted` („Radish sucht“) ist ebenso abgeschlossen: `api/domain/wanted/` importiert aus `api` nur
   `api.domain.errors` und `api.models.wanted`, und nichts sonst unter `domain/` importiert `wanted`
   (beides Architekturtests). Admin- und Leseseite geben einen Beitrag gleich aus (`posts.post_document`).
@@ -78,7 +80,9 @@ dieser Bereiche; `public` und die drei importieren einander nicht. Eine neue Reg
 - `notifications` (Hinweise an Spieler) liegt wie `social` in `api/{models,domain,interfaces}/notifications/` und
   kennt kein anderes Subsystem. Andere verschicken mit
   `api.domain.notifications.notifications.notify`, aber nur aus ihrer Interface-Schicht, nie aus `domain/` (beides
-  Architekturtests). `sender` ist ein Anzeigetext, `receiver` eine `Player.id` (kein Fremdschlüssel). Als JSON passen
+  Architekturtests). `sender` ist das verschickende Subsystem oder seine Komponente, z.B. `social.chat`, nie ein Spieler; wer was
+  getan hat, steht im `payload` (ADR 7). Jedes Subsystem führt seine Absender als Enumeration (Vorbild: `NoticeSender` in
+  `interfaces/social/notices.py`). `receiver` ist eine `Player.id` (kein Fremdschlüssel). Als JSON passen
   höchstens 1024 Byte (`--websocket-max-message-size` von daphne, gilt auch ausgehend), sonst wirft es `Invalid`. Auf
   die Tabelle greift nur diese Datei zu; der Inhalt eines Hinweises kommt nie ins Log.
 - Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift

@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -11,6 +12,7 @@ from api.interfaces.player.serializers.game_detail_serializer import GameDetailS
 from api.interfaces.player.views.request_player import request_player
 from api.interfaces.social.identities import PlayerIdentity, identities, user_id_of
 from api.interfaces.social.lobbies import MatchmakingLobbies
+from api.interfaces.social.notices import notify_invitation
 from api.interfaces.social.serializers.invitation_serializer import InvitationSerializer
 from api.models import Player
 
@@ -19,7 +21,7 @@ class InvitationListView(APIView):
     """
     GET: wer den Spieler eingeladen hat (social.invitations.inviting_users); das
     Frontend pollt das. POST: laedt einen Spieler in eine neue Lobby ein
-    (social.invitations.invite) und liefert deren Spiel.
+    (social.invitations.invite), weist ihn darauf hin und liefert deren Spiel.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
@@ -33,7 +35,10 @@ class InvitationListView(APIView):
         serializer: InvitationSerializer = InvitationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         player: Player = request_player(request)
-        invitations.invite(MatchmakingLobbies(), player.id, user_id_of(serializer.validated_data["identifier"]))
+        recipient_id: int = user_id_of(serializer.validated_data["identifier"])
+        with transaction.atomic():
+            invitations.invite(MatchmakingLobbies(), player.id, recipient_id)
+            notify_invitation(player, recipient_id)
         return Response(_own_game(player), status=status.HTTP_201_CREATED)
 
 

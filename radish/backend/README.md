@@ -30,9 +30,11 @@ api/
     servers/             Spielinstanzen (Rolle "Technischer-User-Server" über radish-game-server), /api/servers/...
     social/              Freundesystem (Rolle "Player"), ebenfalls /api/client/...; verbindet domain/social/ mit
                          Spielern und Matchmaking: setzt dessen abstrakte Klassen um (search.py, lobbies.py)
-                         und übersetzt Ids in Kennung und Name (identities.py)
+                         und übersetzt Ids in Kennung und Name (identities.py). Eine Chatnachricht, eine Einladung,
+                         eine neue Freundschaftsanfrage und deren Bestätigung lösen einen Hinweis beim anderen
+                         aus (notices.py: Absender, Texte und Gültigkeit)
     notifications/       Zustellung der Hinweise über ws/notifications/?token=… (Rolle "Player"): solange die
-                         Verbindung steht, sieht das Backend alle 5 s nach und schickt je Hinweis ein JSON mit
+                         Verbindung steht, sieht das Backend alle 2 s nach und schickt je Hinweis ein JSON mit
                          sender, created_at, payload
     news/                GET public/news/ liefert die veröffentlichten News seitenweise zu 20; admin/news/ pflegt
                          alle, auch geplante (published_at in der Zukunft)
@@ -54,6 +56,7 @@ api/
     wanted/              Beiträge von „Radish sucht“: anlegen, ändern, löschen, als Dokument lesen; kennt ebenfalls
                          kein anderes Thema der domain
     notifications/       Hinweise an Spieler: notify legt einen mit Gültigkeitsdauer in der Datenbank ab,
+                         sender ist das verschickende Subsystem, z.B. social.chat, nie ein Spieler (ADR 7),
                          read_notifications entnimmt höchstens 10 und löscht sie. Als JSON höchstens 1024 Byte (Grenze von daphne),
                          längere lehnt notify ab. Kennt kein anderes Thema der
                          domain; nur diese Datei kennt die Tabelle, damit die Ablage austauschbar bleibt

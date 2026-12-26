@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { EMPTY, Observable, Subscription, defer, repeat, retry, switchMap } from 'rxjs';
+import { EMPTY, Observable, Subject, Subscription, defer, repeat, retry, switchMap } from 'rxjs';
 import { webSocket } from 'rxjs/webSocket';
 
 import { AuthService } from './auth.service';
@@ -16,11 +16,11 @@ export const MAX_NOTIFICATIONS = 20;
  * NotificationConsumer in radish/backend/api/interfaces/notifications/views/consumers.py.
  */
 export interface NotificationMessage {
-  /** Anzeigename des Absenders, keine Kennung. */
+  /** Das verschickende Subsystem oder seine Komponente, z.B. "social.chat", nie ein Spieler (ADR 7). */
   sender: string;
   /** Zeitpunkt des Verschickens, ISO 8601. */
   created_at: string;
-  /** Fertiger Text fuer den Spieler. */
+  /** Fertiger Text fuer den Spieler, auch wer was getan hat. */
   payload: string;
 }
 
@@ -40,11 +40,17 @@ export interface Notification extends NotificationMessage {
 export class NotificationService {
   private readonly auth = inject(AuthService);
   private readonly received = signal<readonly Notification[]>([]);
+  private readonly opened = new Subject<void>();
+  private readonly delivered = new Subject<NotificationMessage>();
   private subscription: Subscription | null = null;
   private lastId = 0;
 
   /** @brief Die offenen Hinweise, der neueste zuerst; hoechstens MAX_NOTIFICATIONS. */
   readonly notifications = this.received.asReadonly();
+  /** @brief Meldet jede geoeffnete Verbindung; davor kann der Spieler Hinweise verpasst haben. */
+  readonly connected = this.opened.asObservable();
+  /** @brief Meldet jeden eintreffenden Hinweis, auch wenn der Spieler ihn nie schliesst. */
+  readonly arrived = this.delivered.asObservable();
 
   /** @brief Verbindet; ein zweiter Aufruf ohne stop() ersetzt die erste Verbindung. */
   start(): void {
@@ -77,7 +83,12 @@ export class NotificationService {
   private connect(): Observable<NotificationMessage> {
     return defer(() => this.auth.getValidAccessToken()).pipe(
       switchMap((token) =>
-        token ? webSocket<NotificationMessage>(socketUrl('/ws/notifications/', token)) : EMPTY,
+        token
+          ? webSocket<NotificationMessage>({
+              url: socketUrl('/ws/notifications/', token),
+              openObserver: { next: () => this.opened.next() },
+            })
+          : EMPTY,
       ),
     );
   }
@@ -86,5 +97,6 @@ export class NotificationService {
     this.lastId += 1;
     const notification: Notification = { ...message, id: this.lastId };
     this.received.update((notifications) => [notification, ...notifications].slice(0, MAX_NOTIFICATIONS));
+    this.delivered.next(message);
   }
 }

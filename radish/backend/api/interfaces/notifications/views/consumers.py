@@ -28,7 +28,7 @@ from api.domain.notifications.notifications import (
 logger = logging.getLogger(__name__)
 
 # So lange wartet eine Verbindung, bis sie wieder nach Hinweisen sieht.
-POLL_INTERVAL_SECONDS: float = 5
+POLL_INTERVAL_SECONDS: float = 2
 # Wie HTTP 500. Nicht 1011: autobahn (daphne) laesst nur 1000 und 3000 bis 4999 zu,
 # die Verbindung bliebe sonst offen, aber stumm.
 CLOSE_CODE_FAILED: int = 4500

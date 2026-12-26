@@ -48,11 +48,11 @@ def notify(sender: str, receiver: int, valid_duration: timedelta, payload: str) 
     blieben die von Spielern liegen, die nie wiederkommen.
 
     Args:
-        sender: Wie der Absender beim Empfaenger heisst, z.B. der Name eines
-            Spielers; keine interne Id.
+        sender: Das Subsystem oder die Komponente, die den Hinweis verschickt,
+            z.B. "social.chat"; nie ein Spieler (ADR 7).
         receiver: Id des Empfaengers (Player.id). Ob es ihn gibt, wird nicht geprueft.
         valid_duration: Wie lange der Hinweis ab jetzt zugestellt werden darf.
-        payload: Der Inhalt; das Modul wertet ihn nicht aus.
+        payload: Der Inhalt, auch wer was getan hat; das Modul wertet ihn nicht aus.
 
     Raises:
         Invalid: valid_duration ist nicht positiv, oder sender und payload sind

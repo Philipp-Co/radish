@@ -1,19 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, Observable, Subscription, expand, reduce } from 'rxjs';
+import { EMPTY, Observable, Subscription, expand, reduce, startWith, switchMap } from 'rxjs';
 
 import { ApiService, CHAT_PAGE_SIZE, CHAT_TEXT_MAX_LENGTH, ChatMessage, PlayerIdentity } from '../../../core/api.service';
 import { poll } from '../../../core/polling';
 import { SocialService } from '../../../core/social.service';
 import { hasGap, mergeMessages } from './social';
 
-const POLL_INTERVAL_MS = 3000;
+const POLL_INTERVAL_MS = 60_000;
 
 /**
  * @brief Das Gespraech mit einem Spieler: Verlauf, Eingabe und was man sonst mit ihm tun kann.
  *
- * Fragt neue Nachrichten im Takt ab, solange es offen ist, und merkt sie als gesehen.
+ * Laedt neue Nachrichten, solange es offen ist, sobald es Neues geben kann (SocialService.possibleNews),
+ * dazu in langem Takt, und merkt sie als gesehen.
  * Der Partner wechselt nicht, solange die Komponente lebt.
  */
 @Component({
@@ -210,12 +211,17 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   private startPolling(): void {
     this.pollSubscription?.unsubscribe();
-    this.pollSubscription = poll(POLL_INTERVAL_MS, () => this.loadNew()).subscribe((loaded) => {
-      this.pollFailed.set(loaded === null);
-      if (loaded !== null) {
-        this.showNew(loaded);
-      }
-    });
+    this.pollSubscription = this.social.possibleNews
+      .pipe(
+        startWith(undefined),
+        switchMap(() => poll(POLL_INTERVAL_MS, () => this.loadNew())),
+      )
+      .subscribe((loaded) => {
+        this.pollFailed.set(loaded === null);
+        if (loaded !== null) {
+          this.showNew(loaded);
+        }
+      });
   }
 
   private loadNew(): Observable<ChatMessage[]> {
