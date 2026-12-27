@@ -10,7 +10,7 @@ Fachliche. Bisher ist das Forum erfasst; weitere Bereiche kommen dazu, wenn sie 
 | Rolle | Wer das ist | Verantwortung |
 |---|---|---|
 | `Player` | jede Person mit einem Benutzerkonto | nimmt am Forum teil und ist für die eigenen Beiträge verantwortlich |
-| `Admin-Forum` | eine Person, die das Forum betreut | pflegt die Topics und moderiert die Beiträge aller |
+| `Admin-Forum` | eine Person, die das Forum betreut | pflegt die Topics und die Regelseite und moderiert die Beiträge aller |
 
 - `Admin-Forum` allein genügt: Wer die Rolle hat, darf im Forum alles, was `Player` dürfen, und dazu verwalten.
 - `Admin-Forum` gilt nur im Forum. Die Rolle berechtigt weder zum Spielen noch zu anderen Verwaltungsaufgaben.
@@ -25,6 +25,9 @@ Fachliche. Bisher ist das Forum erfasst; weitere Bereiche kommen dazu, wenn sie 
 |---|---|---|
 | Topics, Threads und Posts lesen, auch geschlossene Threads | ja | ja |
 | Topic anlegen, bearbeiten, löschen | nein | ja |
+| Regelseite lesen: Text, Regeln und Konsequenzen | ja | ja |
+| Regel oder Konsequenz anlegen, nummerieren, bearbeiten, löschen | nein | ja |
+| Text der Regelseite schreiben, bearbeiten, leeren | nein | ja |
 | Thread anlegen | ja | ja |
 | Thread bearbeiten | eigene, solange er offen ist | eigene, solange er offen ist |
 | Thread schließen und wieder öffnen | nein, auch eigene nicht | alle |

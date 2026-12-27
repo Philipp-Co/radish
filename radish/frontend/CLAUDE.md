@@ -39,7 +39,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
   `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
   `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`, `community/forum` das Forum mit Topics
-  (`forum.component.ts`), Threads (`topic.component.ts`) und Posts (`thread.component.ts`, `thread-posts.component.ts`) über
+  (`forum.component.ts`), Threads (`topic.component.ts`), Posts (`thread.component.ts`, `thread-posts.component.ts`) und Regelseite (`rules.component.ts`: Freitext, dazu
+  Regeln und Konsequenzen als zwei gleiche Listen, `numbered-entries.component.ts`) über
   `/api/forum/`; Zugang mit Player oder Admin-Forum (`AuthService.canUseForum`, `forumGuard`), Verwalten nur mit
   Admin-Forum).
   `games/social/` ist das Freunde-Panel der Shell, `games/notifications/` zeigt dort die Hinweise als Karten, beides nur mit
@@ -50,7 +51,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   ohne Anmeldung, gelesen über `/api/public/<seite>/`. Drei getrennte Subsysteme, die einander nicht importieren; ähnlicher
   Code bleibt deshalb doppelt. Admins ändern die Werte direkt in der Kachel; im Datenschutz ist das nur der
   Datenschutzbeauftragte, die Texte stehen im Template.
-- `src/app/shared/text-form/` — Formular aus einer Liste von Textfeldern, speichert selbst über `store`; `post-form` baut
+- `src/app/shared/text-form/` — Formular aus einer Liste von Textfeldern (Pflicht, außer mit `optional`), speichert selbst über `store`; `post-form` baut
   darauf auf, das Forum nutzt es direkt.
 - `src/app/shared/post-card/` und `post-form/` — ein Beitrag als Karte und das Formular dafür, gemeinsam für News und
   „Radish sucht“. Die Karte zeigt beide auch ohne Anmeldung am Ende der Landing (`landing/news-section.component.ts`,

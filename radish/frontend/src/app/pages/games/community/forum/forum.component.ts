@@ -9,7 +9,7 @@ import { TextFormComponent } from '../../../../shared/text-form/text-form.compon
 import { TOPIC_FIELDS } from './forum-fields';
 
 /**
- * @brief Seite "Forum" unter /games/community/forum: je Topic eine Kachel, nach Namen.
+ * @brief Seite "Forum" unter /games/community/forum: je Topic eine Kachel, nach Namen, darunter die zu den Regeln.
  *
  * Nur Forum-Admins sehen "Neues Topic"; durchgesetzt wird die Rolle im Backend.
  */
@@ -49,6 +49,13 @@ import { TOPIC_FIELDS } from './forum-fields';
           <button type="button" class="new-entry" (click)="creating.set(true)">Neues Topic</button>
         }
       }
+
+      <nav class="tiles" aria-label="Regeln">
+        <a class="card tile" routerLink="/games/community/forum/regeln">
+          <strong>Regeln</strong>
+          <span class="muted">Was im Forum gilt</span>
+        </a>
+      </nav>
     } @else if (!loadError()) {
       <p class="muted">Lade...</p>
     }

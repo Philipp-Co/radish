@@ -12,7 +12,7 @@ from api.interfaces.admin.views import (
 from api.interfaces.datenschutz.views import admin_views as admin_datenschutz_views
 from api.interfaces.datenschutz.views import public_views as public_datenschutz_views
 from api.interfaces.forum.views import admin_views as admin_forum_views
-from api.interfaces.forum.views import post_views, thread_views, topic_views
+from api.interfaces.forum.views import post_views, rule_views, thread_views, topic_views
 from api.interfaces.impressum.views import admin_views as admin_impressum_views
 from api.interfaces.impressum.views import public_views as public_impressum_views
 from api.interfaces.lizenzen.views import admin_views as admin_lizenzen_views
@@ -75,8 +75,24 @@ urlpatterns = [
     path("forum/threads/<int:thread_id>/", thread_views.ThreadView.as_view(), name="forum-thread"),
     path("forum/threads/<int:thread_id>/posts/", post_views.PostListView.as_view(), name="forum-post-list"),
     path("forum/posts/<int:post_id>/", post_views.PostView.as_view(), name="forum-post"),
+    path("forum/rules/", rule_views.RuleListView.as_view(), name="forum-rule-list"),
+    path("forum/rules/intro/", rule_views.RulesIntroView.as_view(), name="forum-rules-intro"),
+    path("forum/consequences/", rule_views.ConsequenceListView.as_view(), name="forum-consequence-list"),
     path("forum/admin/topics/", admin_forum_views.AdminTopicListView.as_view(), name="forum-admin-topic-list"),
     path("forum/admin/topics/<int:topic_id>/", admin_forum_views.AdminTopicView.as_view(), name="forum-admin-topic"),
+    path("forum/admin/rules/", admin_forum_views.AdminRuleListView.as_view(), name="forum-admin-rule-list"),
+    path("forum/admin/rules/<int:entry_id>/", admin_forum_views.AdminRuleView.as_view(), name="forum-admin-rule"),
+    path("forum/admin/rules/intro/", admin_forum_views.AdminRulesIntroView.as_view(), name="forum-admin-rules-intro"),
+    path(
+        "forum/admin/consequences/",
+        admin_forum_views.AdminConsequenceListView.as_view(),
+        name="forum-admin-consequence-list",
+    ),
+    path(
+        "forum/admin/consequences/<int:entry_id>/",
+        admin_forum_views.AdminConsequenceView.as_view(),
+        name="forum-admin-consequence",
+    ),
     path(
         "forum/admin/threads/<int:thread_id>/",
         admin_forum_views.AdminThreadView.as_view(),

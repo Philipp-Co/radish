@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 
 import { buttonIn, fillIn } from '../../../testing/forum';
-import { TextFormComponent } from './text-form.component';
+import { TextField, TextFormComponent } from './text-form.component';
 
 type Fields = 'name' | 'content';
 
@@ -13,13 +13,15 @@ describe('TextFormComponent', () => {
   let store: ReturnType<typeof vi.fn>;
   let saved: ReturnType<typeof vi.fn>;
 
-  async function render(values: Record<Fields, string> | null = null): Promise<void> {
+  const requiredFields: TextField<Fields>[] = [
+    { name: 'name', label: 'Name', maxLength: 10 },
+    { name: 'content', label: 'Inhalt', maxLength: 20, rows: 3 },
+  ];
+
+  async function render(values: Record<Fields, string> | null = null, fields = requiredFields): Promise<void> {
     fixture = TestBed.createComponent<TextFormComponent<string, Fields>>(TextFormComponent);
     fixture.componentRef.setInput('heading', 'Neu');
-    fixture.componentRef.setInput('fields', [
-      { name: 'name', label: 'Name', maxLength: 10 },
-      { name: 'content', label: 'Inhalt', maxLength: 20, rows: 3 },
-    ]);
+    fixture.componentRef.setInput('fields', fields);
     fixture.componentRef.setInput('values', values);
     fixture.componentRef.setInput('store', store);
     fixture.componentInstance.saved.subscribe(saved);
@@ -46,6 +48,21 @@ describe('TextFormComponent', () => {
 
     expect(store).toHaveBeenCalledWith({ name: 'A', content: 'B' });
     expect(saved).toHaveBeenCalledWith('gespeichert');
+  });
+
+  it('speichert ein optionales Feld auch leer, ein Pflichtfeld nicht', async () => {
+    await render({ name: 'A', content: 'B' }, [
+      { name: 'name', label: 'Name', maxLength: 10 },
+      { name: 'content', label: 'Inhalt', maxLength: 20, optional: true },
+    ]);
+    fillIn(form, { content: '' });
+    await fixture.whenStable();
+    buttonIn(form, 'Speichern')!.click();
+    expect(store).toHaveBeenCalledWith({ name: 'A', content: '' });
+
+    fillIn(form, { name: '' });
+    await fixture.whenStable();
+    expect(buttonIn(form, 'Speichern')!.disabled).toBe(true);
   });
 
   it('geht von den uebergebenen Werten aus und begrenzt die Laenge', async () => {

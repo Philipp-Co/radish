@@ -57,12 +57,24 @@ describe('ApiService', () => {
   const topicInput = { name: 'Strategie', description: 'Wie man gewinnt.' };
   const threadInput = { title: 'Erster Zug', description: 'Kurz.', content: 'Lang.' };
   const postInput = { content: 'Ja.' };
+  const ruleInput = { number: 3, name: 'Kein Spam', description: 'Einmal genuegt.' };
+  const introInput = { content: 'Bitte lesen.' };
 
   it.each<[string, string, unknown, (api: ApiService) => Observable<unknown>]>([
     ['GET', '/api/forum/topics/7/', null, (service) => service.getForumTopic(7)],
     ['POST', '/api/forum/admin/topics/', topicInput, (service) => service.createForumTopic(topicInput)],
     ['PUT', '/api/forum/admin/topics/7/', topicInput, (service) => service.updateForumTopic(7, topicInput)],
     ['DELETE', '/api/forum/admin/topics/7/', null, (service) => service.deleteForumTopic(7)],
+    ['GET', '/api/forum/rules/', null, (service) => service.listForumRules()],
+    ['POST', '/api/forum/admin/rules/', ruleInput, (service) => service.createForumRule(ruleInput)],
+    ['PUT', '/api/forum/admin/rules/7/', ruleInput, (service) => service.updateForumRule(7, ruleInput)],
+    ['DELETE', '/api/forum/admin/rules/7/', null, (service) => service.deleteForumRule(7)],
+    ['GET', '/api/forum/consequences/', null, (service) => service.listForumConsequences()],
+    ['POST', '/api/forum/admin/consequences/', ruleInput, (service) => service.createForumConsequence(ruleInput)],
+    ['PUT', '/api/forum/admin/consequences/7/', ruleInput, (service) => service.updateForumConsequence(7, ruleInput)],
+    ['DELETE', '/api/forum/admin/consequences/7/', null, (service) => service.deleteForumConsequence(7)],
+    ['GET', '/api/forum/rules/intro/', null, (service) => service.getForumRulesIntro()],
+    ['PUT', '/api/forum/admin/rules/intro/', introInput, (service) => service.updateForumRulesIntro(introInput)],
     ['GET', '/api/forum/topics/7/threads/?page=2', null, (service) => service.listForumThreads(7, false, 2)],
     ['GET', '/api/forum/topics/7/threads/?page=2&closed=1', null, (service) => service.listForumThreads(7, true, 2)],
     ['POST', '/api/forum/topics/7/threads/', threadInput, (service) => service.createForumThread(7, threadInput)],

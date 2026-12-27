@@ -1,8 +1,20 @@
-import { ForumPost, ForumPostPage, ForumThread, ForumThreadPage, ForumTopic } from '../app/core/api.service';
+import {
+  ForumNumberedEntry,
+  ForumPost,
+  ForumPostPage,
+  ForumThread,
+  ForumThreadPage,
+  ForumTopic,
+} from '../app/core/api.service';
 
 /** @brief Baut ein Topic des Forums, dessen Texte die Id nennen; overrides ersetzt einzelne Felder. */
 export function forumTopic(id: number, overrides: Partial<ForumTopic> = {}): ForumTopic {
   return { id, name: `Topic ${id}`, description: `Worum es in ${id} geht.`, open_thread_count: 0, ...overrides };
+}
+
+/** @brief Baut eine Regel (oder, gleich gebaut, eine Konsequenz), deren Texte die Nummer nennen; die Id ist mit Absicht eine andere Zahl (100 mehr). */
+export function forumRule(number: number, overrides: Partial<ForumNumberedEntry> = {}): ForumNumberedEntry {
+  return { id: number + 100, number, name: `Regel-Name ${number}`, description: `Was ${number} heisst.`, ...overrides };
 }
 
 /** @brief Baut einen offenen, fremden Thread von anna in Topic 1; overrides ersetzt einzelne Felder. */

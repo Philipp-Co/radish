@@ -561,7 +561,7 @@ Was in einer neuen Datenbank stehen soll, liegt als SQL-Dump in
 --data-only`, nur Daten, kein Schema): nur die Kataloge, die ein Admin pflegt,
 also Spezies, Einheitentypen mit ihren Profilen, Waffen, Ausrüstung, Gelände mit
 seinen Bildern, die Einheitenbilder, die Effekte (die PNGs als `bytea`), die
-Karten mit ihren Feldern, die Lizenzen der Seite `/lizenzen` und die Topics des Forums.
+Karten mit ihren Feldern, die Lizenzen der Seite `/lizenzen` und die Topics und die Regelseite des Forums.
 Benutzer, Spieler, Armeen, Spiele, die Threads und Posts des Forums und Spielserver-Instanzen entstehen im Betrieb und stehen nicht darin.
 Das Schema kommt weiter aus den Migrationen.
 
@@ -630,6 +630,12 @@ Und für die Topics des Forums, ohne Threads und Posts:
 
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table forum_topic
+```
+
+Und für die Regelseite des Forums, also Regeln, Konsequenzen und den Text darüber:
+
+```bash
+DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table forum_rule --table forum_consequence --table forum_rules_intro
 ```
 
 `--table` lädt nur diese Tabellen samt ihren Sequenzen, und auch nur, wenn sie

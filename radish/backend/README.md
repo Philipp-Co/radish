@@ -38,12 +38,14 @@ api/
                          sender, created_at, payload
     news/                GET public/news/ liefert die veröffentlichten News seitenweise zu 20; admin/news/ pflegt
                          alle, auch geplante (published_at in der Zukunft)
-    forum/               Forum unter /api/forum/... (Rolle "Player" oder "Admin-Forum", ADR 8): Topics lesen, Threads
+    forum/               Forum unter /api/forum/... (Rolle "Player" oder "Admin-Forum", ADR 8): Topics und die Regelseite lesen, Threads
                          und Posts schreiben, eigene ändern und löschen, solange der Thread offen ist. request_author.py macht aus dem Player des
                          Tokens Id und Name für domain/forum/. Listen kommen seitenweise zu 20 mit ?page=,
                          geschlossene Threads mit ?closed=1. forum/threads/newest/ liefert für den Hub die drei
-                         neuesten offenen Threads aus allen Topics. forum/admin/... (nur "Admin-Forum") pflegt Topics,
-                         schließt, öffnet und verschiebt Threads und löscht fremde Beiträge
+                         neuesten offenen Threads aus allen Topics. forum/admin/... (nur "Admin-Forum") pflegt Topics
+                         und die Regelseite, schließt, öffnet und verschiebt Threads und löscht fremde Beiträge.
+                         Die Regelseite besteht aus rules/ und consequences/, zwei Listen mit frei vergebener, je Liste
+                         eindeutiger Nummer, und dem freien Text rules/intro/ (leer, solange keiner gespeichert ist)
     impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
     datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/
     lizenzen/            GET public/lizenzen/, POST admin/lizenzen/, DELETE admin/lizenzen/<id>/
@@ -72,7 +74,8 @@ api/
     datenschutz/         Ebenso für die Datenschutzseite, bisher nur Name und E-Mail des Datenschutzbeauftragten;
                          die Texte stehen im Frontend
     lizenzen/            Die Liste der Lizenzen; ihre Tabelle gehört zu den Startdaten
-    forum/               Forum: Topics (topics.py), Threads (threads.py) und Posts (posts.py). Was nur der Autor darf, heißt
+    forum/               Forum: Topics (topics.py), Regeln und Konsequenzen (numbered_entries.py, das Model sagt, welche Liste), der Text der
+                         Regelseite (rules_intro.py), Threads (threads.py) und Posts (posts.py). Was nur der Autor darf, heißt
                          ..._own_..., das Gegenstück für Forum-Admins prüft keine Autorschaft. Von einem Benutzer kennt es nur Id und Name
                          (authors.py); die Id hat den Wert von Player.id, ohne Fremdschlüssel. Kennt kein anderes
                          Thema der domain. Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post

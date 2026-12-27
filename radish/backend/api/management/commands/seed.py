@@ -2,7 +2,7 @@
 `manage.py seed`: fuellt die Datenbank mit den Katalogen aus seed.sql in
 der Wurzel des Repositorys (Spezies, Einheitentypen, Profile, Waffen,
 Ausruestung, Gelaende mit seinen Bildern, Einheitenbilder, Effekte, Karten, Lizenzen,
-Topics des Forums). Die
+Topics und Regelseite des Forums). Die
 Migrationen enthalten nur das Schema; was in einer neuen Datenbank stehen
 soll, kommt von hier. Benutzer,
 Spieler, Armeen, Spiele und die Beitraege im Forum entstehen im Betrieb und sind nicht im Dump.

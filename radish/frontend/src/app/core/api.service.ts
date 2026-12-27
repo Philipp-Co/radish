@@ -184,10 +184,33 @@ export interface ForumPostPage {
   page_size: number;
 }
 
+/** @brief Eine Regel oder Konsequenz des Forums (domain/forum/numbered_entries.py, NumberedEntryDocument). */
+export interface ForumNumberedEntry {
+  id: number;
+  /** Vergibt ein Forum-Admin; Luecken sind erlaubt. */
+  number: number;
+  name: string;
+  description: string;
+}
+
+/** @brief Was ein Forum-Admin daran eingibt (interfaces/forum/serializers/numbered_entry_serializer.py). */
+export type ForumNumberedEntryInput = Pick<ForumNumberedEntry, 'number' | 'name' | 'description'>;
+
+/** @brief Die hoechste Nummer eines Eintrags, die niedrigste ist 1 (radish/backend/api/models/forum/numbered_entry.py). */
+export const FORUM_ENTRY_NUMBER_MAX = 999;
+
+/** @brief Der freie Text oben auf der Regelseite (domain/forum/rules_intro.py, RulesIntroDocument); leer, wenn es keinen gibt. */
+export interface ForumRulesIntro {
+  content: string;
+}
+
 /** @brief So viele Zeichen duerfen die Texte des Forums haben (radish/backend/api/models/forum/). */
 export const FORUM_MAX_LENGTH = {
   topicName: 128,
   topicDescription: 1024,
+  entryName: 128,
+  entryDescription: 1024,
+  rulesIntro: 4096,
   threadTitle: 128,
   threadDescription: 512,
   threadContent: 8192,
@@ -1001,6 +1024,64 @@ export class ApiService {
   /** @brief Loescht ein Topic samt allen Threads und Posts. */
   deleteForumTopic(id: number): Observable<void> {
     return this.http.delete<void>(`/api/forum/admin/topics/${id}/`);
+  }
+
+  /** @brief Liefert alle Regeln des Forums, nach ihrer Nummer (interfaces/forum/views/rule_views.py). */
+  listForumRules(): Observable<ForumNumberedEntry[]> {
+    return this.http.get<{ rules: ForumNumberedEntry[] }>('/api/forum/rules/').pipe(map(({ rules }) => rules));
+  }
+
+  /**
+   * @brief Legt eine Regel an; braucht wie Aendern und Loeschen die Rolle "Admin-Forum"
+   *        (interfaces/forum/views/admin_views.py).
+   *
+   * @param input Nummer ab 1, Name und Beschreibung, beide nicht leer.
+   * @return Die gespeicherte Regel; 400 je Feld, 409 am Feld number oder name, wenn es vergeben ist.
+   */
+  createForumRule(input: ForumNumberedEntryInput): Observable<ForumNumberedEntry> {
+    return this.http.post<ForumNumberedEntry>('/api/forum/admin/rules/', input);
+  }
+
+  /** @brief Ersetzt Nummer, Name und Beschreibung; Fehler wie beim Anlegen, 404, wenn es die Regel nicht mehr gibt. */
+  updateForumRule(id: number, input: ForumNumberedEntryInput): Observable<ForumNumberedEntry> {
+    return this.http.put<ForumNumberedEntry>(`/api/forum/admin/rules/${id}/`, input);
+  }
+
+  /** @brief Loescht eine Regel; die anderen behalten ihre Nummer. */
+  deleteForumRule(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/admin/rules/${id}/`);
+  }
+
+  /** @brief Liefert alle Konsequenzen des Forums, nach ihrer Nummer (interfaces/forum/views/rule_views.py). */
+  listForumConsequences(): Observable<ForumNumberedEntry[]> {
+    return this.http
+      .get<{ consequences: ForumNumberedEntry[] }>('/api/forum/consequences/')
+      .pipe(map(({ consequences }) => consequences));
+  }
+
+  /** @brief Legt eine Konsequenz an; Rolle, Eingabe und Fehler wie bei createForumRule. */
+  createForumConsequence(input: ForumNumberedEntryInput): Observable<ForumNumberedEntry> {
+    return this.http.post<ForumNumberedEntry>('/api/forum/admin/consequences/', input);
+  }
+
+  /** @brief Ersetzt Nummer, Name und Beschreibung einer Konsequenz; Fehler wie bei updateForumRule. */
+  updateForumConsequence(id: number, input: ForumNumberedEntryInput): Observable<ForumNumberedEntry> {
+    return this.http.put<ForumNumberedEntry>(`/api/forum/admin/consequences/${id}/`, input);
+  }
+
+  /** @brief Loescht eine Konsequenz; die anderen behalten ihre Nummer. */
+  deleteForumConsequence(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/forum/admin/consequences/${id}/`);
+  }
+
+  /** @brief Liefert den Text oben auf der Regelseite (interfaces/forum/views/rule_views.py). */
+  getForumRulesIntro(): Observable<ForumRulesIntro> {
+    return this.http.get<ForumRulesIntro>('/api/forum/rules/intro/');
+  }
+
+  /** @brief Ersetzt den Text der Regelseite, leer nimmt ihn zurueck; braucht die Rolle "Admin-Forum". */
+  updateForumRulesIntro(input: ForumRulesIntro): Observable<ForumRulesIntro> {
+    return this.http.put<ForumRulesIntro>('/api/forum/admin/rules/intro/', input);
   }
 
   /**

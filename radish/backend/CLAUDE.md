@@ -89,8 +89,10 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   der Testnutzer `forum-admin` hat nur „Admin-Forum“. Benutzer kennt es nur als Id und Name (`AuthorIdentity`, aus
   `interfaces/forum/request_author.py`); `forum_author.id` = `Player.id`, kein Fremdschlüssel. Die Spieler-Id steht in
   keiner Antwort, stattdessen `is_author`. Funktionen `…_own_…` prüfen die Autorschaft, die übrigen sind für Forum-Admins.
-  Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post. `forum_topic` steht in den Startdaten
-  (`scripts/db-dump-seed.sh`), Threads, Posts und Autoren nie. Titel, Texte und Namen kommen nie ins Log.
+  Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post. `forum_topic`, `forum_rule`, `forum_consequence` und `forum_rules_intro`
+  stehen in den Startdaten (`scripts/db-dump-seed.sh`), Threads, Posts und Autoren nie. Regeln und Konsequenzen sind zwei unabhängige
+  Listen mit denselben Abläufen (`domain/forum/numbered_entries.py`, das Model ist ein Parameter). Ihre Nummer vergibt der Forum-Admin:
+  vergeben ist sie ein `Conflict`, nach dem Löschen rückt nichts auf. Titel, Texte und Namen kommen nie ins Log.
 - `notifications` (Hinweise an Spieler) liegt wie `social` in `api/{models,domain,interfaces}/notifications/` und
   kennt kein anderes Subsystem. Andere verschicken mit
   `api.domain.notifications.notifications.notify`, aber nur aus ihrer Interface-Schicht, nie aus `domain/` (beides
