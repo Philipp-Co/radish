@@ -1,19 +1,20 @@
 ---
 name: backend-aufgabe
-description: Startet eine Aufgabe im Django-Backend von radish in fester Reihenfolge – erst plant der Backendarchitekt, dann gibt der Nutzer den Plan frei, dann setzt der Backendentwickler Schritt für Schritt um. Aufruf mit einer Aufgabenbeschreibung, mit dem Pfad eines vorhandenen Plans unter radish/backend/tmp/architektur/ zum Weitermachen, oder mit Pfad und dem, was fehlt, zurück zum Architekten.
+description: Startet eine Aufgabe im Django-Backend von radish in fester Reihenfolge – erst plant der Backendarchitekt, dann gibt der Nutzer den Plan frei, dann setzt der Backendentwickler Schritt für Schritt um, zuletzt prüft der Sicherheitsbeauftragte das Ergebnis. Aufruf mit einer Aufgabenbeschreibung, mit dem Pfad eines vorhandenen Plans unter radish/backend/tmp/architektur/ zum Weitermachen, oder mit Pfad und dem, was fehlt, zurück zum Architekten.
 disable-model-invocation: true
 argument-hint: <aufgabe> | <pfad zum plan> [was fehlt]
 ---
 
-# Backend-Aufgabe: Architekt, Freigabe, Entwickler
+# Backend-Aufgabe: Architekt, Freigabe, Entwickler, Sicherheit
 
 Auftrag: $ARGUMENTS
 
-Die Aufgabe läuft in drei Phasen und in dieser Reihenfolge. Eine Phase beginnt erst,
-wenn die vorige abgeschlossen ist. Architekt und Entwickler vermischen sich nicht: in
-Phase 1 wird kein Code geändert, in Phase 3 wird nicht neu geplant.
+Die Aufgabe läuft in vier Phasen und in dieser Reihenfolge. Eine Phase beginnt erst,
+wenn die vorige abgeschlossen ist. Die Rollen vermischen sich nicht: in Phase 1 wird kein
+Code geändert, in Phase 3 wird nicht neu geplant, in Phase 4 wird nichts behoben.
 
-Gearbeitet wird in `radish/backend/`, wie es beide Skills verlangen.
+Architekt und Entwickler arbeiten in `radish/backend/`, der Sicherheitsbeauftragte aus der
+Repo-Wurzel, wie es die Skills verlangen.
 
 ## Einstieg
 
@@ -23,7 +24,7 @@ Gearbeitet wird in `radish/backend/`, wie es beide Skills verlangen.
   | Status | Weiter mit |
   |---|---|
   | `Entwurf` | Phase 2 (Freigabe) |
-  | `Freigegeben (…)` | Phase 3 (Umsetzung), beim ersten Schritt ohne `[x]` |
+  | `Freigegeben (…)` | Phase 3 (Umsetzung), beim ersten Schritt ohne `[x]`; sind alle abgehakt, Phase 4 (Sicherheitsprüfung) |
   | `Umgesetzt` / `Verworfen` | nichts tun, dem Nutzer den Status nennen |
 - **Folgt auf den Pfad noch Text** (was fehlt oder sich geändert hat): Rückweg zum
   Architekten (siehe unten), gleich welcher Status. Bei `Verworfen` vorher nachfragen.
@@ -89,12 +90,30 @@ Nur bei `Status: Freigegeben`.
    grün ist, setze im Plan `[x]`.
 4. Berichte, was der Schritt geändert hat und wie er geprüft ist. **Halt.** Der nächste
    Schritt beginnt erst, wenn der Nutzer ihn freigibt.
-5. Ist der letzte Schritt abgehakt, setze `Status: Umgesetzt`.
+5. Ist der letzte Schritt abgehakt, geht es ohne Halt mit Phase 4 weiter. Der Status bleibt
+   bis dahin `Freigegeben`.
 
 Fehlt etwas oder passt der Plan nicht: Rückweg zum Architekten (siehe unten).
 
 Committet wird nur, wenn der Nutzer es sagt. Am Plan ändert der Entwickler nur die
-Häkchen und den Status.
+Häkchen.
+
+## Phase 4: Sicherheitsprüfung (Backend-Sicherheitsbeauftragter)
+
+Erst wenn alle Schritte abgehakt sind. Geprüft wird die ganze Aufgabe, nicht nur der letzte
+Schritt.
+
+1. Lade den Skill `backend-sicherheitsbeauftragter` und arbeite genau nach ihm. Der Plan
+   steht im Bericht unter `Bezug:`. Gibt es zum Plan schon einen Bericht, ist es eine
+   Nachprüfung in derselben Datei. Code wird in dieser Phase auf keinen Fall geändert.
+2. Nenne dem Nutzer den Pfad des Berichts, das Ergebnis und jedes offene Bedenken.
+3. Je nach Ergebnis:
+   - **Bericht `Erledigt`** (kein offenes Muss oder Sollte): setze im Plan
+     `Status: Umgesetzt`. Hinweise und Altbestand halten den Abschluss nicht auf.
+   - **Bericht `Offen`:** **Halt.** Der Plan bleibt `Freigegeben`. Der Nutzer entscheidet
+     je Bedenken: beheben (Rückweg zum Architekten, siehe unten) oder das Risiko
+     ausdrücklich hinnehmen; das trägt der Sicherheitsbeauftragte im Bericht ein. Sind
+     danach alle erledigt oder hingenommen, setze `Status: Umgesetzt`.
 
 ## Rückweg zum Architekten
 
@@ -104,7 +123,9 @@ Ausgelöst wird er, wenn
   Sitzung oder mit `/backend-aufgabe <pfad zum plan> <was fehlt>`, oder
 - der Entwickler merkt, dass der Plan nicht passt (eine Annahme stimmt nicht, ein Schritt
   geht nur gegen eine Regel, ein ADR oder einen Architekturtest), oder
-- sich im Frontend-Plan, auf den der Plan antwortet, der Bedarf geändert hat.
+- sich im Frontend-Plan, auf den der Plan antwortet, der Bedarf geändert hat, oder
+- der Nutzer ein Bedenken aus der Sicherheitsprüfung beheben lassen will. Der Architekt
+  nimmt es mit seiner Nummer (z.B. S1) als neuen Schritt auf; der Bericht steht dabei.
 
 Dann:
 
@@ -114,4 +135,4 @@ Dann:
 2. Der Architekt überarbeitet den Plan (Skill `backend-architekt`, Abschnitt
    „Überarbeiten“). Der Plan fällt auf `Status: Entwurf`.
 3. Weiter mit Phase 2: Halt, Entscheidungen, neues Ja. Danach Phase 3 beim ersten
-   offenen Schritt.
+   offenen Schritt, und am Ende wieder Phase 4 als Nachprüfung.
