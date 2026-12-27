@@ -2,13 +2,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 
-import { chat, friendLists, memoryStorage, player } from '../../testing/social';
+import { chat, chatMessage, friendLists, fullStorage, player } from '../../testing/social';
 import { ApiService } from './api.service';
+import { ChatHistoryService } from './chat-history.service';
 import { NotificationMessage, NotificationService } from './notification.service';
 import { SocialService } from './social.service';
 
 describe('SocialService', () => {
-  let api: Record<'getFriends' | 'getInvitations' | 'getChats', ReturnType<typeof vi.fn>>;
+  let api: Record<
+    'getFriends' | 'getInvitations' | 'getChats' | 'getMessages' | 'confirmMessages',
+    ReturnType<typeof vi.fn>
+  >;
   let social: SocialService;
   let notifications: { connected: Subject<void>; arrived: Subject<NotificationMessage> };
 
@@ -31,37 +35,58 @@ describe('SocialService', () => {
   beforeEach(() => {
     notifications = { connected: new Subject(), arrived: new Subject() };
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    vi.stubGlobal('localStorage', memoryStorage());
     api = {
       getFriends: vi.fn(() => of(friendLists({ incoming: [player('dora')], ignored: [player('emil')] }))),
       getInvitations: vi.fn(() => of([player('carl')])),
-      getChats: vi.fn(() => of([chat('bert', 7), chat('fritz', 6, 'ich'), chat('emil', 5)])),
+      getChats: vi.fn(() => of([chat('bert', 7), chat('emil', 5)])),
+      getMessages: vi.fn(() => of([])),
+      confirmMessages: vi.fn(() => of(null)),
     };
   });
 
   afterEach(() => {
     social.stop();
     vi.unstubAllGlobals();
+    sessionStorage.clear();
     vi.useRealTimers();
   });
 
-  it('zaehlt Einladungen, Anfragen und neue Nachrichten, aber keine eigenen oder ignorierten', () => {
+  it('zaehlt Einladungen, Anfragen und wartende Nachrichten, aber keine von Ignorierten', () => {
     create();
     expect(Array.from(social.newsFrom())).toEqual(['id-bert']);
     expect(social.attentionCount()).toBe(3);
   });
 
-  it('merkt sich Gesehenes auch nach dem Neuladen, bis etwas Neues kommt', () => {
-    create().markSeen('id-bert', 7);
-    expect(social.newsFrom().size).toBe(0);
-    social.stop();
-
+  it('bestaetigt empfangene Nachrichten erst, wenn sie im Verlauf stehen, und laedt danach neu', () => {
     create();
-    expect(social.newsFrom().size).toBe(0);
+    const history = TestBed.inject(ChatHistoryService);
+    const confirmed = new Subject<null>();
+    api.confirmMessages.mockImplementation(() => {
+      expect(history.messagesWith('id-bert').map((message) => message.id)).toEqual([7, 8]);
+      return confirmed;
+    });
+    api.getMessages.mockReturnValue(of([chatMessage(7, 'bert'), chatMessage(8, 'bert')]));
 
-    api.getChats.mockReturnValue(of([chat('bert', 8)]));
-    vi.advanceTimersByTime(60_000);
-    expect(social.newsFrom().has('id-bert')).toBe(true);
+    social.receiveMessages(player('bert')).subscribe();
+    expect(api.confirmMessages).toHaveBeenCalledWith('id-bert', [7, 8]);
+    expect(api.getChats).toHaveBeenCalledTimes(1);
+
+    api.getChats.mockReturnValue(of([]));
+    confirmed.next(null);
+    expect(social.newsFrom().size).toBe(0);
+  });
+
+  it('bestaetigt nichts, wenn nichts wartet oder das Speichern scheitert', () => {
+    create();
+    social.receiveMessages(player('bert')).subscribe();
+
+    const failed = vi.fn();
+    api.getMessages.mockReturnValue(of([chatMessage(7, 'bert')]));
+    vi.stubGlobal('sessionStorage', fullStorage());
+    social.receiveMessages(player('bert')).subscribe({ error: failed });
+
+    expect(failed).toHaveBeenCalled();
+    expect(api.confirmMessages).not.toHaveBeenCalled();
   });
 
   it('behaelt den letzten Stand, wenn eine Abfrage scheitert', () => {

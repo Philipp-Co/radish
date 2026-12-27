@@ -101,8 +101,10 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   `interfaces/social/notices.py`). `receiver` ist eine `Player.id` (kein Fremdschlüssel). Als JSON passen
   höchstens 1024 Byte (`--websocket-max-message-size` von daphne, gilt auch ausgehend), sonst wirft es `Invalid`. Auf
   die Tabelle greift nur diese Datei zu; der Inhalt eines Hinweises kommt nie ins Log.
-- Texte von Chatnachrichten kommen nie ins Log, auch nicht auf `debug`; auf die Tabelle greift
-  nur `domain/social/chat.py` zu.
+- Chat: Die Tabelle hält nur, was der Empfänger noch nicht bestätigt hat (`chats/<id>/received/`), höchstens 64
+  Nachrichten je Empfänger; Lesen löscht nichts, den Verlauf hält der Browser. `chat.send` sperrt beide User
+  (`lock_pair`), sonst hielte die Grenze nicht. Texte von Chatnachrichten kommen nie ins Log, auch nicht auf
+  `debug`; auf die Tabelle greift nur `domain/social/chat.py` zu.
 - Angemeldet wird nur im Frontend (PKCE, Client `radish-web`). Das Backend ist
   Resource-Server: `interfaces/auth/` prüft die Keycloak-Tokens (HTTP und WebSocket)
   und hat keine Views. `radish-backend` ist nur Service-Account (Client-Credentials,

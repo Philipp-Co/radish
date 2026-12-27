@@ -1,20 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, Observable, Subscription, expand, reduce, startWith, switchMap } from 'rxjs';
+import { Subscription, startWith, switchMap } from 'rxjs';
 
-import { ApiService, CHAT_PAGE_SIZE, CHAT_TEXT_MAX_LENGTH, ChatMessage, PlayerIdentity } from '../../../core/api.service';
+import { ApiService, CHAT_TEXT_MAX_LENGTH, PlayerIdentity } from '../../../core/api.service';
+import { ChatHistoryService } from '../../../core/chat-history.service';
 import { poll } from '../../../core/polling';
 import { SocialService } from '../../../core/social.service';
-import { hasGap, mergeMessages } from './social';
 
 const POLL_INTERVAL_MS = 60_000;
 
 /**
  * @brief Das Gespraech mit einem Spieler: Verlauf, Eingabe und was man sonst mit ihm tun kann.
  *
- * Laedt neue Nachrichten, solange es offen ist, sobald es Neues geben kann (SocialService.possibleNews),
- * dazu in langem Takt, und merkt sie als gesehen.
+ * Holt neue Nachrichten ab, solange es offen ist, sobald es Neues geben kann (SocialService.possibleNews),
+ * dazu in langem Takt. Den Verlauf kennt nur dieser Browser (ChatHistoryService).
  * Der Partner wechselt nicht, solange die Komponente lebt.
  */
 @Component({
@@ -34,9 +34,6 @@ const POLL_INTERVAL_MS = 60_000;
     }
     <div class="history">
       <div class="messages" aria-live="polite">
-        @if (hasOlder()) {
-          <button type="button" class="older" [disabled]="social.busy()" (click)="loadOlder()">Ältere laden</button>
-        }
         @for (message of messages(); track message.id) {
           <div class="message" [class.own]="message.sender !== partner.identifier">
             <span class="entry-meta">
@@ -97,10 +94,6 @@ const POLL_INTERVAL_MS = 60_000;
         gap: 0.6rem;
         padding: 0.6rem 0.25rem;
       }
-      .older {
-        align-self: center;
-        padding: 0.45rem 0.7rem;
-      }
       .message {
         display: flex;
         flex-direction: column;
@@ -135,6 +128,7 @@ const POLL_INTERVAL_MS = 60_000;
 })
 export class ChatComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  private readonly history = inject(ChatHistoryService);
   protected readonly social = inject(SocialService);
 
   /** @brief Der andere Spieler. */
@@ -145,8 +139,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   @Output() readonly lobbyEntered = new EventEmitter<void>();
 
   protected readonly maxLength = CHAT_TEXT_MAX_LENGTH;
-  protected readonly messages = signal<ChatMessage[]>([]);
-  protected readonly hasOlder = signal(false);
+  protected readonly messages = computed(() => this.history.messagesWith(this.partner.identifier));
   protected readonly pollFailed = signal(false);
   protected readonly isFriend = computed(() =>
     this.social.friends().friends.some((player) => player.identifier === this.partner.identifier),
@@ -156,19 +149,16 @@ export class ChatComponent implements OnInit, OnDestroy {
   private pollSubscription: Subscription | null = null;
 
   ngOnInit(): void {
-    this.startPolling();
+    this.pollSubscription = this.social.possibleNews
+      .pipe(
+        startWith(undefined),
+        switchMap(() => poll(POLL_INTERVAL_MS, () => this.social.receiveMessages(this.partner))),
+      )
+      .subscribe((received) => this.pollFailed.set(received === null));
   }
 
   ngOnDestroy(): void {
     this.pollSubscription?.unsubscribe();
-  }
-
-  protected loadOlder(): void {
-    const older = this.api.getMessages(this.partner.identifier, this.messages()[0].id);
-    this.social.perform(older, 'Ältere Nachrichten konnten nicht geladen werden.', (page) => {
-      this.messages.update((known) => mergeMessages(known, page));
-      this.hasOlder.set(page.length === CHAT_PAGE_SIZE);
-    });
   }
 
   protected send(): void {
@@ -179,9 +169,9 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.social.perform(
       this.api.sendMessage(this.partner.identifier, text),
       'Nachricht konnte nicht gesendet werden.',
-      () => {
+      (message) => {
         this.text = '';
-        this.startPolling();
+        this.history.add(this.partner, [message]);
       },
     );
   }
@@ -203,45 +193,10 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   protected ignore(): void {
     if (window.confirm(`${this.partner.name} wirklich ignorieren? Eine Freundschaft endet damit.`)) {
-      this.social.perform(this.api.ignorePlayer(this.partner.identifier), 'Ignorieren ist fehlgeschlagen.', () =>
-        this.closed.emit(),
-      );
-    }
-  }
-
-  private startPolling(): void {
-    this.pollSubscription?.unsubscribe();
-    this.pollSubscription = this.social.possibleNews
-      .pipe(
-        startWith(undefined),
-        switchMap(() => poll(POLL_INTERVAL_MS, () => this.loadNew())),
-      )
-      .subscribe((loaded) => {
-        this.pollFailed.set(loaded === null);
-        if (loaded !== null) {
-          this.showNew(loaded);
-        }
+      this.social.perform(this.api.ignorePlayer(this.partner.identifier), 'Ignorieren ist fehlgeschlagen.', () => {
+        this.history.remove(this.partner.identifier);
+        this.closed.emit();
       });
-  }
-
-  private loadNew(): Observable<ChatMessage[]> {
-    const known = this.messages();
-    return this.api.getMessages(this.partner.identifier).pipe(
-      expand((page) =>
-        hasGap(known, page) ? this.api.getMessages(this.partner.identifier, page[page.length - 1].id) : EMPTY,
-      ),
-      reduce<ChatMessage[], ChatMessage[]>((all, page) => [...all, ...page], []),
-    );
-  }
-
-  private showNew(loaded: ChatMessage[]): void {
-    if (this.messages().length === 0) {
-      this.hasOlder.set(loaded.length === CHAT_PAGE_SIZE);
-    }
-    this.messages.update((known) => mergeMessages(known, loaded));
-    const newest = this.messages().at(-1);
-    if (newest) {
-      this.social.markSeen(this.partner.identifier, newest.id);
     }
   }
 }

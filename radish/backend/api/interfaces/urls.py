@@ -52,6 +52,9 @@ urlpatterns = [
     path("client/ignored/<str:identifier>/", ignore_views.IgnoreView.as_view(), name="client-ignored"),
     path("client/chats/", chat_views.ChatListView.as_view(), name="client-chat-list"),
     path("client/chats/<str:identifier>/", chat_views.ChatView.as_view(), name="client-chat"),
+    path(
+        "client/chats/<str:identifier>/received/", chat_views.ChatReceivedView.as_view(), name="client-chat-received"
+    ),
     path("client/invitations/", invitation_views.InvitationListView.as_view(), name="client-invitation-list"),
     path("client/invitations/<str:identifier>/", invitation_views.InvitationView.as_view(), name="client-invitation"),
     path(

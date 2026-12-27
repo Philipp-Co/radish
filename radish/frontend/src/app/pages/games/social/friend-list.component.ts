@@ -2,8 +2,9 @@ import { Component, EventEmitter, Output, computed, inject, signal } from '@angu
 import { FormsModule } from '@angular/forms';
 
 import { ApiService, PlayerIdentity } from '../../../core/api.service';
+import { ChatHistoryService } from '../../../core/chat-history.service';
 import { SocialService } from '../../../core/social.service';
-import { otherChats } from './social';
+import { otherPartners } from './social';
 
 /**
  * @brief Die Listenansicht des Freunde-Panels: Suche, Einladungen, Anfragen, Freunde und uebrige Gespraeche.
@@ -91,11 +92,11 @@ import { otherChats } from './social';
     @if (others().length > 0) {
       <h3>Andere Gespräche</h3>
       <ul class="entry-list others">
-        @for (chat of others(); track chat.player.identifier) {
+        @for (player of others(); track player.identifier) {
           <li class="entry">
-            <button type="button" class="name entry-title" (click)="openChat.emit(chat.player)">
-              {{ chat.player.name }}
-              @if (social.newsFrom().has(chat.player.identifier)) {
+            <button type="button" class="name entry-title" (click)="openChat.emit(player)">
+              {{ player.name }}
+              @if (social.newsFrom().has(player.identifier)) {
                 <span class="news" role="img" aria-label="neue Nachricht">●</span>
               }
             </button>
@@ -184,6 +185,7 @@ import { otherChats } from './social';
 })
 export class FriendListComponent {
   private readonly api = inject(ApiService);
+  private readonly history = inject(ChatHistoryService);
   protected readonly social = inject(SocialService);
 
   /** @brief Der Spieler, dessen Gespraech geoeffnet werden soll. */
@@ -193,7 +195,9 @@ export class FriendListComponent {
 
   protected searchName = '';
   protected readonly found = signal<PlayerIdentity | null>(null);
-  protected readonly others = computed(() => otherChats(this.social.chats(), this.social.friends()));
+  protected readonly others = computed(() =>
+    otherPartners(this.social.chats(), this.history.conversations(), this.social.friends()),
+  );
   protected readonly canRequest = computed(() => {
     const { friends, outgoing } = this.social.friends();
     return ![...friends, ...outgoing].some((player) => player.identifier === this.found()?.identifier);

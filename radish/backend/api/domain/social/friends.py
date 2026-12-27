@@ -6,7 +6,7 @@ from django.db.models import Q
 
 from api.domain.errors import Conflict
 from api.domain.social.bonds import cut_friendship
-from api.domain.social.ignoring import check_reachable
+from api.domain.social.reachability import check_reachable
 from api.domain.social.users import lock_pair
 from api.models.social import FriendRequest, Relationship
 

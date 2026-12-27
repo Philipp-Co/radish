@@ -30,7 +30,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `socketUrl()` in `socket-url.ts` (Adresse eines WebSockets samt Token),
   `NotificationService` (Hinweise über `/ws/notifications/`, höchstens 20 im Speicher, verbindet selbst neu;
   `connected` und `arrived` melden Verbindung und Hinweis an andere Services),
-  `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels, lädt bei Hinweisen von `social.…` nach), `poll()` in
+  `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels, lädt bei Hinweisen von `social.…` nach),
+  `ChatHistoryService` (Chatverlauf im `sessionStorage`; das Backend löscht Nachrichten nach `confirmMessages`, also erst speichern, dann bestätigen), `poll()` in
   `polling.ts` (Abfragen im Takt; neue Stellen nutzen das statt eigenem `interval`),
   `api-error.ts`, `runtime-config.ts` (`/config.json` mit der
   Keycloak-Adresse, lädt `main.ts` vor dem Start; in Tests über `src/test-providers.ts`).
@@ -57,7 +58,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   „Radish sucht“. Die Karte zeigt beide auch ohne Anmeldung am Ende der Landing (`landing/news-section.component.ts`,
   darunter `landing/community-section.component.ts`).
 - `src/app/shared/pagination/` — Leiste zum Blättern für Listen, die das Backend seitenweise liefert (Spieleliste, News, Forum).
-  Jede solche Liste auf einer Seite blättert damit; nur der Chat lädt ältere Nachrichten nach. `core/page-loader.ts` hält die
+  Jede solche Liste auf einer Seite blättert damit. `core/page-loader.ts` hält die
   geladene Seite, neue Listen nutzen das.
 - `src/app/shared/game-canvas/` — die Brücke zum Wasm-Client: lädt `client.js`, schreibt
   alle Dateien aus `/wasm/assets/manifest.json` ins Wasm-Dateisystem und ruft die

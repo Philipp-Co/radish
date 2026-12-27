@@ -68,14 +68,11 @@ export interface ChatMessage {
   sent_at: string;
 }
 
-/** @brief Ein Gespraech mit seiner letzten Nachricht (chat_views.py, ChatListView). */
+/** @brief Ein Spieler, von dem Nachrichten warten, mit der neuesten davon (chat_views.py, ChatListView). */
 export interface Chat {
   player: PlayerIdentity;
   last_message: ChatMessage;
 }
-
-/** @brief So viele Nachrichten liefert das Backend hoechstens je Abruf (domain/social/chat.py, PAGE_SIZE). */
-export const CHAT_PAGE_SIZE = 20;
 
 /** @brief So viele Zeichen darf eine Nachricht haben (models/social/chat_message.py). */
 export const CHAT_TEXT_MAX_LENGTH = 128;
@@ -908,22 +905,31 @@ export class ApiService {
     return this.http.delete<void>(invitationUrl(identifier));
   }
 
-  /** @brief Liefert die juengsten Gespraeche, hoechstens 20, das neueste zuerst. */
+  /** @brief Liefert, von wem Nachrichten warten; wer zuletzt geschrieben hat, steht zuerst. */
   getChats(): Observable<Chat[]> {
     return this.http.get<{ chats: Chat[] }>('/api/client/chats/').pipe(map((response) => response.chats));
   }
 
   /**
-   * @brief Liefert Nachrichten des Gespraechs mit einem Spieler.
+   * @brief Liefert, was von einem Spieler wartet; es wartet weiter, bis confirmMessages es bestaetigt.
    *
-   * @param identifier Kennung des anderen.
-   * @param before Nur Nachrichten vor dieser Id; ohne Angabe die neuesten.
-   * @return Hoechstens CHAT_PAGE_SIZE Nachrichten, die neueste zuerst.
+   * @param identifier Kennung des Absenders.
+   * @return Die Nachrichten, die aelteste zuerst; eigene sind nicht dabei.
    */
-  getMessages(identifier: string, before?: number): Observable<ChatMessage[]> {
+  getMessages(identifier: string): Observable<ChatMessage[]> {
     return this.http
-      .get<{ messages: ChatMessage[] }>(chatUrl(identifier), { params: before === undefined ? {} : { before } })
+      .get<{ messages: ChatMessage[] }>(chatUrl(identifier))
       .pipe(map((response) => response.messages));
+  }
+
+  /**
+   * @brief Bestaetigt den Empfang von Nachrichten; das Backend loescht sie damit.
+   *
+   * @param identifier Kennung des Absenders.
+   * @param ids Die Ids der empfangenen Nachrichten, mindestens eine; schon geloeschte schaden nicht.
+   */
+  confirmMessages(identifier: string, ids: number[]): Observable<void> {
+    return this.http.post<void>(`${chatUrl(identifier)}received/`, { ids });
   }
 
   /**
@@ -931,7 +937,8 @@ export class ApiService {
    *
    * @param identifier Kennung des Empfaengers.
    * @param text Hoechstens CHAT_TEXT_MAX_LENGTH Zeichen, nicht nur Leerzeichen.
-   * @return Die gespeicherte Nachricht; 403, wenn der andere einen ignoriert, 409 umgekehrt.
+   * @return Die gespeicherte Nachricht, die das Backend dem Absender nur hier liefert; 403, wenn der andere
+   *         einen ignoriert, 409 umgekehrt oder wenn auf ihn schon zu viele Nachrichten warten.
    */
   sendMessage(identifier: string, text: string): Observable<ChatMessage> {
     return this.http.post<ChatMessage>(chatUrl(identifier), { text });

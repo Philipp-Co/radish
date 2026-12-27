@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import { CHAT_HISTORY_KEY } from './chat-history';
 import { deriveCodeChallenge, generateCodeVerifier, generateState } from './pkce';
 import { RUNTIME_CONFIG } from './runtime-config';
 
@@ -215,6 +216,7 @@ export class AuthService {
 
   private clearTokens(): void {
     sessionStorage.removeItem(TOKENS_KEY);
+    sessionStorage.removeItem(CHAT_HISTORY_KEY);
     this.tokens.set(null);
     if (this.refreshTimer !== null) {
       clearTimeout(this.refreshTimer);

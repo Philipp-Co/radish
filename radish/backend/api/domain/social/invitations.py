@@ -12,8 +12,8 @@ from django.db import transaction
 from django.db.models import QuerySet
 
 from api.domain.errors import NotFound
-from api.domain.social.ignoring import check_reachable
 from api.domain.social.lobby_gateway import LobbyGateway
+from api.domain.social.reachability import check_reachable
 from api.domain.social.users import lock_pair
 from api.models.social import GameInvitation
 

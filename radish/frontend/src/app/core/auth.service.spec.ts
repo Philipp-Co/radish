@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from './auth.service';
+import { CHAT_HISTORY_KEY } from './chat-history';
 import { RUNTIME_CONFIG } from './runtime-config';
 
 const TOKEN_URL = 'http://localhost:8081/realms/radish/protocol/openid-connect/token';
@@ -146,6 +147,17 @@ describe('AuthService', () => {
     await vi.waitFor(() => expect(auth.isAuthenticated()).toBe(false));
 
     expect(sessionStorage.getItem(TOKENS_KEY)).toBeNull();
+  });
+
+  it('loescht mit der Sitzung auch den Chatverlauf', async () => {
+    storeTokens({ accessToken: 'access-1', expiresInMs: 3_600_000 });
+    sessionStorage.setItem(CHAT_HISTORY_KEY, '[]');
+    const auth = create();
+    expect(sessionStorage.getItem(CHAT_HISTORY_KEY)).toBe('[]');
+
+    auth.logout();
+
+    expect(sessionStorage.getItem(CHAT_HISTORY_KEY)).toBeNull();
   });
 
   it('versucht es nach einem Netzfehler im Timer spaeter noch einmal', async () => {

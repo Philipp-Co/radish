@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, Subject, Subscription, auditTime, filter, forkJoin, merge, startWith, switchMap } from 'rxjs';
+import {
+  Observable, Subject, Subscription, auditTime, filter, forkJoin, map, merge, of, startWith, switchMap, tap,
+} from 'rxjs';
 
 import { apiErrorMessage } from './api-error';
-import { ApiService, Chat, FriendLists, PlayerIdentity } from './api.service';
+import { ApiService, Chat, ChatMessage, FriendLists, PlayerIdentity } from './api.service';
+import { ChatHistoryService } from './chat-history.service';
 import { NotificationService } from './notification.service';
 import { poll } from './polling';
 
@@ -13,58 +16,37 @@ const NEWS_BUNDLE_MS = 500;
 
 const SOCIAL_SENDER_PREFIX = 'social.';
 
-const SEEN_KEY = 'radish.social.seen';
-
-/**
- * @brief Die Id der letzten gesehenen Nachricht je Gespraechspartner (Kennung).
- */
-export type SeenMessages = Readonly<Record<string, number>>;
-
-/**
- * @brief Prueft, ob ein Gespraech etwas Neues vom anderen enthaelt.
- *
- * @param chat Das Gespraech mit seiner letzten Nachricht.
- * @param seen Was der Benutzer schon gesehen hat.
- * @return true, wenn die letzte Nachricht vom anderen kommt und noch nicht gesehen ist.
- */
-export function hasNews(chat: Chat, seen: SeenMessages): boolean {
-  const partner = chat.player.identifier;
-  return chat.last_message.sender === partner && chat.last_message.id > (seen[partner] ?? 0);
-}
-
 /**
  * @brief Freunde, Einladungen und Gespraeche des angemeldeten Spielers.
  *
  * Laedt sie zwischen start() und stop(), sobald ein Hinweis von social eintrifft
  * (NotificationService), und fuehrt die Aktionen des Freunde-Panels aus. Nicht jede
  * Aenderung loest einen Hinweis aus, etwa eine abgelehnte Anfrage; deshalb fragt der
- * Service zusaetzlich in langem Takt ab. Welche Nachrichten gesehen sind, merkt sich
- * nur dieser Browser (localStorage).
+ * Service zusaetzlich in langem Takt ab. Den Verlauf der Gespraeche haelt ChatHistoryService.
  */
 @Injectable({ providedIn: 'root' })
 export class SocialService {
   private readonly api = inject(ApiService);
+  private readonly history = inject(ChatHistoryService);
   private readonly notifications = inject(NotificationService);
   private readonly refreshes = new Subject<void>();
-  private readonly seen = signal<SeenMessages>(loadSeen());
   private subscription: Subscription | null = null;
 
   /** @brief Freunde, Anfragen und Ignorierte; leer, bis die erste Antwort da ist. */
   readonly friends = signal<FriendLists>({ friends: [], incoming: [], outgoing: [], ignored: [] });
   /** @brief Wer den Spieler zu einem Spiel eingeladen hat. */
   readonly invitations = signal<PlayerIdentity[]>([]);
-  /** @brief Die juengsten Gespraeche, das neueste zuerst. */
+  /** @brief Von wem Nachrichten warten; wer zuletzt geschrieben hat, steht zuerst. */
   readonly chats = signal<Chat[]>([]);
   /** @brief Ob gerade eine Aktion laeuft (perform). */
   readonly busy = signal(false);
   /** @brief Die Fehlermeldung der letzten Aktion, sonst null. */
   readonly errorMessage = signal<string | null>(null);
 
-  /** @brief Kennungen der Spieler mit ungesehenen Nachrichten, ohne ignorierte. */
+  /** @brief Kennungen der Spieler, von denen Nachrichten warten, ohne ignorierte. */
   readonly newsFrom = computed(() => {
     const ignored = new Set(this.friends().ignored.map((player) => player.identifier));
-    const partners = this.chats().filter((chat) => hasNews(chat, this.seen()));
-    return new Set(partners.map((chat) => chat.player.identifier).filter((id) => !ignored.has(id)));
+    return new Set(this.chats().map((chat) => chat.player.identifier).filter((id) => !ignored.has(id)));
   });
 
   /** @brief Wie vieles auf den Spieler wartet: Einladungen, Anfragen und Gespraeche mit Neuem. */
@@ -132,17 +114,26 @@ export class SocialService {
   }
 
   /**
-   * @brief Merkt, dass der Spieler ein Gespraech bis zu einer Nachricht gesehen hat.
+   * @brief Holt die wartenden Nachrichten eines Spielers in den Verlauf und bestaetigt danach ihren Empfang.
    *
-   * @param partner Kennung des anderen.
-   * @param messageId Id der neuesten angezeigten Nachricht.
+   * Erst gespeichert, dann bestaetigt: Bricht der Aufruf vorher ab, liefert das Backend sie beim naechsten Mal wieder.
+   *
+   * @param partner Der Absender.
+   * @return Die empfangenen Nachrichten, auch keine; schlaegt fehl, wenn Laden, Speichern oder Bestaetigen scheitert.
    */
-  markSeen(partner: string, messageId: number): void {
-    if ((this.seen()[partner] ?? 0) >= messageId) {
-      return;
-    }
-    this.seen.update((seen) => ({ ...seen, [partner]: messageId }));
-    localStorage.setItem(SEEN_KEY, JSON.stringify(this.seen()));
+  receiveMessages(partner: PlayerIdentity): Observable<ChatMessage[]> {
+    return this.api.getMessages(partner.identifier).pipe(
+      tap((messages) => this.history.add(partner, messages)),
+      switchMap((messages) => (messages.length > 0 ? this.confirm(partner, messages) : of(messages))),
+    );
+  }
+
+  private confirm(partner: PlayerIdentity, messages: ChatMessage[]): Observable<ChatMessage[]> {
+    const ids = messages.map((message) => message.id);
+    return this.api.confirmMessages(partner.identifier, ids).pipe(
+      tap(() => this.refreshes.next()),
+      map(() => messages),
+    );
   }
 
   private load(): Observable<{ friends: FriendLists; invitations: PlayerIdentity[]; chats: Chat[] }> {
@@ -151,13 +142,5 @@ export class SocialService {
       invitations: this.api.getInvitations(),
       chats: this.api.getChats(),
     });
-  }
-}
-
-function loadSeen(): SeenMessages {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as SeenMessages;
-  } catch {
-    return {};
   }
 }

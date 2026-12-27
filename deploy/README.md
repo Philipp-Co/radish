@@ -757,6 +757,12 @@ sudo docker compose up -d
 „Keycloak-Realm“). Alle fünf Images müssen aus derselben Revision
 stammen. Alte Images räumt `sudo docker image prune` weg.
 
+**Chatnachrichten aus der Zeit vor dem Postfach (einmalig):** Seit Dezember 2026 löscht das Backend eine
+Chatnachricht, sobald ihr Empfänger sie abgeholt hat, und nimmt je Empfänger höchstens 64 wartende an. Ältere
+Nachrichten stehen noch alle in der Datenbank. Sie erschienen sonst noch einmal als neu und
+belegten die 64 Plätze. Deshalb nach dem ersten Update auf diesen Stand als `radish-admin` unter
+`/games/admin/chats` einmal alle löschen; Ungelesenes geht dabei mit verloren.
+
 **Neue Keycloak-Version:** Steht in der neuen Revision ein anderes Keycloak
 (`docker/keycloak/Dockerfile`, `ARG KEYCLOAK_IMAGE`), baut Keycloak beim ersten Start
 seine Tabellen im Schema `keycloak` um. Das lässt sich nicht zurücknehmen: Ein älteres
@@ -771,8 +777,8 @@ sudo docker compose logs keycloak | grep -E "Migrating|started in"
 ## Sichern
 
 Alle Daten, die der Anwendung und die von Keycloak, stehen in der einen Datenbank. Ein
-Dump enthält beide Schemas, also auch die Passwort-Hashes der Spieler und alle
-Chatnachrichten im Klartext, die noch nicht gelöscht sind – deshalb nur für dich lesbar
+Dump enthält beide Schemas, also auch die Passwort-Hashes der Spieler und im Klartext alle
+Chatnachrichten, die ihr Empfänger noch nicht abgeholt hat – deshalb nur für dich lesbar
 (`umask 077`) und in dein Home-Verzeichnis. Der Dump nimmt immer die ganze Datenbank, neue
 Tabellen wie die des Forums sind also ohne Zutun dabei:
 
