@@ -102,10 +102,23 @@ scripts/                 Hilfsskripte (lizard.sh)
 
 ## Chat
 
-Die Nachrichten liegen im Klartext in der Tabelle `social_chat_message`; nur
-`domain/social/chat.py` greift darauf zu. Sie bleiben, bis ein Admin sie mit
-`DELETE /api/admin/chats/` löscht, und zwar alle auf einmal: Ein automatisches Löschen
-gibt es noch nicht. Der Text einer Nachricht kommt nie ins Log. Ausnahme nur in der
+Die Tabelle `social_chat_message` ist ein Postfach, kein Archiv: Eine Nachricht liegt darin (im
+Klartext) nur, bis ihr Empfänger sie bekommen hat. Den Verlauf hält allein der Browser. Nur
+`domain/social/chat.py` greift auf die Tabelle zu.
+
+- **Lesen löscht nichts.** `GET /api/client/chats/<id>/` liefert, was von diesem Spieler auf einen
+  wartet, die älteste Nachricht zuerst; `GET /api/client/chats/` nennt, von wem etwas wartet. Eigene
+  gesendete Nachrichten kommen nur als Antwort auf das Senden.
+- **Erst die Bestätigung löscht:** `POST /api/client/chats/<id>/received/` mit `{"ids": […]}` entfernt
+  genau die genannten Nachrichten dieses Absenders. So geht nichts verloren, wenn eine Antwort nicht
+  ankommt; das Frontend bricht laufende Abfragen regelmäßig ab. Wiederholen schadet nicht.
+- **Höchstens 64 Nachrichten warten auf einen Spieler**, von allen Absendern zusammen. Danach bekommt der
+  Absender 409, und nichts wird gespeichert. Damit das auch bei gleichzeitigem Senden gilt, sperrt
+  `chat.send` beide User (`users.lock_pair`).
+- **Ignorieren** löscht, was vom Ignorierten noch wartet; neue Nachrichten von ihm werden mit 403 abgewiesen.
+- `DELETE /api/admin/chats/` löscht alle wartenden Nachrichten aller Spieler.
+
+Der Text einer Nachricht kommt nie ins Log. Ausnahme nur in der
 Entwicklung: Mit `RADISH_DEBUG=1` und `RADISH_LOG_LEVEL=debug` schreibt Django jede
 SQL-Abfrage samt Werten mit.
 

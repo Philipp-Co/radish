@@ -5,18 +5,16 @@ import { NEVER, Subject, of, throwError } from 'rxjs';
 import type { MockInstance } from 'vitest';
 
 import { gameDetail } from '../../../../testing/games';
-import { chat, chatMessage, friendLists, memoryStorage, player } from '../../../../testing/social';
+import { chat, chatMessage, friendLists, player } from '../../../../testing/social';
 import { ApiService } from '../../../core/api.service';
+import { CHAT_HISTORY_KEY } from '../../../core/chat-history';
 import { NotificationMessage, NotificationService } from '../../../core/notification.service';
 import { SocialPanelComponent } from './social-panel.component';
 
 type ApiMethod =
   | 'getFriends' | 'getInvitations' | 'getChats' | 'findPlayer' | 'befriend' | 'endFriendship' | 'stopIgnoring'
-  | 'ignorePlayer' | 'invite' | 'acceptInvitation' | 'declineInvitation' | 'getMessages' | 'sendMessage';
-
-/** Seite aus dem Backend: Nachrichten von bert, von newest abwaerts. */
-const page = (newest: number, count: number) =>
-  Array.from({ length: count }, (_, index) => chatMessage(newest - index, 'bert'));
+  | 'ignorePlayer' | 'invite' | 'acceptInvitation' | 'declineInvitation' | 'getMessages'
+  | 'confirmMessages' | 'sendMessage';
 
 describe('SocialPanelComponent', () => {
   let api: Record<ApiMethod, ReturnType<typeof vi.fn>>;
@@ -65,12 +63,11 @@ describe('SocialPanelComponent', () => {
   beforeEach(() => {
     arrived = new Subject();
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    vi.stubGlobal('localStorage', memoryStorage());
     const done = () => vi.fn(() => of(undefined));
     api = {
       getFriends: vi.fn(() => of(friendLists({ friends: [player('bert')], incoming: [player('dora')] }))),
       getInvitations: vi.fn(() => of([player('carl')])),
-      getChats: vi.fn(() => of([chat('bert', 1), chat('fritz', 2, 'ich')])),
+      getChats: vi.fn(() => of([chat('bert', 1), chat('fritz', 2)])),
       findPlayer: vi.fn(() => of(player('gina'))),
       befriend: vi.fn(() => of({ status: 'requested' })),
       endFriendship: done(),
@@ -79,14 +76,15 @@ describe('SocialPanelComponent', () => {
       invite: vi.fn(() => of(gameDetail())),
       acceptInvitation: vi.fn(() => of(gameDetail())),
       declineInvitation: done(),
-      getMessages: vi.fn(() => of([chatMessage(2, 'ich'), chatMessage(1, 'bert')])),
+      getMessages: vi.fn(() => of([chatMessage(1, 'bert'), chatMessage(2, 'bert')])),
+      confirmMessages: vi.fn(() => of(null)),
       sendMessage: vi.fn(() => of(chatMessage(3, 'ich'))),
     };
   });
 
   afterEach(() => {
     fixture.destroy();
-    vi.unstubAllGlobals();
+    sessionStorage.clear();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -94,7 +92,7 @@ describe('SocialPanelComponent', () => {
   it('zeigt eingeklappt, wie vieles wartet, und fragt nach dem Verschwinden nicht weiter', async () => {
     await open();
     await click('Einklappen');
-    expect(text()).toBe('Freunde (3)');
+    expect(text()).toBe('Freunde (4)');
 
     fixture.destroy();
     vi.advanceTimersByTime(60_000);
@@ -108,7 +106,7 @@ describe('SocialPanelComponent', () => {
         'Einladungen', 'Anfragen', 'Freunde', 'Andere Gespräche',
       ]);
       expect(el.querySelector('.friends .news')).not.toBeNull();
-      expect(el.querySelector('.others .news')).toBeNull();
+      expect(el.querySelector('.others .news')).not.toBeNull();
       expect(el.querySelector('details')).toBeNull();
     });
 
@@ -198,56 +196,56 @@ describe('SocialPanelComponent', () => {
       await click('bert', '.friends');
     }
 
-    it('zeigt den Verlauf, die aelteste zuerst, trennt eigene und fremde und merkt ihn als gesehen', async () => {
+    it('holt Nachrichten ab, bestaetigt sie und zeigt sie nach der Rueckkehr weiter', async () => {
       await openChat();
       expect(texts()).toEqual(['Text 1', 'Text 2']);
-      const senders = Array.from(el.querySelectorAll('.message .entry-meta')).map((meta) => text(meta).split(' ·')[0]);
-      expect(senders).toEqual(['bert', 'Du']);
+      expect(api.confirmMessages).toHaveBeenCalledWith('id-bert', [1, 2]);
 
+      api.getMessages.mockReturnValue(of([]));
+      api.getChats.mockReturnValue(of([]));
       await click('Zurück');
+      await tick(60_000);
       expect(el.querySelector('.friends .news')).toBeNull();
+      await click('bert', '.friends');
+      expect(texts()).toEqual(['Text 1', 'Text 2']);
+      expect(api.confirmMessages).toHaveBeenCalledTimes(1);
     });
 
-    it('sendet hoechstens 128 Zeichen, leert das Feld und holt den Verlauf neu', async () => {
+    it('laesst ein abgeholtes Gespraech mit einem Fremden in der Liste', async () => {
+      await open();
+      api.getMessages.mockReturnValue(of([chatMessage(2, 'fritz')]));
+      api.getChats.mockReturnValue(of([]));
+      await click('fritz', '.others');
+      await click('Zurück');
+      expect(text(el.querySelector('.others')!)).toBe('fritz');
+    });
+
+    it('sendet hoechstens 128 Zeichen, leert das Feld und nimmt die Nachricht als eigene in den Verlauf', async () => {
       await openChat();
       expect(button('Senden')!.disabled).toBe(true);
       expect(el.querySelector<HTMLInputElement>('input[name=text]')!.maxLength).toBe(128);
 
       await type('text', ' Hallo ');
-      api.getMessages.mockReturnValue(of([chatMessage(3, 'ich'), chatMessage(2, 'ich'), chatMessage(1, 'bert')]));
       await click('Senden');
 
       expect(api.sendMessage).toHaveBeenCalledWith('id-bert', 'Hallo');
       expect(texts()).toEqual(['Text 1', 'Text 2', 'Text 3']);
+      const senders = Array.from(el.querySelectorAll('.message .entry-meta')).map((meta) => text(meta).split(' ·')[0]);
+      expect(senders).toEqual(['bert', 'bert', 'Du']);
       expect(el.querySelector<HTMLInputElement>('input[name=text]')!.value).toBe('');
     });
 
-    it('behaelt den Text, wenn das Senden scheitert', async () => {
-      api.sendMessage.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 403, error: { detail: 'Dieser Spieler ignoriert dich.' } })),
-      );
+    it.each([
+      [403, 'Dieser Spieler ignoriert dich.'],
+      [409, 'Das Postfach dieses Spielers ist voll. Versuche es später noch einmal.'],
+    ])('behaelt den Text, wenn das Senden mit %i scheitert', async (status, detail) => {
+      api.sendMessage.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: { detail } })));
       await openChat();
       await type('text', 'Hallo');
       await click('Senden');
-      expect(el.querySelector('.error')?.textContent).toBe('Dieser Spieler ignoriert dich.');
+      expect(el.querySelector('.error')?.textContent).toBe(detail);
       expect(el.querySelector<HTMLInputElement>('input[name=text]')!.value).toBe('Hallo');
-    });
-
-    it('laedt aeltere Nachrichten nach, bis es keine mehr gibt', async () => {
-      api.getMessages.mockImplementation((_id: string, before?: number) => of(before ? page(2, 2) : page(22, 20)));
-      await openChat();
-      await click('Ältere laden');
-      expect(api.getMessages).toHaveBeenCalledWith('id-bert', 3);
-      expect(texts().length).toBe(22);
-      expect(texts()[0]).toBe('Text 1');
-      expect(button('Ältere laden')).toBeUndefined();
-    });
-
-    it('holt die Luecke, wenn zwischen zwei Abfragen mehr als eine Seite dazukam', async () => {
-      await openChat();
-      api.getMessages.mockImplementation((_id: string, before?: number) => of(before ? page(11, 11) : page(31, 20)));
-      await tick(60_000);
-      expect(texts().length).toBe(31);
+      expect(texts()).toEqual(['Text 1', 'Text 2']);
     });
 
     it('zeigt eine neue Nachricht, sobald ein Hinweis von social eintrifft', async () => {
@@ -272,6 +270,7 @@ describe('SocialPanelComponent', () => {
       await click('Ignorieren');
       expect(api.ignorePlayer).toHaveBeenCalledWith('id-bert');
       expect(el.querySelector('app-friend-list')).not.toBeNull();
+      expect(sessionStorage.getItem(CHAT_HISTORY_KEY)).toBe('[]');
     });
   });
 });

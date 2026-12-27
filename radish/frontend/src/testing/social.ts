@@ -32,3 +32,13 @@ export function memoryStorage(): Pick<Storage, 'getItem' | 'setItem'> {
     setItem: (key, value) => void entries.set(key, value),
   };
 }
+
+/** Ein leerer Speicher fuer vi.stubGlobal('sessionStorage', ...), in den nichts mehr passt. */
+export function fullStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  return {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('voll');
+    },
+  };
+}

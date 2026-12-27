@@ -25,8 +25,8 @@ import { ApiService } from '../../../../core/api.service';
         <p role="status">Alle Nachrichten sind gelöscht.</p>
       }
       <p class="muted">
-        Nachrichten zwischen Spielern bleiben gespeichert, bis sie hier gelöscht werden. Löschen lassen sich nur
-        alle auf einmal, und nichts davon lässt sich wiederherstellen.
+        Nachrichten zwischen Spielern bleiben gespeichert, bis der Empfänger sie abholt. Hier lassen sich alle
+        löschen, die noch warten, nur auf einmal und ohne Wiederherstellung.
       </p>
     </section>
   `,

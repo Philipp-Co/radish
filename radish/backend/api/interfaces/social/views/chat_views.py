@@ -14,7 +14,7 @@ from api.interfaces.player.views.request_player import request_player
 from api.interfaces.social.identities import PlayerIdentity, identities, user_id_of
 from api.interfaces.social.notices import notify_chat_message
 from api.interfaces.social.serializers.chat_message_serializer import ChatMessageSerializer
-from api.interfaces.social.serializers.chat_page_serializer import ChatPageSerializer
+from api.interfaces.social.serializers.chat_receipt_serializer import ChatReceiptSerializer
 from api.models import Player
 from api.models.social import ChatMessage
 
@@ -30,23 +30,21 @@ class ChatMessageDocument(TypedDict):
 
 class ChatListView(APIView):
     """
-    Die Gespraeche des Spielers mit ihrer letzten Nachricht, seitenweise mit
-    "?before=" (social.chat.latest_per_partner).
+    Von wem Nachrichten auf den Spieler warten, je mit der neuesten
+    (social.chat.latest_per_sender). Gilt nicht als Empfang.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
 
     def get(self, request: Request) -> Response:
-        before: int | None = _before(request)
-        player: Player = request_player(request)
-        latest: dict[int, ChatMessage] = chat.latest_per_partner(player.id, before)
-        known: dict[int, PlayerIdentity] = identities([player.id, *latest])
+        latest: dict[int, ChatMessage] = chat.latest_per_sender(request_player(request).id)
+        known: dict[int, PlayerIdentity] = identities(list(latest))
         return Response(
             {
                 "chats": [
-                    {"player": known[partner_id], "last_message": _document(message, known)}
-                    for partner_id, message in latest.items()
-                    if partner_id in known
+                    {"player": known[sender_id], "last_message": _document(message, known)}
+                    for sender_id, message in latest.items()
+                    if sender_id in known
                 ]
             }
         )
@@ -54,20 +52,18 @@ class ChatListView(APIView):
 
 class ChatView(APIView):
     """
-    Das Gespraech mit einem Spieler. GET: hoechstens 20 Nachrichten, die neueste
-    zuerst, aeltere mit "?before=" (social.chat.messages_between); das Frontend
-    pollt das. POST: eine Nachricht senden (social.chat.send)
-    und den Empfaenger darauf hinweisen.
+    Nachrichten von und an einen Spieler. GET: was von ihm wartet, die aelteste
+    zuerst (social.chat.waiting_from); es bleibt liegen, bis der Empfang bestaetigt
+    ist (ChatReceivedView). POST: eine Nachricht senden (social.chat.send) und den
+    Empfaenger darauf hinweisen.
     """
 
     permission_classes = [IsAuthenticated, HasPlayerRole]
 
     def get(self, request: Request, identifier: str) -> Response:
-        before: int | None = _before(request)
-        user_id: int = request_player(request).id
-        other_id: int = user_id_of(identifier)
-        messages: list[ChatMessage] = chat.messages_between(user_id, other_id, before)
-        known: dict[int, PlayerIdentity] = identities([user_id, other_id])
+        sender_id: int = user_id_of(identifier)
+        messages: list[ChatMessage] = chat.waiting_from(request_player(request).id, sender_id)
+        known: dict[int, PlayerIdentity] = identities([sender_id])
         return Response({"messages": [_document(message, known) for message in messages]})
 
     def post(self, request: Request, identifier: str) -> Response:
@@ -81,11 +77,19 @@ class ChatView(APIView):
         return Response(_document(message, identities([player.id])), status=status.HTTP_201_CREATED)
 
 
-def _before(request: Request) -> int | None:
-    serializer: ChatPageSerializer = ChatPageSerializer(data=request.query_params)
-    serializer.is_valid(raise_exception=True)
-    before: int | None = serializer.validated_data["before"]
-    return before
+class ChatReceivedView(APIView):
+    """
+    Bestaetigt, welche Nachrichten eines Spielers angekommen sind; sie werden
+    geloescht (social.chat.remove_received).
+    """
+
+    permission_classes = [IsAuthenticated, HasPlayerRole]
+
+    def post(self, request: Request, identifier: str) -> Response:
+        serializer: ChatReceiptSerializer = ChatReceiptSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        chat.remove_received(request_player(request).id, user_id_of(identifier), serializer.validated_data["ids"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def _document(message: ChatMessage, known: dict[int, PlayerIdentity]) -> ChatMessageDocument:

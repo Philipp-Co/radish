@@ -132,9 +132,12 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     Zustand haelt `core/social.service.ts`: Es laedt ihn neu, sobald ein Hinweis
     von `social.…` eintrifft und nach jedem Verbinden, dazu alle 60s, weil nicht
     jede Aenderung einen Hinweis ausloest. Ein offenes Gespraech laedt ebenso.
-    Einladen und Annehmen fuehren in die Lobby. Welche
-    Nachrichten schon gesehen sind, merkt sich der Browser (`localStorage`), also
-    je Geraet.
+    Einladen und Annehmen fuehren in die Lobby. Ein offenes Gespraech holt
+    wartende Nachrichten ab: erst in den Verlauf (`core/chat-history.service.ts`),
+    dann bestaetigen, und erst damit loescht das Backend sie. Den Verlauf kennt
+    deshalb nur dieser Tab (`sessionStorage`, hoechstens 100 Nachrichten je
+    Gespraech): Er uebersteht ein Neuladen und endet mit dem Tab, beim Abmelden
+    oder, je Gespraech, beim Ignorieren.
   - `notifications/` -- keine Unterseite, sondern die Hinweise an den Spieler als
     Karten auf allen Seiten unter `/games`, nur mit der Rolle "Player": die
     neuesten drei, bis man sie schliesst. `core/notification.service.ts` empfaengt
@@ -193,8 +196,9 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
       Hoehe und Siegfelder Feld fuer Feld malen, in den Farben des Clients;
       gespeichert wird die ganze Karte, pruefen tut das Backend
       (`map-draft.ts` haelt den Stand als unveraenderliche Werte).
-    - `/games/admin/chats` -- loescht nach Rueckfrage alle Chatnachrichten aller
-      Spieler (`DELETE api/admin/chats/`); lesen lassen sie sich hier nicht.
+    - `/games/admin/chats` -- loescht nach Rueckfrage alle noch nicht abgeholten
+      Chatnachrichten aller Spieler (`DELETE api/admin/chats/`); lesen lassen sie
+      sich hier nicht.
 - `src/app/shared/game-canvas` -- `GameCanvasComponent`: Canvas und
   WASM-Client (`client.js`/`client.wasm`), aktuell ohne Verbindung zu einem
   Spielserver (die bisherige WebRTC/Relay-Verbindung ist entfernt, siehe
