@@ -12,7 +12,7 @@ from api.interfaces.admin.views import (
 from api.interfaces.datenschutz.views import admin_views as admin_datenschutz_views
 from api.interfaces.datenschutz.views import public_views as public_datenschutz_views
 from api.interfaces.forum.views import admin_views as admin_forum_views
-from api.interfaces.forum.views import post_views, rule_views, thread_views, topic_views
+from api.interfaces.forum.views import attachment_views, post_views, rule_views, thread_views, topic_views
 from api.interfaces.impressum.views import admin_views as admin_impressum_views
 from api.interfaces.impressum.views import public_views as public_impressum_views
 from api.interfaces.lizenzen.views import admin_views as admin_lizenzen_views
@@ -75,6 +75,12 @@ urlpatterns = [
     path("forum/threads/<int:thread_id>/", thread_views.ThreadView.as_view(), name="forum-thread"),
     path("forum/threads/<int:thread_id>/posts/", post_views.PostListView.as_view(), name="forum-post-list"),
     path("forum/posts/<int:post_id>/", post_views.PostView.as_view(), name="forum-post"),
+    path(
+        "forum/posts/<int:post_id>/attachments/",
+        attachment_views.AttachmentListView.as_view(),
+        name="forum-attachment-list",
+    ),
+    path("forum/attachments/<uuid:attachment_id>/", attachment_views.AttachmentView.as_view(), name="forum-attachment"),
     path("forum/rules/", rule_views.RuleListView.as_view(), name="forum-rule-list"),
     path("forum/rules/intro/", rule_views.RulesIntroView.as_view(), name="forum-rules-intro"),
     path("forum/consequences/", rule_views.ConsequenceListView.as_view(), name="forum-consequence-list"),

@@ -39,7 +39,7 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
   `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
   `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`, `community/forum` das Forum mit Topics
-  (`forum.component.ts`), Threads (`topic.component.ts`), Posts (`thread.component.ts`, `thread-posts.component.ts`) und Regelseite (`rules.component.ts`: Freitext, dazu
+  (`forum.component.ts`), Threads (`topic.component.ts`), Posts (`thread.component.ts`, `thread-posts.component.ts`) samt ihren Bildern (`post-attachments.component.ts`, lädt jedes erst in Sicht) und Regelseite (`rules.component.ts`: Freitext, dazu
   Regeln und Konsequenzen als zwei gleiche Listen, `numbered-entries.component.ts`) über
   `/api/forum/`; Zugang mit Player oder Admin-Forum (`AuthService.canUseForum`, `forumGuard`), Verwalten nur mit
   Admin-Forum).
@@ -103,4 +103,6 @@ jeden TestBed-Test, Testdaten liegen in `src/testing/` (`catalog.ts`, `admin-med
 - TestBed ersetzt `PlatformLocation` durch einen Mock. Wer `window.history.state` liest
   (z.B. `ArmyEditComponent`), braucht
   `{ provide: PlatformLocation, useClass: BrowserPlatformLocation }`.
+- `@defer (on viewport)` braucht `IntersectionObserver`, den jsdom nicht hat: mit `vi.stubGlobal` ersetzen, die Komponente in
+  `imports` nennen und `await TestBed.compileComponents()` aufrufen (Vorbild: `post-attachments.component.spec.ts`).
 - Polling und Timer mit `vi.useFakeTimers({ toFake: [...] })`, nur für die nötigen Timer.

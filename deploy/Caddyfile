@@ -19,6 +19,13 @@
 	# Alles andere geht ans Backend: Frontend, /config.json, Wasm-Client, API
 	# und die WebSocket-Bruecke unter /ws/.
 	handle {
+		# Hoechstens so gross darf eine Anfrage sein, sonst 413: das Backend prueft
+		# die Groesse erst, wenn es alles empfangen hat, auch ohne Anmeldung. Die
+		# groessten Uploads sind die Bilder der Admins (SPRITE_IMAGE_BYTES_MAX, 16 MB),
+		# der Rest ist Platz fuer groessere. Anhaenge im Forum begrenzt das Backend auf 5 MB.
+		request_body {
+			max_size 25MB
+		}
 		reverse_proxy backend:8000
 	}
 }

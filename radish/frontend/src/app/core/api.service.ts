@@ -171,6 +171,8 @@ export interface ForumPost {
   is_author: boolean;
   created_at: string;
   updated_at: string | null;
+  /** Ids der angehaengten Bilder, das aelteste zuerst; jedes liefert ApiService.forumAttachmentBlob. */
+  attachments: string[];
 }
 
 /** @brief Was der Autor an einem Post eingibt (interfaces/forum/serializers/post_serializer.py). */
@@ -216,6 +218,9 @@ export const FORUM_MAX_LENGTH = {
   threadContent: 8192,
   postContent: 4096,
 } as const;
+
+/** @brief Wie viele Bilder ein Post hoechstens hat und wie gross eines sein darf (models/forum/attachment.py). */
+export const FORUM_ATTACHMENTS = { maxCount: 5, maxBytes: 5 * 1024 * 1024 } as const;
 
 /** @brief Die Werte des Impressums (domain/impressum/details.py, ImpressumDocument); nie Gespeichertes ist leer. */
 export interface Impressum {
@@ -1171,6 +1176,30 @@ export class ApiService {
   /** @brief Loescht einen beliebigen Post; braucht die Rolle "Admin-Forum". */
   deleteForumPostAsAdmin(id: number): Observable<void> {
     return this.http.delete<void>(`/api/forum/admin/posts/${id}/`);
+  }
+
+  /**
+   * @brief Haengt ein Bild an einen eigenen Post (interfaces/forum/views/attachment_views.py).
+   *
+   * @param postId Id des Posts.
+   * @param file Eine PNG in den Grenzen von FORUM_ATTACHMENTS; ihr Name wird nicht gespeichert.
+   * @return Die Id des Bilds; 400 am Feld file, 403, wenn der Post fremd ist, 409, wenn der Thread geschlossen ist
+   *         oder der Post schon genug Bilder hat, 429 nach zu vielen Bildern in kurzer Zeit.
+   */
+  uploadForumAttachment(postId: number, file: File): Observable<{ id: string }> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<{ id: string }>(`/api/forum/posts/${postId}/attachments/`, form);
+  }
+
+  /** @brief Laedt ein Bild eines Posts, eine PNG; ueber den Client mit Token, denn ein <img src> schickt keinen mit. */
+  forumAttachmentBlob(id: string): Observable<Blob> {
+    return this.http.get(`/api/forum/attachments/${id}/`, { responseType: 'blob' });
+  }
+
+  /** @brief Entfernt ein Bild vom eigenen Post; 403, wenn er fremd ist, 409, wenn der Thread geschlossen ist. */
+  deleteForumAttachment(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/forum/attachments/${id}/`);
   }
 
   /**

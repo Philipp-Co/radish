@@ -164,7 +164,9 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     darunter Threads und Posts, seitenweise zu 20; die Regelseite unter `community/forum/regeln`
     mit einem freien Text, den Regeln und den Konsequenzen, beide Listen nach der Nummer, die ein Forum-Admin vergibt. Zugang mit "Player" oder
     "Admin-Forum"; nur mit "Admin-Forum" lassen sich Topics und die Regelseite pflegen, Threads
-    schliessen und verschieben und fremde Beitraege loeschen.
+    schliessen und verschieben und fremde Beitraege loeschen. An seinen Post haengt der Autor bis
+    zu fuenf PNGs, einzeln und erst, wenn der Post gespeichert ist. Das Backend liefert nur das ganze
+    Bild: Die Vorschau verkleinert der Browser, und geladen wird ein Bild erst, wenn es in Sicht kommt.
   - `community/wanted/` -- "Radish sucht" unter `/games/community/radish-sucht`:
     alle Beitraege, der neueste zuerst (`api/public/wanted/`, geht auch ohne
     Token). Den einzelnen Beitrag zeigt hier wie bei den News `shared/post-card/`. Mit der Rolle

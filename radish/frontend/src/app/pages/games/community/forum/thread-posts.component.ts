@@ -10,6 +10,7 @@ import { PaginationComponent } from '../../../../shared/pagination/pagination.co
 import { TextFormComponent } from '../../../../shared/text-form/text-form.component';
 import { BylineComponent } from './byline.component';
 import { POST_FIELDS } from './forum-fields';
+import { PostAttachmentsComponent } from './post-attachments.component';
 
 /**
  * @brief Die Posts unter einem Thread, der aelteste zuerst, seitenweise wie die News.
@@ -17,11 +18,12 @@ import { POST_FIELDS } from './forum-fields';
  * Antworten kann jeder, solange der Thread offen ist; danach steht die letzte Seite mit dem neuen Post da.
  * Aendern und loeschen kann der Autor, solange der Thread offen ist, loeschen immer auch ein Forum-Admin;
  * durchgesetzt wird das im Backend. Es ist
- * hoechstens ein Formular offen, und solange laesst sich weder blaettern noch loeschen.
+ * hoechstens ein Formular offen, und solange laesst sich weder blaettern noch loeschen, ebenso, solange
+ * Bilder hochladen.
  */
 @Component({
   selector: 'app-thread-posts',
-  imports: [BylineComponent, PaginationComponent, TextFormComponent],
+  imports: [BylineComponent, PaginationComponent, PostAttachmentsComponent, TextFormComponent],
   template: `
     <h3 #top>Posts</h3>
     @if (posts.error(); as message) {
@@ -42,6 +44,13 @@ import { POST_FIELDS } from './forum-fields';
           <article class="card">
             <app-byline [entry]="post" />
             <p class="text">{{ post.content }}</p>
+            <app-post-attachments
+              [post]="post"
+              [canEdit]="canEdit(post)"
+              [disabled]="locked()"
+              (busyChange)="attaching.set($event)"
+              (changed)="reload()"
+            />
             @if (deleteError()?.id === post.id) {
               <p class="error" role="alert">{{ deleteError()?.message }}</p>
             }
@@ -151,12 +160,15 @@ export class ThreadPostsComponent implements OnInit, OnChanges {
   protected readonly update = (input: ForumPostInput) => this.api.updateForumPost(this.editing() as number, input);
   protected readonly editing = signal<number | 'new' | null>(null);
   private readonly deleting = signal(false);
+  protected readonly attaching = signal(false);
   protected readonly deleteError = signal<{ id: number; message: string } | null>(null);
   protected readonly posts = new PageLoader<ForumPostPage>(
     (page) => this.api.listForumPosts(this.threadId, page),
     'Posts konnten nicht geladen werden.',
   );
-  protected readonly locked = computed(() => this.editing() !== null || this.deleting() || this.posts.busy());
+  protected readonly locked = computed(
+    () => this.editing() !== null || this.deleting() || this.attaching() || this.posts.busy(),
+  );
 
   ngOnInit(): void {
     this.posts.request(1);

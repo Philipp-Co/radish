@@ -66,7 +66,7 @@ der Befehl führt durch Plan, Freigabe und Umsetzung.
    | Was | Wo |
    |---|---|
    | Spieler aus dem Token | `api/interfaces/player/views/request_player.py` (`request_player`, `request_user`) |
-   | Fachliche Fehler | `api/domain/errors.py` (`Invalid`, `Forbidden`, `NotFound`, `Conflict`, `ServiceFailed`) |
+   | Fachliche Fehler | `api/domain/errors.py` (`Invalid`, `Forbidden`, `NotFound`, `Conflict`, `ServiceFailed`, `Busy`) |
    | Spiel erstellen, beitreten, starten, verlassen; Sperren | `api/domain/games/matchmaking.py` |
    | Spielende, Server freigeben | `api/domain/games/ending.py` (`end_started_game`, `discard_game`) |
    | Armeen prüfen, speichern, für ein Spiel sperren | `api/domain/armies/` (`rules.py`, `saving.py`, `usage.py`, `queries.py`) |
@@ -145,6 +145,10 @@ Vorgabe, nicht Teil der Arbeit (siehe „Architekturtests: einhalten, nicht anfa
   `Response` mit Fehlerstatus aus der View. Die Meldung ist für den Benutzer: keine
   Antworttexte anderer Dienste, keine Hostnamen, keine Exceptions darin; die gehören ins
   Log.
+- **Ratenbegrenzung** (ADR 9) nur, wenn der Plan sie vorsieht: `throttle_classes` an der einzelnen
+  View, nie `DEFAULT_THROTTLE_CLASSES`. Je Grenze eine Unterklasse von `UserRateThrottle` in
+  `api/interfaces/<modul>/throttles.py`, der `scope` beginnt mit dem Modul, die Meldung ist
+  deutsch. Vorbild: `api/interfaces/forum/throttles.py`. Tests leeren in `setUp` den Cache.
 - **Transaktionen und Sperren** stehen in der domain (`transaction.atomic()`,
   `select_for_update()`). Gesperrt wird in der Reihenfolge Spieler, Spiel, Armee, Server
   (`matchmaking.py`, Kopf der Datei), nie umgekehrt; wer nur einen Teil braucht, lässt die

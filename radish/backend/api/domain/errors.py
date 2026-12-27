@@ -39,3 +39,7 @@ class Conflict(DomainError):
 
 class ServiceFailed(DomainError):
     """Ein anderer Dienst (z.B. die Spielinstanz) hat den Auftrag nicht ausgefuehrt."""
+
+
+class Busy(DomainError):
+    """Dafuer ist gerade kein Platz frei; derselbe Versuch kann gleich danach gelingen."""

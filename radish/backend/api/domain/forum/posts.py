@@ -6,13 +6,15 @@ Autor darf; delete_post ist fuer Forum-Admins und fragt nicht nach dem Autor.
 import logging
 from datetime import datetime
 from typing import TypedDict
+from uuid import UUID
 
 from django.core.paginator import Page, Paginator
 from django.db import transaction
 from django.utils import timezone
 
-from api.domain.errors import Forbidden, NotFound
+from api.domain.forum.attachments import attachment_ids_of
 from api.domain.forum.authors import AuthorIdentity, saved_author
+from api.domain.forum.post_locks import locked_own_post_in_open_thread, locked_post
 from api.domain.forum.threads import check_open, check_thread_exists, locked_thread
 from api.models.forum import Post, Thread
 
@@ -32,6 +34,8 @@ class PostDocument(TypedDict):
     is_author: bool
     created_at: datetime
     updated_at: datetime | None
+    # Nur die Ids, der aelteste zuerst; die Bilder laedt der Leser einzeln (attachments.py).
+    attachments: list[UUID]
 
 
 class PostPageDocument(TypedDict):
@@ -63,7 +67,7 @@ def posts_page(thread_id: int, reader_id: int, number: str | None) -> PostPageDo
         Post.objects.filter(thread_id=thread_id).select_related("author").order_by("id"), PAGE_SIZE
     ).get_page(number)
     return {
-        "posts": [_document(post, reader_id) for post in page.object_list],
+        "posts": _documents(list(page.object_list), reader_id),
         "count": page.paginator.count,
         "page": page.number,
         "page_size": PAGE_SIZE,
@@ -91,7 +95,7 @@ def create_post(thread_id: int, identity: AuthorIdentity, content: str) -> PostD
         check_open(thread)
         post: Post = Post.objects.create(thread=thread, author_id=author_id, content=content)
     logger.info("Post %d in Thread %d angelegt.", post.id, thread_id)
-    return _document(post, identity.id)
+    return _documents([post], identity.id)[0]
 
 
 def update_own_post(post_id: int, author_id: int, content: str) -> PostDocument:
@@ -111,16 +115,16 @@ def update_own_post(post_id: int, author_id: int, content: str) -> PostDocument:
         Conflict: Der Thread ist geschlossen.
     """
     with transaction.atomic():
-        post: Post = _locked_own_post_in_open_thread(post_id, author_id)
+        post: Post = locked_own_post_in_open_thread(post_id, author_id)
         post.content = content
         post.updated_at = timezone.now()
         post.save()
     logger.info("Post %d geaendert.", post_id)
-    return _document(post, author_id)
+    return _documents([post], author_id)[0]
 
 
 def delete_own_post(post_id: int, author_id: int) -> None:
-    """Loescht einen eigenen Post, endgueltig, solange der Thread offen ist.
+    """Loescht einen eigenen Post samt Anhaengen, endgueltig, solange der Thread offen ist.
 
     Args:
         post_id: Id des Posts.
@@ -132,12 +136,12 @@ def delete_own_post(post_id: int, author_id: int) -> None:
         Conflict: Der Thread ist geschlossen; dann loescht nur noch delete_post.
     """
     with transaction.atomic():
-        _locked_own_post_in_open_thread(post_id, author_id).delete()
+        locked_own_post_in_open_thread(post_id, author_id).delete()
     logger.info("Post %d vom Autor geloescht.", post_id)
 
 
 def delete_post(post_id: int) -> None:
-    """Loescht einen beliebigen Post, auch in einem geschlossenen Thread; nur fuer Forum-Admins.
+    """Loescht einen beliebigen Post samt Anhaengen, auch in einem geschlossenen Thread; nur fuer Forum-Admins.
 
     Args:
         post_id: Id des Posts.
@@ -145,33 +149,17 @@ def delete_post(post_id: int) -> None:
     Raises:
         NotFound: Es gibt keinen Post mit dieser Id.
     """
-    deleted: int
-    deleted, _ = Post.objects.filter(id=post_id).delete()
-    if not deleted:
-        raise _not_found()
+    with transaction.atomic():
+        locked_post(post_id).delete()
     logger.info("Post %d von einem Admin geloescht.", post_id)
 
 
-def _thread_id_of(post_id: int) -> int:
-    thread_id: int | None = Post.objects.filter(id=post_id).values_list("thread_id", flat=True).first()
-    if thread_id is None:
-        raise _not_found()
-    return thread_id
+def _documents(posts: list[Post], reader_id: int) -> list[PostDocument]:
+    attachment_ids: dict[int, list[UUID]] = attachment_ids_of([post.id for post in posts])
+    return [_document(post, reader_id, attachment_ids.get(post.id, [])) for post in posts]
 
 
-def _locked_own_post_in_open_thread(post_id: int, author_id: int) -> Post:
-    # Erst der Thread, dann der Post: die Sperrreihenfolge im Forum.
-    thread: Thread = locked_thread(_thread_id_of(post_id))
-    post: Post | None = Post.objects.select_for_update().filter(id=post_id).first()
-    if post is None:
-        raise _not_found()
-    if post.author_id != author_id:
-        raise Forbidden("Das darf nur der Autor des Posts.")
-    check_open(thread)
-    return post
-
-
-def _document(post: Post, reader_id: int) -> PostDocument:
+def _document(post: Post, reader_id: int, attachments: list[UUID]) -> PostDocument:
     return {
         "id": post.id,
         "content": post.content,
@@ -179,8 +167,5 @@ def _document(post: Post, reader_id: int) -> PostDocument:
         "is_author": post.author_id == reader_id,
         "created_at": post.created_at,
         "updated_at": post.updated_at,
+        "attachments": attachments,
     }
-
-
-def _not_found() -> NotFound:
-    return NotFound("Diesen Post gibt es nicht.")

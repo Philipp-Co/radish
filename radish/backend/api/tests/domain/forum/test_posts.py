@@ -36,6 +36,7 @@ class PostTests(TestCase):
                 "is_author": True,
                 "created_at": first["created_at"],
                 "updated_at": None,
+                "attachments": [],
             },
         )
         self.assertEqual(

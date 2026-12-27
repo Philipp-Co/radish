@@ -90,10 +90,31 @@ describe('ApiService', () => {
     ['PUT', '/api/forum/posts/3/', postInput, (service) => service.updateForumPost(3, postInput)],
     ['DELETE', '/api/forum/posts/3/', null, (service) => service.deleteForumPost(3)],
     ['DELETE', '/api/forum/admin/posts/3/', null, (service) => service.deleteForumPostAsAdmin(3)],
+    ['DELETE', '/api/forum/attachments/a1/', null, (service) => service.deleteForumAttachment('a1')],
   ])('spricht das Forum mit %s %s an', (method, url, body, call) => {
     call(api).subscribe();
 
     expect(backend.expectOne({ method, url }).request.body).toEqual(body);
+  });
+
+  it('haengt ein Bild als Datei an einen Post', async () => {
+    const file = new File(['png'], 'karte.png', { type: 'image/png' });
+    const uploaded = firstValueFrom(api.uploadForumAttachment(3, file));
+
+    const upload = backend.expectOne({ method: 'POST', url: '/api/forum/posts/3/attachments/' });
+    expect((upload.request.body as FormData).get('file')).toBe(file);
+    upload.flush({ id: 'a1' });
+
+    expect(await uploaded).toEqual({ id: 'a1' });
+  });
+
+  it('laedt ein Bild eines Posts als Blob', async () => {
+    const image = new Blob(['png'], { type: 'image/png' });
+    const loaded = firstValueFrom(api.forumAttachmentBlob('a1'));
+
+    backend.expectOne({ method: 'GET', url: '/api/forum/attachments/a1/' }).flush(image);
+
+    expect(await loaded).toBe(image);
   });
 
   const licenseInput = { name: 'RxJS', usage: 'Frontend', license: 'Apache-2.0', license_url: 'https://example.com/' };

@@ -26,6 +26,10 @@ Internet ──443──▶ caddy ──/auth/realms/radish/…, /auth/resources
   bleiben im Docker-Netz. Browser spielen über die WebSocket-Brücke im Backend.
 - Keycloak liegt unter `/auth` auf demselben Namen. Caddy reicht nur den Realm `radish`
   und die Theme-Dateien weiter, die Admin-Konsole gibt es nur über einen SSH-Tunnel.
+- **Anfragen ans Backend haben höchstens 25 MB**, größere lehnt Caddy mit 413 ab (`max_size`
+  in der `Caddyfile`). Das Backend begrenzt darunter selbst: Anhänge im Forum auf 5 MB,
+  Bilder der Admins auf 16 MB (`SPRITE_IMAGE_BYTES_MAX`). Sollen die größer werden, muss
+  zuerst diese Grenze steigen.
 - **Gehärtete Container.** Keiner kann sich mehr Rechte verschaffen
   (`no-new-privileges`), keiner hat Linux-Capabilities außer den paar, die Caddy und
   Postgres zum Start brauchen, und alle rotieren ihre Logs (`x-gehaertet` in der
@@ -752,7 +756,14 @@ sudo docker compose pull
 sudo docker compose up -d
 ```
 
-`git pull` holt Compose-Datei und Caddyfile. Die Migrationen laufen von selbst
+`git pull` holt Compose-Datei und Caddyfile. Eine geänderte `Caddyfile` liest Caddy erst
+nach einem Neustart, `up -d` allein genügt dafür nicht:
+
+```bash
+sudo docker compose restart caddy
+```
+
+Die Migrationen laufen von selbst
 (`backend-migrate` vor dem Backend), der Realm ebenso (`keycloak-config`, siehe
 „Keycloak-Realm“). Alle fünf Images müssen aus derselben Revision
 stammen. Alte Images räumt `sudo docker image prune` weg.
@@ -774,7 +785,8 @@ Alle Daten, die der Anwendung und die von Keycloak, stehen in der einen Datenban
 Dump enthält beide Schemas, also auch die Passwort-Hashes der Spieler und alle
 Chatnachrichten im Klartext, die noch nicht gelöscht sind – deshalb nur für dich lesbar
 (`umask 077`) und in dein Home-Verzeichnis. Der Dump nimmt immer die ganze Datenbank, neue
-Tabellen wie die des Forums sind also ohne Zutun dabei:
+Tabellen wie die des Forums sind also ohne Zutun dabei. Er wächst mit den Bildern, die
+Benutzer an ihre Posts hängen; genug freien Platz einplanen:
 
 ```bash
 (umask 077; sudo docker compose exec -T db pg_dump -U radish radish > ~/radish-$(date +%F).sql)
