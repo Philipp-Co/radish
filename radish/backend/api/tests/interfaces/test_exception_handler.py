@@ -3,7 +3,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from api.domain.errors import Conflict, DomainError, Forbidden, Invalid, NotFound, ServiceFailed
+from api.domain.errors import Busy, Conflict, DomainError, Forbidden, Invalid, NotFound, ServiceFailed
 from api.interfaces.exception_handler import domain_exception_handler
 
 
@@ -26,6 +26,7 @@ class ExceptionHandlerTests(SimpleTestCase):
             (NotFound("x"), status.HTTP_404_NOT_FOUND),
             (Conflict("x"), status.HTTP_409_CONFLICT),
             (ServiceFailed("x"), status.HTTP_502_BAD_GATEWAY),
+            (Busy("x"), status.HTTP_503_SERVICE_UNAVAILABLE),
             (SpecialConflict("x"), status.HTTP_409_CONFLICT),
             (DomainError("x"), status.HTTP_500_INTERNAL_SERVER_ERROR),
         ]

@@ -14,7 +14,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler, set_rollback
 
-from api.domain.errors import Conflict, DomainError, Forbidden, Invalid, NotFound, ServiceFailed
+from api.domain.errors import Busy, Conflict, DomainError, Forbidden, Invalid, NotFound, ServiceFailed
 
 # Status je Fehlerart. Eine Unterklasse erbt den Status ihrer Basis.
 STATUS_BY_ERROR: dict[type[DomainError], int] = {
@@ -23,6 +23,7 @@ STATUS_BY_ERROR: dict[type[DomainError], int] = {
     NotFound: status.HTTP_404_NOT_FOUND,
     Conflict: status.HTTP_409_CONFLICT,
     ServiceFailed: status.HTTP_502_BAD_GATEWAY,
+    Busy: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 

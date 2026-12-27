@@ -9,6 +9,9 @@ django-guid==3.6.1
 packaging==26.4
 requests==2.32.3
 djangorestframework-simplejwt[crypto]==5.3.1
+# Kodiert Anhaenge im Forum neu (api/domain/forum/images.py). Verarbeitet fremde
+# Dateien: Sicherheitsupdates zeitnah einspielen. Fertige musllinux-Wheels.
+pillow==13.0.0
 # Connection-Pool fuer psycopg (OPTIONS "pool" in config/settings.py).
 psycopg-pool==3.2.4
 

@@ -24,7 +24,8 @@ class PostApiTests(ForumTestCase):
         page: dict[str, list[dict[str, object]]] = self.anna.get(self.posts_url).json()
 
         self.assertEqual(
-            set(page["posts"][0]), {"id", "content", "author_name", "is_author", "created_at", "updated_at"}
+            set(page["posts"][0]),
+            {"id", "content", "author_name", "is_author", "created_at", "updated_at", "attachments"},
         )
         self.assertEqual((page["posts"][0]["author_name"], page["posts"][0]["is_author"]), ("bert", False))
         self.assertEqual((page["count"], page["page"], page["page_size"]), (1, 1, 20))

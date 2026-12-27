@@ -93,6 +93,13 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   stehen in den Startdaten (`scripts/db-dump-seed.sh`), Threads, Posts und Autoren nie. Regeln und Konsequenzen sind zwei unabhängige
   Listen mit denselben Abläufen (`domain/forum/numbered_entries.py`, das Model ist ein Parameter). Ihre Nummer vergibt der Forum-Admin:
   vergeben ist sie ein `Conflict`, nach dem Löschen rückt nichts auf. Titel, Texte und Namen kommen nie ins Log.
+  Anhänge an Posts (`forum_attachment`) sind PNGs, immer neu kodiert: Hochgeladenes geht nur durch `domain/forum/images.py`, und nur
+  diese Datei importiert Pillow. Neu kodiert wird außerhalb der Transaktion und ohne Datenbankverbindung
+  (`_release_connection`): es dauert, und der Pool hat nur 10. Höchstens zwei zugleich, wer 5 s wartet, bekommt `Busy`. Posts nennen nur die Ids der Anhänge; Abfragen über
+  Posts laden nie `data`. Wer an einem Post etwas ändert, sperrt ihn über `domain/forum/post_locks.py`.
+- **Ratenbegrenzung** (ADR 9): `throttle_classes` an der einzelnen View, nie global, nur für das, was dauerhaft Platz oder viel
+  Rechenzeit kostet. Die Klassen liegen in `interfaces/<modul>/throttles.py`, ihr `scope` beginnt mit dem Modul. Vorbild:
+  `interfaces/forum/throttles.py`. Tests dazu leeren in `setUp` den Cache, sonst zählen sie einander mit.
 - `notifications` (Hinweise an Spieler) liegt wie `social` in `api/{models,domain,interfaces}/notifications/` und
   kennt kein anderes Subsystem. Andere verschicken mit
   `api.domain.notifications.notifications.notify`, aber nur aus ihrer Interface-Schicht, nie aus `domain/` (beides
@@ -111,7 +118,7 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   den Spieler (`player/views/request_player.py`) und geben aus. Vorbilder:
   `domain/games/matchmaking.py`, `domain/armies/`, `domain/maps/`. Fachliche Fehler wirft
   die domain als `DomainError` (`domain/errors.py`: `Invalid` 400, `Forbidden` 403,
-  `NotFound` 404, `Conflict` 409, `ServiceFailed` 502, optional mit `field`);
+  `NotFound` 404, `Conflict` 409, `ServiceFailed` 502, `Busy` 503, optional mit `field`);
   `interfaces/exception_handler.py` macht daraus `{"detail": …}` bzw. `{"<feld>": […]}`.
   Ein DomainError in einer Transaktion rollt sie zurück. Die domain importiert kein DRF
   und kein `django.http` (Architekturtest).

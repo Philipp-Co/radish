@@ -23,7 +23,7 @@ Fachliche. Bisher ist das Forum erfasst; weitere Bereiche kommen dazu, wenn sie 
 
 | Was | `Player` | `Admin-Forum` |
 |---|---|---|
-| Topics, Threads und Posts lesen, auch geschlossene Threads | ja | ja |
+| Topics, Threads und Posts samt Bildern lesen, auch geschlossene Threads | ja | ja |
 | Topic anlegen, bearbeiten, löschen | nein | ja |
 | Regelseite lesen: Text, Regeln und Konsequenzen | ja | ja |
 | Regel oder Konsequenz anlegen, nummerieren, bearbeiten, löschen | nein | ja |
@@ -36,12 +36,16 @@ Fachliche. Bisher ist das Forum erfasst; weitere Bereiche kommen dazu, wenn sie 
 | Post in einem offenen Thread schreiben | ja | ja |
 | Post bearbeiten | eigene, solange der Thread offen ist | eigene, solange der Thread offen ist |
 | Post löschen | eigene, solange der Thread offen ist | alle |
+| Bilder an einen Post hängen, höchstens 5 | eigene, solange der Thread offen ist | eigene, solange der Thread offen ist |
+| Einzelnes Bild entfernen | eigene, solange der Thread offen ist | eigene, solange der Thread offen ist |
 
 - Fremde Texte ändert niemand, auch `Admin-Forum` nicht. Moderiert wird durch Schließen, Verschieben und Löschen.
+- Gegen ein unzulässiges Bild löscht `Admin-Forum` den ganzen Post; ein einzelnes fremdes Bild lässt sich nicht entfernen.
+- Niemand lädt mehr als 10 Bilder in der Minute und 100 am Tag hoch, auch `Admin-Forum` nicht.
 - Ein geschlossener Thread ist eingefroren: Niemand schreibt oder ändert darin noch etwas, auch die Autoren nicht. Nur
   `Admin-Forum` kann dort noch löschen, den Thread verschieben oder ihn wieder öffnen.
 - Löschen ist endgültig. Mit einem Topic verschwinden alle seine Threads und Posts, mit einem Thread alle seine Posts,
-  auch die anderer Personen.
+  auch die anderer Personen, und mit einem Post alle seine Bilder.
 
 ### Zuweisung
 

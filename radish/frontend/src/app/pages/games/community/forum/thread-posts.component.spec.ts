@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { buttonIn, fillIn, forumPost, postPage } from '../../../../../testing/forum';
 import { ApiService, ForumPostPage } from '../../../../core/api.service';
@@ -118,6 +118,25 @@ describe('ThreadPostsComponent', () => {
     await click('Löschen');
 
     expect(page.querySelector('article .error')!.textContent).toContain('nicht gelöscht');
+  });
+
+  it('sperrt die Seite, solange ein Bild hochlaedt, und laedt sie danach neu', async () => {
+    const uploading = new Subject<{ id: string }>();
+    api['uploadForumAttachment'] = vi.fn(() => uploading);
+    await render(postPage([forumPost(1, { is_author: true })], 1, 21));
+    const input = page.querySelector<HTMLInputElement>('app-post-attachments input')!;
+    const file = new File(['png'], 'a.png', { type: 'image/png' });
+    Object.defineProperty(input, 'files', { value: [file] });
+
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(buttonIn(page, 'Ändern')!.disabled).toBe(true);
+    expect(buttonIn(page, 'Antworten')!.disabled).toBe(true);
+
+    uploading.complete();
+    await fixture.whenStable();
+    expect(buttonIn(page, 'Antworten')!.disabled).toBe(false);
+    expect(api['listForumPosts']).toHaveBeenCalledTimes(2);
   });
 
   it('schliesst ein offenes Formular, wenn der Thread geschlossen wird', async () => {

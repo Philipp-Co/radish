@@ -49,6 +49,7 @@ export function forumPost(id: number, overrides: Partial<ForumPost> = {}): Forum
     is_author: false,
     created_at: '2026-12-26T11:00:00Z',
     updated_at: null,
+    attachments: [],
     ...overrides,
   };
 }

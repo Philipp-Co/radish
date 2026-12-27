@@ -1,14 +1,17 @@
 import threading
 import time
 from collections.abc import Callable
+from unittest import mock
 
 from django.db import connection, transaction
 from django.test import TransactionTestCase
+from PIL import Image
 
 from api.domain.errors import Conflict, NotFound
-from api.domain.forum import posts, threads, topics
+from api.domain.forum import attachments, posts, threads, topics
 from api.domain.forum.authors import AuthorIdentity
-from api.models.forum import Post, Thread
+from api.models.forum import Attachment, Post, Thread
+from api.tests.domain.forum.image_helpers import saved
 
 # So lange haelt der zweite Thread seine Sperren, siehe test_game_race.py.
 HOLD_SECONDS: float = 0.5
@@ -146,3 +149,46 @@ class ForumRaceTests(TransactionTestCase):
             )
 
         self.assertEqual(Thread.objects.get().topic_id, self.topic_id)
+
+    def _attach(self, post_id: int) -> None:
+        attachments.add_own_attachment(post_id, ANNA.id, saved(Image.new("L", (1, 1))))
+
+    def test_admin_loescht_einen_post_mit_gerade_hochgeladenem_anhang(self) -> None:
+        post_id: int = posts.create_post(self._create_thread(), ANNA, "Mit Bild.")["id"]
+
+        self._run_while(lambda: self._attach(post_id), lambda: posts.delete_post(post_id))
+
+        self.assertFalse(Post.objects.exists())
+        self.assertFalse(Attachment.objects.exists())
+
+    def test_anhang_an_einen_post_der_gerade_verschwindet(self) -> None:
+        post_id: int = posts.create_post(self._create_thread(), ANNA, "Gleich weg.")["id"]
+
+        with self.assertRaises(NotFound):
+            self._run_while(lambda: posts.delete_post(post_id), lambda: self._attach(post_id))
+
+        self.assertFalse(Attachment.objects.exists())
+
+    def test_zwei_uploads_auf_den_letzten_platz(self) -> None:
+        post_id: int = posts.create_post(self._create_thread(), ANNA, "Fast voll.")["id"]
+        for _ in range(4):
+            self._attach(post_id)
+
+        with self.assertRaises(Conflict):
+            self._run_while(lambda: self._attach(post_id), lambda: self._attach(post_id))
+
+        self.assertEqual(Attachment.objects.count(), 5)
+
+    def test_beim_neukodieren_ist_keine_verbindung_belegt(self) -> None:
+        post_id: int = posts.create_post(self._create_thread(), ANNA, "Mit Bild.")["id"]
+        held: list[bool] = []
+
+        def clean(data: bytes) -> bytes:
+            held.append(connection.connection is not None)
+            return data
+
+        with mock.patch("api.domain.forum.attachments.clean_png", side_effect=clean):
+            self._attach(post_id)
+
+        self.assertEqual(held, [False])
+        self.assertEqual(Attachment.objects.count(), 1)

@@ -45,14 +45,18 @@ api/
                          neuesten offenen Threads aus allen Topics. forum/admin/... (nur "Admin-Forum") pflegt Topics
                          und die Regelseite, schließt, öffnet und verschiebt Threads und löscht fremde Beiträge.
                          Die Regelseite besteht aus rules/ und consequences/, zwei Listen mit frei vergebener, je Liste
-                         eindeutiger Nummer, und dem freien Text rules/intro/ (leer, solange keiner gespeichert ist)
+                         eindeutiger Nummer, und dem freien Text rules/intro/ (leer, solange keiner gespeichert ist).
+                         Bilder hängt der Autor einzeln an seinen Post, POST posts/<id>/attachments/ (multipart, "file",
+                         PNG bis 5 MB): eines je Anfrage, weil daphne nach 25 s abbricht und das Neukodieren dauert. Ein Post
+                         nennt unter attachments nur die Ids, das Bild liefert attachments/<uuid>/, mit der Id als ETag.
+                         throttles.py begrenzt das Hochladen je Benutzer, 10 je Minute und 100 je Tag (ADR 9)
     impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
     datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/
     lizenzen/            GET public/lizenzen/, POST admin/lizenzen/, DELETE admin/lizenzen/<id>/
     auth/                Token-Prüfung (Keycloak-JWT, auch für den WebSocket), Realm-Rolle und Client (azp)
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
-    errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed)
+    errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed, Busy)
     games/               Matchmaking (erstellen, beitreten, starten, verlassen), Wahl von Armee und Punktelimit in
                          der Lobby (lobby.py) und Spielende
     armies/              Armeen: Regeln des Katalogs, speichern, Kosten laden, Passung und Sperre im Spiel
@@ -78,7 +82,10 @@ api/
                          Regelseite (rules_intro.py), Threads (threads.py) und Posts (posts.py). Was nur der Autor darf, heißt
                          ..._own_..., das Gegenstück für Forum-Admins prüft keine Autorschaft. Von einem Benutzer kennt es nur Id und Name
                          (authors.py); die Id hat den Wert von Player.id, ohne Fremdschlüssel. Kennt kein anderes
-                         Thema der domain. Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post
+                         Thema der domain. Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post (post_locks.py). Anhänge
+                         (attachments.py) sind PNGs in der Datenbank, höchstens 5 je Post. images.py kodiert jedes Bild neu, damit nur
+                         Pixel und Transparenz gespeichert werden und nichts, was in der hochgeladenen Datei sonst noch steckt;
+                         eine kleinere Fassung für die Vorschau gibt es nicht, das Verkleinern übernimmt das Frontend
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
   models/                Datenbankmodelle, eine Datei je Model
