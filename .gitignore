@@ -24,6 +24,9 @@ radish/frontend/.angular/
 radish/frontend/tmp/architektur/
 # Plaene des Backendarchitekten (.claude/skills/backend-architekt), nur lokal.
 radish/backend/tmp/architektur/
+# Berichte des Sicherheitsbeauftragten (.claude/skills/backend-sicherheitsbeauftragter),
+# nur lokal: sie beschreiben offene Luecken.
+radish/backend/tmp/sicherheit/
 # Der Katalog-Dump (scripts/db-dump-seed.sh schreibt ihn in die Wurzel) gehoert
 # nicht ins Repo -- ebenso wenig andere SQL-Dateien.
 /seed.sql

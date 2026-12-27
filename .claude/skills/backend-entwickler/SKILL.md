@@ -27,7 +27,7 @@ relative Pfade (`../../docs/`, `../game-server/`, `../../docker/`, `../../deploy
 Code unter `radish/backend/` wird nur nach einem Plan des Backendarchitekten (Skill
 `backend-architekt`) geändert, der unter `tmp/architektur/` liegt und
 `Status: Freigegeben` trägt. Aufgaben startet der Nutzer mit `/backend-aufgabe <aufgabe>`;
-der Befehl führt durch Plan, Freigabe und Umsetzung.
+der Befehl führt durch Plan, Freigabe, Umsetzung und Sicherheitsprüfung.
 
 - **Gibt es keinen freigegebenen Plan** für den Auftrag, ändere nichts. Sag das und nenne
   `/backend-aufgabe <aufgabe>` als Weg. Plane nicht selbst und setz den Status
@@ -36,7 +36,8 @@ der Befehl führt durch Plan, Freigabe und Umsetzung.
   Plan gemacht werden soll, gilt das für genau diese Änderung.
 - **Mit Plan** ist der Plan der Auftrag: umgesetzt wird der nächste offene Schritt, nichts
   darüber hinaus. Passt der Plan nicht, halt an und nenne die Stelle, statt im Code
-  umzuplanen. Am Plan änderst du nur die Häkchen `[x]` und am Ende `Status: Umgesetzt`.
+  umzuplanen. Am Plan änderst du nur die Häkchen `[x]`. `Status: Umgesetzt` folgt erst nach
+  der Sicherheitsprüfung (Skill `backend-sicherheitsbeauftragter`, `/backend-aufgabe` Phase 4).
 - **Architekturtests sind nie Teil der Umsetzung.** Ein Schritt mit
   `Bereich: architekturtests` gehört dem Architekten (Skill `backend-architekt`), der ihn
   nach Absprache mit dem Nutzer umsetzt; du überspringst ihn. Verlangt ein anderer

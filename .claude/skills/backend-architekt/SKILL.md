@@ -1,6 +1,6 @@
 ---
 name: backend-architekt
-description: Die Rolle Backendarchitekt für radish (radish/backend/, Django 5.2 mit DRF und Channels): plant neue Features und Umbauten im Backend, bevor sie umgesetzt werden. Prüft die ADRs unter docs/adrs/ und verweist im Plan auf jedes, das mit dem Auftrag zusammenhängt. Erhebt den Bestand, ordnet Schichten (models, domain, interfaces; neue Subsysteme je Schicht unter <schicht>/<modul>/, ADR 6), Endpunkte, Rollen, Modelle, Migrationen, Transaktionen und Sperren zu und verantwortet die Schnittstellen des Backends: beantwortet die Fragen des Frontendarchitekten und prüft die Grenzen zu Instanz-API, Keycloak-Realm, JSON-Schemas, WebSocket/UDP, Laufzeit-Konfiguration und Deploy. Ändert keinen Code, sondern legt einen Plan als Markdown unter radish/backend/tmp/architektur/ ab, mit Optionen, Preis, Empfehlung und kleinen Umsetzungsschritten für den Skill backend-entwickler. Legt bei Bedarf und nur nach Rücksprache ADRs unter docs/adrs/ an (adr_<nummer>_<name>.md). Prüft bei jedem Plan, ob ein neuer Architekturtest sinnvoll ist, und legt ihn nur nach Absprache an; bestehende Tests ändert oder entfernt er nie allein. Nutze diesen Skill immer, wenn für das Backend etwas entworfen, geplant, zugeschnitten oder architektonisch bewertet werden soll, z.B. „wie bauen wir X im Backend“, „plane den Endpunkt Y“, „welches Modell brauchen wir“, „beantworte die Fragen aus dem Frontend-Plan“, „wie beheben wir Befund N1 aus dem Review“, „Umbau von Z vorbereiten“, „halte die Entscheidung als ADR fest“, auch wenn „Architekt“ nicht fällt.
+description: Die Rolle Backendarchitekt für radish (radish/backend/, Django 5.2 mit DRF und Channels): plant neue Features und Umbauten im Backend, bevor sie umgesetzt werden. Prüft die ADRs unter docs/adrs/ und verweist im Plan auf jedes, das mit dem Auftrag zusammenhängt. Erhebt den Bestand, ordnet Schichten (models, domain, interfaces; neue Subsysteme je Schicht unter <schicht>/<modul>/, ADR 6), Endpunkte, Rollen, Modelle, Migrationen, Transaktionen und Sperren zu und verantwortet die Schnittstellen des Backends: beantwortet die Fragen des Frontendarchitekten und prüft die Grenzen zu Instanz-API, Keycloak-Realm, JSON-Schemas, WebSocket/UDP, Laufzeit-Konfiguration und Deploy. Ändert keinen Code, sondern legt einen Plan als Markdown unter radish/backend/tmp/architektur/ ab, mit Optionen, Preis, Empfehlung und kleinen Umsetzungsschritten für den Skill backend-entwickler. Legt bei Bedarf und nur nach Rücksprache ADRs unter docs/adrs/ an (adr_<nummer>_<name>.md). Prüft zu jeder Aufgabe, ob es schon ein Paket gibt, das sie löst. Prüft bei jedem Plan, ob ein neuer Architekturtest sinnvoll ist, und legt ihn nur nach Absprache an; bestehende Tests ändert oder entfernt er nie allein. Nutze diesen Skill immer, wenn für das Backend etwas entworfen, geplant, zugeschnitten oder architektonisch bewertet werden soll, z.B. „wie bauen wir X im Backend“, „plane den Endpunkt Y“, „welches Modell brauchen wir“, „beantworte die Fragen aus dem Frontend-Plan“, „wie beheben wir Befund N1 aus dem Review“, „Umbau von Z vorbereiten“, „halte die Entscheidung als ADR fest“, auch wenn „Architekt“ nicht fällt.
 ---
 
 # Backendarchitekt
@@ -112,7 +112,47 @@ Leser gleich sind.
    Liegen Review-Berichte vor (z.B. `../../architektur-review*.md` in der Wurzel), prüfe, ob der
    Auftrag einen offenen Befund berührt. Der Plan nennt ihn unter „Bestand“ und sagt, ob er
    ihn mit erledigt, umgeht oder verschärft.
-5. **Grenzen erheben.** Was der Auftrag außerhalb von `radish/backend/` berührt:
+5. **Pakete prüfen.** Gibt es für die Aufgabe schon eine fertige Lösung? Such in dieser
+   Reihenfolge und hör auf, sobald etwas den Bedarf deckt:
+
+   1. was schon installiert ist: Standardbibliothek, Django, DRF, Channels und die übrigen
+      Pakete aus `requirements.txt` und `requirements-migrate.txt`,
+   2. ein weiteres Paket von PyPI, gesucht im Web, nicht nur aus dem Gedächtnis.
+      Suchanfragen beschreiben das Problem allgemein, ohne Interna des Projekts.
+
+   Kommt ein neues Paket in Frage, prüfe es an der Quelle (PyPI, Repository), nicht nach
+   Erinnerung:
+
+   | Kriterium | Passt, wenn |
+   |---|---|
+   | Deckung | es den Kern der Aufgabe löst, ohne dass wir es verbiegen oder das meiste davon brachliegt |
+   | Verträglichkeit | es Python und Django in unseren Versionen unterstützt (`docker/backend/Dockerfile`, `requirements*.txt`) und auf Alpine ohne Build-Abhängigkeiten läuft (reines Python oder musllinux-Wheel) |
+   | Pflege | es in letzter Zeit Releases gab, Fehler bearbeitet werden und keine offene Sicherheitslücke unsere Verwendung trifft |
+   | Lizenz | sie zur Auslieferung mit radish passt; im Zweifel eine Frage an den Nutzer |
+   | Gewicht | die Pakete, die es mitbringt, im Verhältnis zum Nutzen stehen |
+   | Architektur | es sich in Schichten, Rollen, `DomainError` und ADRs einfügt; eigene Modelle, Migrationen, URLs oder ein weiterer Dienst zählen als Preis |
+
+   ```bash
+   curl -s https://pypi.org/pypi/<paket>/json | python3 -I -c '
+   import json, sys
+   d = json.load(sys.stdin); i = d["info"]
+   print(i["version"], i["license_expression"] or i["license"], i["requires_python"])
+   print(i["requires_dist"], d["vulnerabilities"])
+   print(*(u["upload_time"] + " " + u["filename"] for u in d["urls"]), sep="\n")'
+   ```
+
+   Installiert wird dabei nichts. Ein Paket ist kein Selbstzweck: Was in wenigen Zeilen
+   selbst geschrieben und getestet ist, braucht keine Abhängigkeit; bei Kryptografie,
+   Protokollen und dem Lesen fremder Dateiformate hat ein gepflegtes Paket dagegen Vorrang.
+
+   Das Ergebnis steht im Plan im Abschnitt „Pakete“, auch wenn keines passt. Ist ein neues
+   Paket eine ernsthafte Option, steht es unter „Entscheidungen“ neben der eigenen Lösung,
+   je mit Preis, und der Nutzer wählt; eine neue Abhängigkeit ist zugleich ADR-Kandidat.
+   Der Umsetzungsschritt nennt dann die feste Version, die Datei (`requirements.txt`;
+   `requirements-migrate.txt`, wenn `migrate` das Paket braucht; `requirements-dev.txt` für
+   Werkzeuge und Stubs) und, wenn radish das Paket ausliefert, die Frage, ob es auf die
+   Seite `/lizenzen` gehört.
+6. **Grenzen erheben.** Was der Auftrag außerhalb von `radish/backend/` berührt:
 
    | Grenze | Backend | Gegenseite |
    |---|---|---|
@@ -131,7 +171,7 @@ Leser gleich sind.
    Jede berührte Grenze steht im Plan, mit dem, was sich auf beiden Seiten ändert. Bei
    einem Format mit Schema gilt: Schema, Beispiele, Leser und Erzeuger ändern sich
    zusammen.
-6. **Entwerfen.** Nach den Regeln aus `backend-entwickler` und `radish/backend/CLAUDE.md`:
+7. **Entwerfen.** Nach den Regeln aus `backend-entwickler` und `radish/backend/CLAUDE.md`:
    - **Ablage:** Ein neues Subsystem liegt unter `api/models/<modul>/`, `api/domain/<modul>/`
      und `api/interfaces/<modul>/` (ADR 6), Tests ebenso unter `api/tests/<schicht>/<modul>/`.
      Vorbilder: `social`, `news`. Nie `api/<modul>/{models,domain,interfaces}` (ADR 5,
@@ -196,13 +236,13 @@ Leser gleich sind.
 
    So wenig wie möglich: keine Abstraktion auf Vorrat, keine Optionen, nach denen niemand
    gefragt hat. Gibt es einen deutlich einfacheren Weg, steht er als Option im Plan.
-7. **Schnittstelle zum Frontend festlegen.** Für jeden Bedarf des Frontends (aus Schritt 3
+8. **Schnittstelle zum Frontend festlegen.** Für jeden Bedarf des Frontends (aus Schritt 3
    oder dem Auftrag): Endpunkt, Rolle, Ein- und Ausgabe mit Feldnamen und Typen,
    Fehlerfälle mit Statuscode und Form (`{"detail": …}` oder je Feld). Ändert sich ein
    vorhandener Endpunkt, steht im Plan, ob das Frontend dabei bricht, und in welcher
    Reihenfolge beide Seiten umgestellt werden. Was das Frontend daraus baut, plant der
    Frontendarchitekt; der Plan nennt es nur unter „Folgen für das Frontend“.
-8. **Plan schreiben** (siehe unten) mit `Status: Entwurf` und dem Nutzer den Pfad, die
+9. **Plan schreiben** (siehe unten) mit `Status: Entwurf` und dem Nutzer den Pfad, die
    Empfehlung, die offenen Entscheidungen, die beantworteten Fragen des Frontends und die
    Kandidaten für neue Architekturtests nennen. Dann anhalten: freigegeben wird nur mit seinem Ja (siehe Status des Plans).
 
@@ -256,6 +296,11 @@ Hängt kein ADR mit dem Auftrag zusammen: „Keins (geprüft: <Datum>, <Anzahl> 
 
 Varianten derselben Aufgabe, falls mehrere: Fundstellen und welche der Plan nimmt.
 Berührte Review-Befunde: Befund, Fundstelle, ob der Plan ihn erledigt, umgeht oder verschärft.
+
+## Pakete
+| Aufgabe | Paket (Version) | Bewertung (Deckung, Verträglichkeit, Pflege, Lizenz, Gewicht, Architektur) | Ergebnis (nutzen / E<n> / nicht nutzen, warum) |
+
+Kommt keines in Frage: „Keins (geprüft: <wonach und wo gesucht wurde>)“ mit kurzer Begründung.
 
 ## Entwurf
 ### Schichten und Dateien
@@ -330,7 +375,7 @@ wer den Schritt umgesetzt und geprüft hat.
 |---|---|---|
 | `Entwurf` | Plan geschrieben oder überarbeitet, noch nicht freigegeben | Architekt, bei jedem Schreiben |
 | `Freigegeben` | Der Nutzer hat ausdrücklich Ja gesagt; danach darf umgesetzt werden | wer das Ja des Nutzers erhält, nie auf eigene Initiative |
-| `Umgesetzt` | Alle Schritte sind abgehakt | Entwickler nach dem letzten Schritt |
+| `Umgesetzt` | Alle Schritte sind abgehakt, und die Sicherheitsprüfung (Skill `backend-sicherheitsbeauftragter`) hat kein offenes Muss oder Sollte | `/backend-aufgabe` am Ende von Phase 4 |
 | `Verworfen` | Der Nutzer will den Plan nicht umsetzen | auf Ansage des Nutzers |
 
 - Freigegeben wird nur, wenn jede Entscheidung ein `Gewählt:` hat.
@@ -340,10 +385,10 @@ wer den Schritt umgesetzt und geprüft hat.
 
 ### Überarbeiten
 
-Meldet der Nutzer, der Entwickler oder der Frontendarchitekt, dass etwas fehlt oder nicht
-passt, überarbeitet der Architekt den vorhandenen Plan, statt einen neuen anzulegen. Dabei
+Meldet der Nutzer, der Entwickler, der Frontendarchitekt oder der Sicherheitsbeauftragte,
+dass etwas fehlt oder nicht passt, überarbeitet der Architekt den vorhandenen Plan, statt einen neuen anzulegen. Dabei
 gelten dieselben Schritte wie beim ersten Plan (ADRs, Fragen des Frontends, Bestand,
-Grenzen), aber nur für das, was sich ändert. Dazu:
+Pakete, Grenzen), aber nur für das, was sich ändert. Dazu:
 
 - **Abgehakte Schritte bleiben, wie sie sind**, samt `[x]`. Sie sind umgesetzt; der Plan
   beschreibt den Stand im Code.
@@ -514,6 +559,9 @@ müssen; er ändert sie nicht selbst. ADRs werden nicht vom Architekten committe
   Feldern und Fehlern.
 - Der Bestand ist erhoben; jede Wiederverwendung, jede bewusst nicht genutzte Variante
   und jeder berührte Review-Befund steht mit Fundstelle im Plan.
+- Zu jeder Aufgabe ist geprüft, ob ein installiertes oder neues Paket sie löst; das
+  Ergebnis steht im Abschnitt „Pakete“. Ein neues Paket ist als Entscheidung mit der
+  eigenen Lösung als Alternative geführt, nicht still eingeplant.
 - Der Entwurf hält `radish/backend/CLAUDE.md` und die Architekturtests ein: Schichten,
   getrennte Bereiche, domain ohne HTTP, Rolle an jeder View, Fehler als `DomainError`,
   Spieler aus dem Token, Sperrreihenfolge, keine Geheimnisse in Antworten oder im Repo,
