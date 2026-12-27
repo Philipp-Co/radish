@@ -12,8 +12,8 @@
 # Profilen, Waffen, Ausruestung, Gelaende mit seinen Bildern (TerrainImage,
 # TerrainDecor), die Einheitenbilder (UnitSprite mit seinen PNGs und
 # Atlanten), die Effekte (Effect mit seinen PNGs und Atlanten), die Karten
-# (GameMap mit ihren Feldern, GameMapTile), die Lizenzen (License) und die Topics
-# des Forums (Topic). Die PNGs
+# (GameMap mit ihren Feldern, GameMapTile), die Lizenzen (License), die Topics des
+# Forums (Topic) und seine Regelseite (Rule, Consequence, RulesIntro). Die PNGs
 # stehen als bytea in Hex im Dump, es gibt sie sonst nirgends: der Client-Build
 # bringt weder Einheiten- noch Tile- noch Effekt-Bilder mit.
 # Sie verweisen nur untereinander. Nicht dabei sind die Daten, die im Betrieb
@@ -76,6 +76,9 @@ docker compose exec -T backend-db pg_dump \
     --table "$DB_SCHEMA.api_gamemaptile" \
     --table "$DB_SCHEMA.lizenzen_license" \
     --table "$DB_SCHEMA.forum_topic" \
+    --table "$DB_SCHEMA.forum_rule" \
+    --table "$DB_SCHEMA.forum_consequence" \
+    --table "$DB_SCHEMA.forum_rules_intro" \
     > "$RAW"
 
 sed \

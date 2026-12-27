@@ -44,6 +44,20 @@ describe('ForumComponent', () => {
     expect(page.querySelector('button')).toBeNull();
   });
 
+  it('fuehrt unter den Topics zu den Regeln', async () => {
+    await render(false);
+
+    const tile = Array.from(page.querySelectorAll<HTMLAnchorElement>('.tile')).at(-1)!;
+    expect(tile.getAttribute('href')).toBe('/games/community/forum/regeln');
+    expect(tile.textContent).toContain('Regeln');
+  });
+
+  it('zeigt "Neues Topic" direkt unter den Topics, vor den Regeln', async () => {
+    await render(true);
+
+    expect(page.querySelector('[aria-label=Topics]')!.nextElementSibling).toBe(buttonIn(page, 'Neues Topic'));
+  });
+
   it('laesst Forum-Admins ein Topic anlegen und laedt die Kacheln neu', async () => {
     await render(true);
     buttonIn(page, 'Neues Topic')!.click();
@@ -56,7 +70,7 @@ describe('ForumComponent', () => {
     await fixture.whenStable();
 
     expect(api.createForumTopic).toHaveBeenCalledWith({ name: 'Topic 2', description: 'Neu.' });
-    expect(page.querySelectorAll('.tile')).toHaveLength(2);
+    expect(page.querySelectorAll('[aria-label=Topics] .tile')).toHaveLength(2);
     expect(page.querySelector('form')).toBeNull();
   });
 

@@ -124,7 +124,7 @@ export const routes: Routes = [
         title: 'radish -- Radish sucht',
       },
       {
-        // forumGuard sitzt hier und gilt damit fuer Uebersicht, Topics und Threads.
+        // forumGuard sitzt hier und gilt damit fuer Uebersicht, Regeln, Topics und Threads.
         path: 'community/forum',
         canActivate: [forumGuard],
         children: [
@@ -133,6 +133,13 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/games/community/forum/forum.component').then((m) => m.ForumComponent),
             title: 'radish -- Forum',
+          },
+          {
+            // Vor ":topicId", sonst gaelte "regeln" als Id eines Topics.
+            path: 'regeln',
+            loadComponent: () =>
+              import('./pages/games/community/forum/rules.component').then((m) => m.RulesComponent),
+            title: 'radish -- Forum: Regeln',
           },
           {
             path: ':topicId',

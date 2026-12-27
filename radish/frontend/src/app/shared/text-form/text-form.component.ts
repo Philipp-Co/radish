@@ -5,20 +5,22 @@ import { Observable } from 'rxjs';
 
 import { apiErrorMessage } from '../../core/api-error';
 
-/** @brief Ein Pflichtfeld eines Textformulars; name ist der Feldname der API. */
+/** @brief Ein Feld eines Textformulars, ohne optional ein Pflichtfeld; name ist der Feldname der API. */
 export interface TextField<K extends string> {
   name: K;
   label: string;
   maxLength: number;
   /** Zeilen eines mehrzeiligen Felds; ohne Angabe ist es einzeilig. */
   rows?: number;
+  /** Ob das Feld leer gespeichert werden darf. */
+  optional?: boolean;
 }
 
 /**
  * @brief Formular aus einer Liste von Textfeldern, z.B. fuer News, "Radish sucht" und das Forum.
  *
  * Speichert selbst ueber store; schlaegt das fehl, bleiben die Eingaben stehen. Gespeichert wird erst, wenn
- * kein Feld leer ist. Was zwischen den Tags steht (z.B. weitere Felder), erscheint ueber den Knoepfen;
+ * kein Pflichtfeld leer ist. Was zwischen den Tags steht (z.B. weitere Felder), erscheint ueber den Knoepfen;
  * seinen Wert ergaenzt store.
  */
 @Component({
@@ -124,7 +126,7 @@ export class TextFormComponent<T, K extends string> implements OnInit {
   }
 
   protected canSave(): boolean {
-    return !this.blocked && this.fields.every(({ name }) => !!this.input[name].trim());
+    return !this.blocked && this.fields.every(({ name, optional }) => optional || !!this.input[name].trim());
   }
 
   protected save(): void {

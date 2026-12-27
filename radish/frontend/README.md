@@ -161,8 +161,9 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     Veroeffentlichungsdatum in der Zukunft, sehen Leser sie erst ab dann
     (`publish-date.ts` rechnet zwischen Formularfeld und API um).
   - `community/forum/` -- das Forum unter `/games/community/forum`: Topics als Kacheln,
-    darunter Threads und Posts, seitenweise zu 20. Zugang mit "Player" oder
-    "Admin-Forum"; nur mit "Admin-Forum" lassen sich Topics pflegen, Threads
+    darunter Threads und Posts, seitenweise zu 20; die Regelseite unter `community/forum/regeln`
+    mit einem freien Text, den Regeln und den Konsequenzen, beide Listen nach der Nummer, die ein Forum-Admin vergibt. Zugang mit "Player" oder
+    "Admin-Forum"; nur mit "Admin-Forum" lassen sich Topics und die Regelseite pflegen, Threads
     schliessen und verschieben und fremde Beitraege loeschen.
   - `community/wanted/` -- "Radish sucht" unter `/games/community/radish-sucht`:
     alle Beitraege, der neueste zuerst (`api/public/wanted/`, geht auch ohne

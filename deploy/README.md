@@ -487,7 +487,7 @@ rm ~/seed.sql
 ```
 
 Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
-Server im Admin-Bereich (Rolle `Radish-Admin`), die Topics des Forums im Forum selbst (Rolle
+Server im Admin-Bereich (Rolle `Radish-Admin`), die Topics und die Regelseite des Forums im Forum selbst (Rolle
 `Admin-Forum`); was sich lokal ändert, kommt nicht von
 selbst hinüber.
 

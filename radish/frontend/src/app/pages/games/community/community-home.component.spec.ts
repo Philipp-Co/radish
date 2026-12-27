@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 
-import { forumThread, forumTopic, postPage, threadPage } from '../../../../testing/forum';
+import { forumRule, forumThread, forumTopic, postPage, threadPage } from '../../../../testing/forum';
 import { newsPage } from '../../../../testing/news';
 import { routes } from '../../../app.routes';
 import { ApiService } from '../../../core/api.service';
@@ -44,6 +44,9 @@ describe('CommunityHomeComponent', () => {
       listWantedPosts: () => of([]),
       listForumTopics: () => of([forumTopic(1)]),
       getForumTopic: () => of(forumTopic(1)),
+      listForumRules: () => of([forumRule(1)]),
+      listForumConsequences: () => of([]),
+      getForumRulesIntro: () => of({ content: '' }),
       listForumThreads: () => of(threadPage([])),
       getForumThread: () => of(forumThread(5)),
       listForumPosts: () => of(postPage([])),
@@ -71,6 +74,7 @@ describe('CommunityHomeComponent', () => {
     ['/games/community/radish-sucht', '/games/community', 'Community'],
     ['/games/community/forum', '/games/community', 'Community'],
     ['/games/community/forum/1', '/games/community/forum', 'Forum'],
+    ['/games/community/forum/regeln', '/games/community/forum', 'Forum'],
     ['/games/community/forum/1/5', '/games/community/forum/1', 'Topic'],
     ['/games/community', '/games/home', 'Zum Hub'],
   ])('fuehrt von %s zurueck zu %s', async (url, href, label) => {
