@@ -22,12 +22,14 @@
 # bisher, WebSocket-Verbindungen (siehe radish/backend/api/interfaces/routing.py,
 # api/interfaces/player/views/consumers.py) laufen ueber Channels. Ausgeliefert wird beides ueber
 # Daphne (siehe entrypoint.sh) -- weiterhin kein Reverse-Proxy davor.
-# Node 22: Angular 20 verlangt ^20.19 || ^22.12 || >=24, und Node 20 bekommt
-# seit April 2026 keine Updates mehr.
-FROM node:22-alpine AS frontend-builder
+# Node 24: Angular 20 verlangt ^20.19 || ^22.12 || >=24. Dieselbe Version wie in
+# der CI (.github/workflows/ci.yml, Job "frontend").
+FROM node:24.24.0-alpine3.25 AS frontend-builder
 WORKDIR /frontend-src
-COPY radish/frontend/package.json radish/frontend/package-lock.json* ./
-RUN npm install
+COPY radish/frontend/package.json radish/frontend/package-lock.json ./
+# npm ci statt npm install: genau die Versionen aus package-lock.json; passt sie
+# nicht zu package.json, bricht der Build ab.
+RUN npm ci
 COPY radish/frontend/ ./
 RUN npm run build -- --configuration production
 
@@ -35,7 +37,7 @@ RUN npm run build -- --configuration production
 # Der Wasm-Client (radish/client/), frisch aus dem Quelltext -- nicht mehr das,
 # was zufaellig gerade in radish/web/ liegt. Dieselbe Emscripten-Version wie das
 # emsdk/ im Repository, sonst baut das Image einen anderen Client als der Host.
-FROM emscripten/emsdk:6.0.5 AS wasm-builder
+FROM emscripten/emsdk:7.0.5 AS wasm-builder
 
 # protoc und protoc-gen-c als Host-Werkzeuge, wie im game-server-Image (siehe
 # radish/cmake/protobuf-c.cmake).
@@ -68,7 +70,7 @@ RUN emcmake cmake -S radish -B build -DCMAKE_BUILD_TYPE=Release \
 # kopierte chmod dort alle Dateien in eine weitere Schicht.
 
 
-FROM python:3.14-alpine AS builder
+FROM python:3.14.11-alpine3.25 AS builder
 
 RUN apk add --no-cache \
     gcc \
@@ -82,10 +84,16 @@ RUN apk add --no-cache \
 # Beide Dateien: requirements.txt bindet requirements-migrate.txt ein (siehe
 # docker/backend-migrate/Dockerfile).
 COPY radish/backend/requirements.txt radish/backend/requirements-migrate.txt /tmp/
-RUN pip install --no-cache-dir --prefix=/install -r /tmp/requirements.txt
+# --no-deps: nur, was mit fester Version in den Dateien steht. Der zweite Aufruf
+# installiert nichts, er prueft: ohne Index (--no-index) bricht er ab, wenn ein
+# Paket fehlt oder nicht passt. `pip check` uebersaehe, was ueber ein Extra kommt,
+# z.B. psycopg-binary.
+RUN pip install --no-cache-dir --no-deps --prefix=/install -r /tmp/requirements.txt \
+    && PYTHONPATH="$(echo /install/lib/python3.*/site-packages)" \
+        pip install --no-index -r /tmp/requirements.txt
 
 
-FROM python:3.14-alpine
+FROM python:3.14.11-alpine3.25
 
 RUN apk add --no-cache \
     libffi \

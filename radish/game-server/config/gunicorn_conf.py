@@ -20,3 +20,8 @@ logconfig_dict: dict[str, object] = LOGGING
 
 # Adresse, Anfrage, Status, Bytes, Dauer in Millisekunden.
 access_log_format: str = '%(h)s "%(r)s" %(s)s %(b)s %(M)sms'
+
+# Kein Socket fuer gunicorns Verwaltungswerkzeug gunicornc: niemand benutzt es
+# hier, und gunicorn legte ihn im Home-Verzeichnis an, das der Benutzer radish
+# im Image nicht hat (docker/game-server/Dockerfile).
+control_socket_disable: bool = True

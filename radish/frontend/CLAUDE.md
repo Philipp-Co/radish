@@ -6,7 +6,7 @@ das Django-Backend das Bundle unter `/` aus; den Wasm-Client bindet die App unte
 
 ## Befehle
 
-Aus `radish/frontend/`, Node 22:
+Aus `radish/frontend/`, Node 24:
 
 ```bash
 npm ci

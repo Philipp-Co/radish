@@ -768,6 +768,12 @@ Die Migrationen laufen von selbst
 „Keycloak-Realm“). Alle fünf Images müssen aus derselben Revision
 stammen. Alte Images räumt `sudo docker image prune` weg.
 
+Postgres und Caddy stehen mit fester Version in `docker-compose.yaml`
+([ADR 10](../docs/adrs/adr_10_abhaengigkeiten-fest-anpinnen.md)). Neue Versionen, auch
+Sicherheitsupdates, kommen deshalb nur mit `git pull`, nicht allein mit
+`docker compose pull`. Wechselt dabei die Version, legt `up -d` den Container neu an; bei
+Postgres ist die Seite so lange kurz nicht erreichbar, die Daten bleiben im Volume.
+
 **Chatnachrichten aus der Zeit vor dem Postfach (einmalig):** Seit Dezember 2026 löscht das Backend eine
 Chatnachricht, sobald ihr Empfänger sie abgeholt hat, und nimmt je Empfänger höchstens 64 wartende an. Ältere
 Nachrichten stehen noch alle in der Datenbank. Sie erschienen sonst noch einmal als neu und

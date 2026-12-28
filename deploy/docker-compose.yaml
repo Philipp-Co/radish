@@ -52,7 +52,7 @@ services:
   # Der einzige Dienst mit Ports nach aussen.
   caddy:
     <<: *gehaertet
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine
     # Laeuft im Container als root, aber ohne Capabilities; diese eine braucht
     # es fuer die Ports 80 und 443.
     cap_add:
@@ -149,7 +149,7 @@ services:
   # geaendert, passen sie nicht mehr.
   db:
     <<: *gehaertet
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.25
     # Der Einstiegspunkt des Images startet als root, legt das Datenverzeichnis
     # an, gibt es dem Benutzer postgres und wechselt dann zu ihm. Dafuer diese
     # Capabilities; Postgres selbst laeuft danach ohne.

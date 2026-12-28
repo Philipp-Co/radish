@@ -32,9 +32,9 @@ spec() {
         jsmn)       echo https://github.com/zserge/jsmn.git                   25647e692c7906b96ffd2b05ca54c097948e879c ;;
         zucchini)   echo https://github.com/Philipp-Co/zucchini.git           304cdcac6f8ca88c592219ad5665c0f4b30d592d ;;
         protobuf-c) echo https://github.com/protobuf-c/protobuf-c.git         4719fdd7760624388c2c5b9d6759eb6a47490626 ;;  # v1.5.2
-        Unity)      echo https://github.com/ThrowTheSwitch/Unity.git          3a6eb6dfd7706b703adf60f5ce3bcad57f94de4f ;;
+        Unity)      echo https://github.com/ThrowTheSwitch/Unity.git          b6763fbd9cedfacaa89e2ad9fd00d615a234e355 ;;  # v2.7.0
         SDL)        echo https://github.com/libsdl-org/SDL.git                5d249570393f7a37e037abf22cd6012a4cc56a71 ;;  # release-2.32.10
-        SDL_image)  echo https://github.com/libsdl-org/SDL_image.git          7b3347c0d90d1f1e9cc4e06e145432697ca4e68f ;;  # release-2.6.0
+        SDL_image)  echo https://github.com/libsdl-org/SDL_image.git          12cb2e40330d256d9b1329647be8f366546d715c ;;  # release-2.8.12
         *) return 1 ;;
     esac
 }

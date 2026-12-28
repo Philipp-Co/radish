@@ -28,7 +28,7 @@ jobs:
     name: C-Tests (ctest)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       # Die Bibliotheken liegen nicht im Repository, sondern als Klone neben
       # radish/ (siehe radish/cmake/*.cmake). Welche Staende, steht im Skript.
@@ -42,10 +42,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends protobuf-compiler protobuf-c-compiler
 
       # Ohne check-jsonschema fallen die Schema-Tests (schema_world*) still weg.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
-          python-version: "3.13"
-      - run: pip install check-jsonschema
+          python-version: "3.13.18"
+      - run: pip install check-jsonschema==0.40.0
 
       - name: Konfigurieren
         run: cmake -S radish -B build-host -DCMAKE_BUILD_TYPE=Debug
@@ -62,9 +62,9 @@ jobs:
   wasm:
     name: WASM-Client
     runs-on: ubuntu-24.04
-    container: emscripten/emsdk:6.0.5
+    container: emscripten/emsdk:7.0.5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Abhaengigkeiten klonen
         run: scripts/fetch-deps.sh jsmn protobuf-c SDL SDL_image
@@ -82,7 +82,7 @@ jobs:
           emcmake cmake -S radish -B build-wasm -DCMAKE_BUILD_TYPE=Release
           cmake --build build-wasm --target client --parallel
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: wasm-client
           path: |
@@ -101,7 +101,7 @@ jobs:
         working-directory: radish/backend
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine3.25
         env:
           POSTGRES_DB: radish
           POSTGRES_USER: radish
@@ -117,11 +117,11 @@ jobs:
       # Die Defaults aus config/database.py: Admin-Benutzer radish auf localhost:5433.
       PGPASSWORD: radish
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.14.11"
           cache: pip
           cache-dependency-path: radish/backend/requirements*.txt
 
@@ -159,12 +159,12 @@ jobs:
       run:
         working-directory: radish/game-server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       # Python wie im Image (docker/game-server/Dockerfile).
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.12.16"
           cache: pip
           cache-dependency-path: radish/game-server/requirements*.txt
 
@@ -195,12 +195,12 @@ jobs:
       run:
         working-directory: radish/frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       # Node wie im Image (docker/backend/Dockerfile, Stage frontend-builder).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: "22"
+          node-version: "24.24.0"
           cache: npm
           cache-dependency-path: radish/frontend/package-lock.json
 
@@ -253,7 +253,7 @@ jobs:
       IMAGE: ghcr.io/philipp-co/radish-${{ matrix.image }}
       PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       # Der Build-Kontext ist die Wurzel des Repositorys; die Dockerfiles
       # kopieren die Klone von dort.
@@ -261,12 +261,12 @@ jobs:
         if: ${{ matrix.deps != '' }}
         run: scripts/fetch-deps.sh ${{ matrix.deps }}
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4.4.1
 
       # Das eingebaute GITHUB_TOKEN reicht (packages: write oben).
       - name: Bei ghcr.io anmelden
         if: ${{ env.PUSH == 'true' }}
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -275,7 +275,7 @@ jobs:
       # Jedes Image bekommt den Commit als Tag, auf main zusaetzlich "latest".
       # Der Cache liegt im Actions-Cache, je Image getrennt.
       - name: Bauen${{ github.ref == 'refs/heads/main' && ' und pushen' || '' }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: docker/${{ matrix.dockerfile || matrix.image }}/Dockerfile

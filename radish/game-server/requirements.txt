@@ -1,14 +1,21 @@
-asgiref==3.12.1
+# Alles, was im Image liegt, auch mitgebrachte Pakete wie urllib3 (von requests):
+# jedes mit fester Version (docs/adrs/adr_10_abhaengigkeiten-fest-anpinnen.md).
+# Fehlt hier eins, bricht der Build ab (docker/game-server/Dockerfile).
+asgiref==3.14.0
+certifi==2026.11.20
 cffi==2.1.1
+charset-normalizer==3.5.3
 cryptography==51.0.1
-Django==5.2.17
+Django==5.2.20
 django-guid==3.6.1
-djangorestframework==3.18.1
-gunicorn==23.0.0
+djangorestframework==3.18.3
+gunicorn==27.0.1
+idna==3.22
 packaging==26.4
 pycparser==3.12
 PyJWT==2.15.1
-requests==2.32.3
-sqlparse==0.6.0
+requests==2.34.2
+sqlparse==0.6.1
 supervisor==4.3.0
 typing_extensions==4.16.0
+urllib3==2.8.1
