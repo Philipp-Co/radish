@@ -30,7 +30,7 @@ describe('SocialService', () => {
   }
 
   const arriveFrom = (sender: string) =>
-    notifications.arrived.next({ sender, created_at: '2026-12-26T10:15:00+00:00', payload: 'Text' });
+    notifications.arrived.next({ sender, payload: 'Text' });
 
   beforeEach(() => {
     notifications = { connected: new Subject(), arrived: new Subject() };

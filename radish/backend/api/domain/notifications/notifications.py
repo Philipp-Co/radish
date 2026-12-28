@@ -9,15 +9,14 @@ nie ins Log.
 """
 
 import logging
-from datetime import datetime, timedelta, timezone as datetime_timezone
-from json import dumps
-from typing import TypedDict
+from datetime import datetime, timedelta
 
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from api.domain.errors import Invalid
+from api.domain.notifications.message import NotificationDocument, add_event
 from api.models.notifications import Notification
 
 logger = logging.getLogger(__name__)
@@ -26,46 +25,41 @@ logger = logging.getLogger(__name__)
 MAX_PER_READ: int = 10
 # So viele abgelaufene Hinweise raeumt ein notify hoechstens weg.
 MAX_EXPIRED_PER_NOTIFY: int = 100
-# So gross darf ein Hinweis als Nachricht (message_text) hoechstens sein. Daphne
-# verschickt nichts Groesseres (--websocket-max-message-size in
-# docker/backend/entrypoint.sh, gilt in beide Richtungen).
-MAX_MESSAGE_BYTES: int = 1024
 
 
-class NotificationDocument(TypedDict):
-    """Ein Hinweis, wie ihn der Empfaenger bekommt; created_at ist der Zeitpunkt des Verschickens."""
+def notify(sender: str, receiver: int, valid_duration: timedelta, event: str, player: str) -> None:
+    """Weist einen Spieler auf ein Ereignis hin.
 
-    sender: str
-    created_at: datetime
-    payload: str
-
-
-def notify(sender: str, receiver: int, valid_duration: timedelta, payload: str) -> None:
-    """Legt einen Hinweis fuer einen Spieler ab.
-
-    Ist der Empfaenger nicht verbunden, wartet der Hinweis bis zum Ende seiner
+    Je Absender wartet hoechstens ein Hinweis auf einen Empfaenger: Gibt es ihn
+    schon, kommt das Ereignis dort hinzu (add_event), und er gilt ab jetzt neu. Ist
+    der Empfaenger nicht verbunden, wartet der Hinweis bis zum Ende seiner
     Gueltigkeit. Raeumt nebenbei abgelaufene Hinweise aller Empfaenger weg, sonst
     blieben die von Spielern liegen, die nie wiederkommen.
+
+    Sperrt den Hinweis bis zum Ende der Transaktion. Der Aufruf gehoert deshalb an
+    deren Ende; wer darin mehrere Empfaenger hinweist, geht nach aufsteigender Id vor.
 
     Args:
         sender: Das Subsystem oder die Komponente, die den Hinweis verschickt,
             z.B. "social.chat"; nie ein Spieler (ADR 7).
         receiver: Id des Empfaengers (Player.id). Ob es ihn gibt, wird nicht geprueft.
         valid_duration: Wie lange der Hinweis ab jetzt zugestellt werden darf.
-        payload: Der Inhalt, auch wer was getan hat; das Modul wertet ihn nicht aus.
+        event: Was geschah, z.B. "message"; steht im Schema des payload.
+        player: Name des Spielers, der es getan hat.
 
     Raises:
-        Invalid: valid_duration ist nicht positiv, oder sender und payload sind
+        Invalid: valid_duration ist nicht positiv, oder sender und event sind
             zusammen zu lang (MAX_MESSAGE_BYTES).
     """
     if valid_duration <= timedelta(0):
         raise Invalid("Die Gültigkeitsdauer muss positiv sein.")
-    _check_deliverable(sender, payload)
     now: datetime = timezone.now()
     with transaction.atomic():
-        Notification.objects.create(
-            sender=sender, receiver=receiver, valid_until=now + valid_duration, payload=payload
-        )
+        waiting: Notification = _lock_or_create(sender, receiver, now)
+        known: str = waiting.payload if waiting.valid_until > now else ""
+        waiting.payload = add_event(sender, known, event, player)
+        waiting.valid_until = now + valid_duration
+        waiting.save(update_fields=["payload", "valid_until"])
         _take(Notification.objects.filter(valid_until__lte=now), MAX_EXPIRED_PER_NOTIFY)
     logger.debug("Hinweis an %d abgelegt.", receiver)
 
@@ -88,9 +82,7 @@ def read_notifications(receiver: int) -> list[NotificationDocument]:
         taken: list[Notification] = _take(waiting, MAX_PER_READ)
     if taken:
         logger.debug("%d Hinweise von %d entnommen.", len(taken), receiver)
-    return [
-        {"sender": entry.sender, "created_at": entry.created_at, "payload": entry.payload} for entry in taken
-    ]
+    return [{"sender": entry.sender, "payload": entry.payload} for entry in taken]
 
 
 def clear_notifications(receiver: int) -> None:
@@ -102,25 +94,18 @@ def clear_notifications(receiver: int) -> None:
     Notification.objects.filter(receiver=receiver).delete()
 
 
-def message_text(document: NotificationDocument) -> str:
-    """Wandelt einen Hinweis in den Text um, den der Empfaenger bekommt.
-
-    Args:
-        document: Der Hinweis aus read_notifications.
-
-    Returns:
-        JSON mit sender, created_at (ISO 8601) und payload; Umlaute stehen
-        unveraendert darin, weil sie als Escape sechs statt zwei Byte braeuchten.
-    """
-    return dumps({**document, "created_at": document["created_at"].isoformat()}, ensure_ascii=False)
-
-
-def _check_deliverable(sender: str, payload: str) -> None:
-    # Der laengste Zeitstempel: ohne Mikrosekunden waere er kuerzer.
-    longest: datetime = datetime.max.replace(tzinfo=datetime_timezone.utc)
-    message: str = message_text({"sender": sender, "created_at": longest, "payload": payload})
-    if len(message.encode()) > MAX_MESSAGE_BYTES:
-        raise Invalid("Der Hinweis ist zu lang.")
+def _lock_or_create(sender: str, receiver: int, now: datetime) -> Notification:
+    # INSERT ... ON CONFLICT DO UPDATE: das Update aendert nichts, sperrt aber die
+    # vorhandene Zeile. get_or_create scheiterte, wenn der Empfaenger sie zwischen
+    # seinen beiden Abfragen entnimmt. Eine neue Zeile gilt bis zum Speichern als
+    # abgelaufen.
+    Notification.objects.bulk_create(
+        [Notification(sender=sender, receiver=receiver, valid_until=now, payload="")],
+        update_conflicts=True,
+        unique_fields=["receiver", "sender"],
+        update_fields=["sender"],
+    )
+    return Notification.objects.get(sender=sender, receiver=receiver)
 
 
 def _take(entries: QuerySet[Notification], limit: int) -> list[Notification]:

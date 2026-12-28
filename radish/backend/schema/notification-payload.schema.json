@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://radish.local/schema/notification-payload.schema.json",
+  "title": "radish Hinweis-Payload",
+  "description": "Was der payload eines Hinweises enthaelt, den ein Spieler ueber ws/notifications/ bekommt. Der Hinweis selbst hat zwei Felder, beide Text: sender (das verschickende Subsystem, ADR 7) und payload, dessen Text dieses JSON ist. Ein Hinweis fasst zusammen, was seit der letzten Zustellung unter seinem sender geschah. Als Ganzes hat er hoechstens 1024 Byte (Grenze von daphne); was nicht hineinpasst, zaehlt omitted.",
+  "type": "object",
+  "required": ["events", "omitted"],
+  "additionalProperties": false,
+  "properties": {
+    "events": {
+      "description": "Je Paar aus event und player ein Eintrag; das juengste Ereignis steht zuerst.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "omitted": {
+      "description": "Zahl der Ereignisse, deren Eintraege nicht mehr hineinpassten.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": ["event", "player", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "description": "Was geschah. social.chat: message (Nachricht geschrieben). social.friends: request (Freundschaft angefragt), confirmed (Anfrage angenommen). social.invitations: invitation (zum Spiel eingeladen).",
+          "enum": ["message", "request", "confirmed", "invitation"]
+        },
+        "player": {
+          "description": "Wer es war: der Nickname (Player.name), nach 64 Zeichen abgeschnitten.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "count": {
+          "description": "Wie oft es seit der letzten Zustellung geschah.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "events": [
+        { "event": "message", "player": "Bert", "count": 1 },
+        { "event": "message", "player": "Anna", "count": 2 }
+      ],
+      "omitted": 0
+    }
+  ]
+}

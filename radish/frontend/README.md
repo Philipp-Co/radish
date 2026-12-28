@@ -139,9 +139,11 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     Gespraech): Er uebersteht ein Neuladen und endet mit dem Tab, beim Abmelden
     oder, je Gespraech, beim Ignorieren.
   - `notifications/` -- keine Unterseite, sondern die Hinweise an den Spieler als
-    Karten auf allen Seiten unter `/games`, nur mit der Rolle "Player": die
-    neuesten drei, bis man sie schliesst. `core/notification.service.ts` empfaengt
-    sie ueber `/ws/notifications/` und haelt hoechstens 20, nur im Speicher: Neu
+    Karten auf allen Seiten unter `/games`, nur mit der Rolle "Player": je
+    Absender (Chat, Freundschaft, Einladung) eine, die ergaenzt wird, bis man sie
+    schliesst. Sie nennt die neuesten drei Spieler und zaehlt die uebrigen
+    Ereignisse (`notification-lines.ts`). `core/notification.service.ts` empfaengt
+    die Hinweise ueber `/ws/notifications/` und haelt sie nur im Speicher: Neu
     laden verwirft sie.
   - `armies/` -- eigene Armeen (`api/client/armies/`): Liste mit Loeschen
     (`list/`), Anlegen und Bearbeiten unter `/games/armies/new` bzw.

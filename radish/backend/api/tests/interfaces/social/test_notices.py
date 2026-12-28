@@ -1,6 +1,8 @@
+import json
 from datetime import timedelta
 from unittest import mock
 
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -9,6 +11,7 @@ from api.models import GameServer, Player
 from api.models.notifications import Notification
 from api.models.social import ChatMessage
 from api.tests.helpers import TestResponse
+from api.tests.notification_helpers import payload_validator
 from api.tests.social_test_case import SocialTestCase
 
 
@@ -27,37 +30,58 @@ class SocialNoticeTests(SocialTestCase):
         """Laedt den anderen zu einem Spiel ein."""
         return client.post("/api/client/invitations/", {"identifier": other.identifier}, format="json")
 
-    def assert_only_notice(self, sender: str, receiver: Player, payload: str, valid: timedelta) -> None:
-        """Prueft, dass genau dieser Hinweis wartet, und entfernt ihn."""
+    def assert_only_notice(
+        self, sender: str, receiver: Player, events: list[tuple[str, str, int]], valid: timedelta
+    ) -> None:
+        """Prueft, dass genau dieser Hinweis wartet und dem Schema folgt, und entfernt ihn.
+
+        Args:
+            sender: Der erwartete Absender.
+            receiver: Der erwartete Empfaenger.
+            events: Die erwarteten Ereignisse als (event, player, count), das juengste zuerst.
+            valid: Wie lange der Hinweis ab jetzt etwa gelten soll.
+        """
         notice: Notification = Notification.objects.get()
-        self.assertEqual((notice.sender, notice.receiver, notice.payload), (sender, receiver.id, payload))
-        self.assertAlmostEqual(notice.valid_until - notice.created_at, valid, delta=timedelta(seconds=1))
+        self.assertEqual((notice.sender, notice.receiver), (sender, receiver.id))
+        payload_validator().validate(json.loads(notice.payload))
+        self.assertEqual(
+            json.loads(notice.payload),
+            {
+                "events": [{"event": event, "player": player, "count": count} for event, player, count in events],
+                "omitted": 0,
+            },
+        )
+        self.assertAlmostEqual(notice.valid_until - timezone.now(), valid, delta=timedelta(seconds=10))
         notice.delete()
 
     def test_nachricht_weist_den_empfaenger_ohne_ihren_text_hin(self) -> None:
         self.send(self.as_anna, self.bert)
 
+        self.assert_only_notice("social.chat", self.bert, [("message", "anna", 1)], timedelta(minutes=1))
+
+    def test_nachrichten_mehrerer_spieler_ergeben_einen_hinweis(self) -> None:
+        as_carl: APIClient = self.client_for(self.create_player("carl"))
+        self.send(self.as_anna, self.bert)
+        self.send(self.as_anna, self.bert)
+        self.send(as_carl, self.bert)
+
         self.assert_only_notice(
-            "social.chat", self.bert, "anna hat dir eine Nachricht geschrieben.", timedelta(minutes=1)
+            "social.chat", self.bert, [("message", "carl", 1), ("message", "anna", 2)], timedelta(minutes=1)
         )
 
     def test_einladung_weist_den_eingeladenen_hin(self) -> None:
         self.invite(self.as_anna, self.bert)
 
-        self.assert_only_notice(
-            "social.invitations", self.bert, "anna hat dich zum Spielen aufgefordert.", timedelta(minutes=15)
-        )
+        self.assert_only_notice("social.invitations", self.bert, [("invitation", "anna", 1)], timedelta(minutes=15))
 
     def test_nur_neue_anfrage_und_erste_bestaetigung_loesen_einen_hinweis_aus(self) -> None:
         self.befriend(self.as_anna, self.bert)
         self.befriend(self.as_anna, self.bert)
-        self.assert_only_notice("social.friends", self.bert, "anna möchte mit dir befreundet sein.", timedelta(days=1))
+        self.assert_only_notice("social.friends", self.bert, [("request", "anna", 1)], timedelta(days=1))
 
         self.befriend(self.as_bert, self.anna)
         self.befriend(self.as_bert, self.anna)
-        self.assert_only_notice(
-            "social.friends", self.anna, "bert hat deine Freundschaftsanfrage angenommen.", timedelta(days=1)
-        )
+        self.assert_only_notice("social.friends", self.anna, [("confirmed", "bert", 1)], timedelta(days=1))
 
     def test_wer_ignoriert_wird_loest_keinen_hinweis_aus(self) -> None:
         self.ignore(self.as_bert, self.anna)

@@ -104,10 +104,14 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   kennt kein anderes Subsystem. Andere verschicken mit
   `api.domain.notifications.notifications.notify`, aber nur aus ihrer Interface-Schicht, nie aus `domain/` (beides
   Architekturtests). `sender` ist das verschickende Subsystem oder seine Komponente, z.B. `social.chat`, nie ein Spieler; wer was
-  getan hat, steht im `payload` (ADR 7). Jedes Subsystem führt seine Absender als Enumeration (Vorbild: `NoticeSender` in
-  `interfaces/social/notices.py`). `receiver` ist eine `Player.id` (kein Fremdschlüssel). Als JSON passen
-  höchstens 1024 Byte (`--websocket-max-message-size` von daphne, gilt auch ausgehend), sonst wirft es `Invalid`. Auf
-  die Tabelle greift nur diese Datei zu; der Inhalt eines Hinweises kommt nie ins Log.
+  getan hat, steht im `payload` (ADR 7). Jedes Subsystem führt seine Absender und Ereignisse als Enumerationen (Vorbild:
+  `NoticeSender` und `NoticeEvent` in `interfaces/social/notices.py`). `receiver` ist eine `Player.id` (kein Fremdschlüssel).
+  Je Empfänger und Absender wartet höchstens ein Hinweis (Eindeutigkeit in der Tabelle): `notify` bekommt nur Ereignis und Spielername
+  und zählt sie im `payload` zusammen (`domain/notifications/message.py`), einem Text mit JSON nach
+  `schema/notification-payload.schema.json`. Ein neues Ereignis kommt auch ins Schema. Als Nachricht passen
+  höchstens 1024 Byte (`--websocket-max-message-size` von daphne, gilt auch ausgehend); die ältesten Einträge fallen sonst heraus und
+  zählen in `omitted`. `notify` sperrt die Zeile und steht deshalb am Ende der Transaktion. Auf
+  die Tabelle greift nur `notifications.py` zu; der Inhalt eines Hinweises kommt nie ins Log.
 - Chat: Die Tabelle hält nur, was der Empfänger noch nicht bestätigt hat (`chats/<id>/received/`), höchstens 64
   Nachrichten je Empfänger; Lesen löscht nichts, den Verlauf hält der Browser. `chat.send` sperrt beide User
   (`lock_pair`), sonst hielte die Grenze nicht. Texte von Chatnachrichten kommen nie ins Log, auch nicht auf

@@ -1,0 +1,15 @@
+{
+  "events": [
+    {
+      "event": "message",
+      "player": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "count": 12
+    },
+    {
+      "event": "message",
+      "player": "Jörg",
+      "count": 1
+    }
+  ],
+  "omitted": 7
+}

@@ -1,8 +1,8 @@
 """
 Der WebSocket, ueber den ein Spieler seine Hinweise bekommt (Route
 ws/notifications/, siehe api/interfaces/routing.py). Oeffnen meldet an, Schliessen
-meldet ab. Je Hinweis geht ein Textframe mit JSON hinaus: sender, created_at
-(ISO 8601) und payload. Eingehendes wird ignoriert.
+meldet ab. Je Hinweis geht ein Textframe mit JSON hinaus: sender und payload.
+Eingehendes wird ignoriert.
 """
 
 import asyncio
@@ -18,12 +18,8 @@ from django.contrib.auth.models import AnonymousUser, User
 from rest_framework_simplejwt.tokens import Token
 
 from api.interfaces.player.roles.has_player_role import has_player_role
-from api.domain.notifications.notifications import (
-    MAX_PER_READ,
-    NotificationDocument,
-    message_text,
-    read_notifications,
-)
+from api.domain.notifications.message import NotificationDocument, message_text
+from api.domain.notifications.notifications import MAX_PER_READ, read_notifications
 
 logger = logging.getLogger(__name__)
 
