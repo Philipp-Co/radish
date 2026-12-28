@@ -251,7 +251,7 @@ describe('SocialPanelComponent', () => {
     it('zeigt eine neue Nachricht, sobald ein Hinweis von social eintrifft', async () => {
       await openChat();
       api.getMessages.mockReturnValue(of([chatMessage(3, 'bert')]));
-      arrived.next({ sender: 'social.chat', created_at: '2026-12-26T10:15:00+00:00', payload: 'Text' });
+      arrived.next({ sender: 'social.chat', payload: 'Text' });
       await tick(500);
       expect(texts()).toEqual(['Text 1', 'Text 2', 'Text 3']);
     });

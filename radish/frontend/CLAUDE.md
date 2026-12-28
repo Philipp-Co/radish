@@ -28,8 +28,10 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   die Realm-Rollen aus dem Token), `authGuard`/`adminGuard`, `authInterceptor` (Bearer an
   `/api/`), `ApiService`, `GameSocketService` (WebSocket `/ws/echo/`),
   `socketUrl()` in `socket-url.ts` (Adresse eines WebSockets samt Token),
-  `NotificationService` (Hinweise über `/ws/notifications/`, höchstens 20 im Speicher, verbindet selbst neu;
-  `connected` und `arrived` melden Verbindung und Hinweis an andere Services),
+  `NotificationService` (Hinweise über `/ws/notifications/`, je Absender einer offen und höchstens 20 im Speicher, verbindet selbst neu;
+  ein weiterer ergänzt den offenen; `connected` und `arrived` melden Verbindung und Hinweis an andere Services, den `payload` roh),
+  `notification-summary.ts` (packt den `payload` aus und führt Hinweise zusammen, nach derselben Regel wie das Backend in
+  `api/domain/notifications/message.py` — beide zusammen ändern; die Spec liest die Beispiele aus `radish/backend/schema/`),
   `UnitSpriteService`, `SocialService` (Zustand des Freunde-Panels, lädt bei Hinweisen von `social.…` nach),
   `ChatHistoryService` (Chatverlauf im `sessionStorage`; das Backend löscht Nachrichten nach `confirmMessages`, also erst speichern, dann bestätigen), `poll()` in
   `polling.ts` (Abfragen im Takt; neue Stellen nutzen das statt eigenem `interval`),
@@ -44,8 +46,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   Regeln und Konsequenzen als zwei gleiche Listen, `numbered-entries.component.ts`) über
   `/api/forum/`; Zugang mit Player oder Admin-Forum (`AuthService.canUseForum`, `forumGuard`), Verwalten nur mit
   Admin-Forum).
-  `games/social/` ist das Freunde-Panel der Shell, `games/notifications/` zeigt dort die Hinweise als Karten, beides nur mit
-  Rolle Player. Routen in
+  `games/social/` ist das Freunde-Panel der Shell, `games/notifications/` zeigt dort die Hinweise als Karten (die Sätze stehen in
+  `notification-lines.ts`), beides nur mit Rolle Player. Routen in
   `app.routes.ts`; die Katalogseiten werden aus `admin/catalog/catalog-config.ts`
   erzeugt.
 - `src/app/pages/{impressum,datenschutz,lizenzen}/` — die Rechtsseiten im Rahmen `pages/legal/legal-shell.component.ts`,

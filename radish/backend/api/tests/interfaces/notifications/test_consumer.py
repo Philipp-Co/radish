@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import datetime, timedelta
+from datetime import timedelta
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -15,7 +15,7 @@ from django.test import TransactionTestCase
 from api.interfaces.routing import websocket_urlpatterns
 from api.models import Player
 from api.domain.notifications import notifications
-from api.domain.notifications.notifications import NotificationDocument
+from api.domain.notifications.message import NotificationDocument
 from api.tests.helpers import ADMIN_TOKEN, PLAYER_TOKEN, TestToken
 
 HOUR: timedelta = timedelta(hours=1)
@@ -51,8 +51,8 @@ class NotificationConsumerTests(TransactionTestCase):
         self.assertTrue(connected)
         return communicator
 
-    async def _notify(self, payload: str) -> None:
-        await database_sync_to_async(notifications.notify)("Anna", self.player.id, HOUR, payload)
+    async def _notify(self, sender: str) -> None:
+        await database_sync_to_async(notifications.notify)(sender, self.player.id, HOUR, "message", "Anna")
 
     async def test_wartende_und_neue_hinweise_kommen_als_json_an(self) -> None:
         self.assertNotEqual(self.user.id, self.player.id)
@@ -63,10 +63,14 @@ class NotificationConsumerTests(TransactionTestCase):
         new: dict[str, str] = json.loads(await communicator.receive_from())
         await communicator.disconnect()
 
-        self.assertEqual(set(waiting), {"sender", "created_at", "payload"})
-        self.assertEqual((waiting["sender"], waiting["payload"]), ("Anna", "vorher"))
-        self.assertIsNotNone(datetime.fromisoformat(waiting["created_at"]).tzinfo)
-        self.assertEqual(new["payload"], "nachher")
+        self.assertEqual(set(waiting), {"sender", "payload"})
+        self.assertEqual(waiting["sender"], "vorher")
+        # Der payload ist selbst ein Text mit JSON.
+        self.assertEqual(
+            json.loads(waiting["payload"]),
+            {"events": [{"event": "message", "player": "Anna", "count": 1}], "omitted": 0},
+        )
+        self.assertEqual(new["sender"], "nachher")
 
     async def test_mehr_als_ein_stapel_kommt_ohne_wartezeit(self) -> None:
         number: int
@@ -75,7 +79,7 @@ class NotificationConsumerTests(TransactionTestCase):
 
         with mock.patch(f"{CONSUMERS}.POLL_INTERVAL_SECONDS", 60):
             communicator: WebsocketCommunicator = await self._connect()
-            received: list[str] = [json.loads(await communicator.receive_from())["payload"] for _ in range(11)]
+            received: list[str] = [json.loads(await communicator.receive_from())["sender"] for _ in range(11)]
             await communicator.disconnect()
 
         self.assertEqual(received, [str(number) for number in range(11)])
@@ -89,7 +93,7 @@ class NotificationConsumerTests(TransactionTestCase):
         left: list[NotificationDocument] = await database_sync_to_async(notifications.read_notifications)(
             self.player.id
         )
-        self.assertEqual([entry["payload"] for entry in left], ["spaeter"])
+        self.assertEqual([entry["sender"] for entry in left], ["spaeter"])
 
     async def test_ohne_anmeldung_oder_rolle_keine_verbindung(self) -> None:
         user: User | AnonymousUser

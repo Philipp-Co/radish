@@ -1,0 +1,15 @@
+{
+  "events": [
+    {
+      "event": "confirmed",
+      "player": "Bert",
+      "count": 1
+    },
+    {
+      "event": "request",
+      "player": "Anna",
+      "count": 1
+    }
+  ],
+  "omitted": 0
+}

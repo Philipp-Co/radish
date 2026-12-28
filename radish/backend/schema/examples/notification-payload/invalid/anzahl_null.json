@@ -1,0 +1,10 @@
+{
+  "events": [
+    {
+      "event": "message",
+      "player": "Anna",
+      "count": 0
+    }
+  ],
+  "omitted": 0
+}

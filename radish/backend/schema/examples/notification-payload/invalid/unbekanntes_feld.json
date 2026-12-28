@@ -1,0 +1,11 @@
+{
+  "events": [
+    {
+      "event": "message",
+      "player": "Anna",
+      "count": 1
+    }
+  ],
+  "omitted": 0,
+  "created_at": "2026-12-28T10:15:00+00:00"
+}

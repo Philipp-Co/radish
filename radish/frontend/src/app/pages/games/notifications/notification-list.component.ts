@@ -1,7 +1,7 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 
 import { NotificationService } from '../../../core/notification.service';
+import { notificationLines } from './notification-lines';
 import { notificationTitle } from './notification-title';
 
 const MAX_VISIBLE = 3;
@@ -9,14 +9,14 @@ const MAX_VISIBLE = 3;
 /**
  * @brief Die offenen Hinweise an den Spieler als Karten, auf jeder Seite unter /games.
  *
- * Zeigt die neuesten drei und die Zahl der uebrigen; eine Karte bleibt, bis der Spieler
- * sie schliesst. Solange die Komponente lebt, haelt NotificationService die Verbindung.
- * Braucht die Rolle "Player" (siehe GamesShellComponent). Der Bereich steht auch leer im
- * DOM, damit Screenreader neue Hinweise ansagen.
+ * Je Absender eine Karte, die sagt, wer was wie oft getan hat. Zeigt die neuesten drei und
+ * die Zahl der uebrigen; eine Karte bleibt und wird ergaenzt, bis der Spieler sie schliesst.
+ * Solange die Komponente lebt, haelt NotificationService die Verbindung. Braucht die Rolle
+ * "Player" (siehe GamesShellComponent). Der Bereich steht auch leer im DOM, damit
+ * Screenreader neue Hinweise ansagen.
  */
 @Component({
   selector: 'app-notification-list',
-  imports: [DatePipe],
   template: `
     <section class="notifications" aria-label="Hinweise" aria-live="polite">
       @for (notification of visible(); track notification.id) {
@@ -25,16 +25,17 @@ const MAX_VISIBLE = 3;
             <h2>{{ notification.title }}</h2>
             <button
               type="button"
-              [attr.aria-label]="'Hinweis schließen: ' + notification.payload"
+              [attr.aria-label]="'Hinweis schließen: ' + notification.title"
               (click)="service.dismiss(notification.id)"
             >
               Schließen
             </button>
           </div>
-          <p class="payload">{{ notification.payload }}</p>
-          <time class="muted" [attr.datetime]="notification.created_at">
-            {{ notification.created_at | date: 'dd.MM. HH:mm' }}
-          </time>
+          <ul class="lines">
+            @for (line of notification.lines; track line) {
+              <li>{{ line }}</li>
+            }
+          </ul>
         </article>
       }
       @if (service.notifications().length > 1) {
@@ -81,12 +82,14 @@ const MAX_VISIBLE = 3;
         flex-shrink: 0;
         padding: 0.45rem 0.9rem;
       }
-      .payload {
-        max-height: 8rem;
+      .lines {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
         margin: 0.5rem 0;
-        overflow-y: auto;
+        padding: 0;
         overflow-wrap: anywhere;
-        white-space: pre-line;
+        list-style: none;
       }
       .summary {
         display: flex;
@@ -122,7 +125,7 @@ export class NotificationListComponent implements OnInit, OnDestroy {
     this.service
       .notifications()
       .slice(0, MAX_VISIBLE)
-      .map((notification) => ({ ...notification, title: notificationTitle(notification.sender) })),
+      .map(({ id, sender, summary }) => ({ id, title: notificationTitle(sender), lines: notificationLines(summary) })),
   );
   protected readonly hiddenCount = computed(() => this.service.notifications().length - this.visible().length);
 

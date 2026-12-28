@@ -32,10 +32,10 @@ api/
                          Spielern und Matchmaking: setzt dessen abstrakte Klassen um (search.py, lobbies.py)
                          und übersetzt Ids in Kennung und Name (identities.py). Eine Chatnachricht, eine Einladung,
                          eine neue Freundschaftsanfrage und deren Bestätigung lösen einen Hinweis beim anderen
-                         aus (notices.py: Absender, Texte und Gültigkeit)
+                         aus (notices.py: Absender, Ereignisse und Gültigkeit)
     notifications/       Zustellung der Hinweise über ws/notifications/?token=… (Rolle "Player"): solange die
                          Verbindung steht, sieht das Backend alle 2 s nach und schickt je Hinweis ein JSON mit
-                         sender, created_at, payload
+                         sender und payload; payload ist selbst JSON als Text (schema/notification-payload.schema.json)
     news/                GET public/news/ liefert die veröffentlichten News seitenweise zu 20; admin/news/ pflegt
                          alle, auch geplante (published_at in der Zukunft)
     forum/               Forum unter /api/forum/... (Rolle "Player" oder "Admin-Forum", ADR 8): Topics und die Regelseite lesen, Threads
@@ -67,11 +67,12 @@ api/
                          abstrakte Klasse (SocialSearch, LobbyGateway)
     wanted/              Beiträge von „Radish sucht“: anlegen, ändern, löschen, als Dokument lesen; kennt ebenfalls
                          kein anderes Thema der domain
-    notifications/       Hinweise an Spieler: notify legt einen mit Gültigkeitsdauer in der Datenbank ab,
+    notifications/       Hinweise an Spieler: notify nimmt ein Ereignis mit Gültigkeitsdauer auf. Je Empfänger und Absender
+                         wartet höchstens ein Hinweis, er zählt, wer was wie oft getan hat (message.py);
                          sender ist das verschickende Subsystem, z.B. social.chat, nie ein Spieler (ADR 7),
                          read_notifications entnimmt höchstens 10 und löscht sie. Als JSON höchstens 1024 Byte (Grenze von daphne),
-                         längere lehnt notify ab. Kennt kein anderes Thema der
-                         domain; nur diese Datei kennt die Tabelle, damit die Ablage austauschbar bleibt
+                         ältere Einträge fallen sonst heraus und werden nur gezählt. Kennt kein anderes Thema der
+                         domain; nur notifications.py kennt die Tabelle, damit die Ablage austauschbar bleibt
     news/                News: anlegen, ersetzen, löschen, als Dokument lesen; kennt kein anderes Thema der domain,
                          ebenso wie die drei folgenden
     impressum/           Die Werte des Impressums (eine Zeile)

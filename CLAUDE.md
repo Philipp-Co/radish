@@ -80,7 +80,9 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   `radish/game/schema/spielstart.schema.json` (Backend schreibt, `game` liest),
   `radish/game/schema/world.schema.json` (`radish/assets/worlds/`),
   `radish/client/schema/{sprite,tile,effect}.schema.json` (Backend erzeugt aus der
-  Datenbank, Client liest). Eine Formatänderung braucht Schema, Beispiele, Leser und
+  Datenbank, Client liest), `radish/backend/schema/notification-payload.schema.json`
+  (`payload` der Hinweise: Backend schreibt, Frontend liest; Beispiele daneben unter
+  `examples/`). Eine Formatänderung braucht Schema, Beispiele, Leser und
   Erzeuger zusammen.
 - **Log-Format:** C-Server, Wasm-Client (in die Browserkonsole), game-server und Backend
   schreiben dieselbe Zeile `[zeitstempel][loglevel][correlation-id][instanz][name]: text`:
@@ -92,8 +94,10 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   auf beiden Seiten); `register_instance.py` erzeugt je Aufruf eine und schickt sie ans
   Backend.
 - **Hinweise an Spieler:** ein zweiter WebSocket, `ws/notifications/?token=…`, unabhängig vom Spiel. Je Hinweis ein
-  Textframe `{"sender", "created_at", "payload"}`, alle drei Text. `sender` ist das verschickende Subsystem, z.B. `social.chat`, nie
-  ein Spieler; wer was getan hat, steht im `payload` (ADR 7). Das Backend
+  Textframe `{"sender", "payload"}`, beide Text. `sender` ist das verschickende Subsystem, z.B. `social.chat`, nie
+  ein Spieler; wer was wie oft getan hat, steht im `payload` (ADR 7), einem Text mit JSON nach
+  `radish/backend/schema/notification-payload.schema.json`. Je Absender wartet höchstens ein Hinweis; er fasst zusammen, was seit
+  der letzten Zustellung geschah. Die Sätze dazu bildet das Frontend. Das Backend
   (`api/interfaces/notifications/views/consumers.py`) löscht ihn beim Zustellen, das Frontend
   (`core/notification.service.ts`) hält ihn im Speicher. Ändert sich das Format, ändern sich beide.
 - **Keycloak-Adresse:** Das Frontend hat keine im Build. Es lädt `/config.json` vom
@@ -114,7 +118,8 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   (`client/src/control/{visibility,line_of_sight}.c` ↔
   `game/src/control/{visibility,attack_unit}.c`). Das Backend prüft Karten nach den
   Regeln des Weltladers (`backend/api/domain/maps/rules.py` ↔
-  `game/src/serialization/world_definition.c`).
+  `game/src/serialization/world_definition.c`). Das Frontend führt einen neuen Hinweis in die offene Karte ein, wie das
+  Backend beim Ablegen (`frontend/src/app/core/notification-summary.ts` ↔ `backend/api/domain/notifications/message.py`).
 - **Ein neuer Geländetyp** steht an vielen Stellen: `RAD_TileType_t`
   (`game/include/radish/game/model/model.h`), `game/src/serialization/world_definition.c`
   und `control/start_game.c`, beide Schemas unter `game/schema/`, `NetTileType` in
