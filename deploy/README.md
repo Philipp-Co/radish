@@ -46,7 +46,7 @@ Internet ──443──▶ caddy ──/auth/realms/radish/…, /auth/resources
 |---|---|
 | `docker-compose.yaml` | Alle Dienste für den Server |
 | `Caddyfile` | TLS und Weiterleitung an Keycloak und Backend |
-| `keycloak/` | Skripte für den laufenden Keycloak: Benutzer und Rollen anzeigen, Rolle zuweisen, `kcadm.sh` mit Anmeldung |
+| `keycloak/` | Skripte für den laufenden Keycloak: Benutzer und Rollen anzeigen, Rolle zuweisen, Mailserver einrichten, `kcadm.sh` mit Anmeldung |
 | `generate-env.sh` | Schreibt `.env` mit Hostname und zufälligen Passwörtern |
 | `.env` | Hostname, Image-Tag, Passwörter und Secrets; nur auf dem Server, nicht im Repo |
 
@@ -594,6 +594,34 @@ aber auf jedem neu aufgesetzten Server. Eine Rolle, die radish braucht, gehört 
 auch in `docker/keycloak/realm-radish.json`. Was eine Rolle darf, steht in
 [docs/rollen-und-berechtigungen.md](../docs/rollen-und-berechtigungen.md).
 
+### Mailversand einrichten
+
+Für „Passwort vergessen“ und die E-Mail-Bestätigung braucht Keycloak einen Mailserver. Die
+Zugangsdaten kommen vom Mail-Anbieter; aus `/opt/radish/deploy`:
+
+```bash
+sudo ./keycloak/configure-smtp.sh <host> <port> <absender> <benutzer>
+```
+
+Zum Beispiel `smtp.example.de 587 radish@example.de radish@example.de`. Das Passwort fragt
+das Skript ab, es landet nicht in der History. Ohne `<benutzer>` meldet sich Keycloak am
+Mailserver nicht an. Verschlüsselt wird immer: Port 465 mit TLS ab dem Verbindungsaufbau,
+jeder andere mit STARTTLS; bietet der Server das nicht an, geht keine Mail hinaus.
+
+Das Skript prüft nicht, ob die Angaben stimmen. Zum Ausprobieren auf der Anmeldeseite mit
+einem eigenen Konto „Passwort vergessen“ benutzen. Kommt nichts an, steht der Grund im Log:
+
+```bash
+sudo docker compose logs keycloak --since 10m
+```
+
+Bei einem Timeout sperrt oft der Anbieter des Servers ausgehende Mail-Ports; dann den
+anderen Port (587 oder 465) versuchen oder dort freischalten lassen.
+
+Einmal genügt: Die Angaben stehen in der Datenbank, `keycloak-config` lässt sie stehen. Ein
+neuer Aufruf ersetzt sie. Das Mail-Passwort liegt damit auch in jeder Sicherung der
+Datenbank.
+
 ## Keycloak-Realm
 
 Der Realm `radish` entsteht beim allerersten Start aus dem Image (`--import-realm`), samt
@@ -800,9 +828,8 @@ sichern geht mit `-n radish` bzw. `-n keycloak`.
   aus `.env`. `generate-env.sh` überschreibt keine vorhandene `.env`.
 - **Neuer Hostname:** `RADISH_HOST` in `.env` ändern, `sudo docker compose up -d`. Die
   Redirect-URIs und Web Origins von `radish-web` zieht `keycloak-config` nach.
-- **Kein Mailversand eingerichtet.** „Passwort vergessen“ und E-Mail-Bestätigung
-  brauchen SMTP (Admin-Konsole, Realm `radish`, *Realm settings → Email*). Diese
-  Einstellungen stehen nicht im Image, `keycloak-config` lässt sie deshalb stehen.
+- **Ein neuer Server verschickt keine Mails.** „Passwort vergessen“ und E-Mail-Bestätigung
+  gehen erst, wenn der Mailserver eingerichtet ist (siehe „Mailversand einrichten“).
 - **Geteilte Instanz:** Anwendung und Keycloak teilen sich Speicher, Verbindungen und
   die Postgres-Version. Keycloaks Verbindungspool ist deshalb auf 20 begrenzt
   (`KC_DB_POOL_MAX_SIZE`), Postgres nimmt 100 an.
@@ -836,6 +863,5 @@ Von Hand bleibt die **E-Mail-Bestätigung**, sobald es Mailversand gibt (unten).
 
 *Realm settings → Login → Verify email*: Neue Konten müssen ihre Adresse bestätigen,
 bevor sie sich anmelden können. Das bremst massenhaft angelegte Konten, braucht aber
-SMTP (*Realm settings → Email*), und das ist bisher nicht eingerichtet (siehe „Gut zu
-wissen“). Ohne Mailversand kommt dann niemand mehr ins Spiel – also erst SMTP, dann
-dieser Schalter.
+einen Mailserver (siehe „Mailversand einrichten“). Ohne Mailversand kommt dann niemand
+mehr ins Spiel – also erst den Mailserver einrichten, dann diesen Schalter.
