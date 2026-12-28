@@ -50,6 +50,9 @@ api/
                          PNG bis 5 MB): eines je Anfrage, weil daphne nach 25 s abbricht und das Neukodieren dauert. Ein Post
                          nennt unter attachments nur die Ids, das Bild liefert attachments/<uuid>/, mit der Id als ETag.
                          throttles.py begrenzt das Hochladen je Benutzer, 10 je Minute und 100 je Tag (ADR 9)
+    armies/              Pflege des Armeekatalogs unter /api/armies/admin/catalog/... (nur "Admin-Armee", ADR 8): Spezies,
+                         Einheitentypen, Profile, Waffen, Ausrüstung. <art>/<id>/removal-impact/ sagt vor dem Löschen, wie
+                         viele Armeen, Spieler und Spiele es trifft und was danach jeder tragen darf
     impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
     datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/
     lizenzen/            GET public/lizenzen/, POST admin/lizenzen/, DELETE admin/lizenzen/<id>/
@@ -59,7 +62,8 @@ api/
     errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed, Busy)
     games/               Matchmaking (erstellen, beitreten, starten, verlassen), Wahl von Armee und Punktelimit in
                          der Lobby (lobby.py) und Spielende
-    armies/              Armeen: Regeln des Katalogs, speichern, Kosten laden, Passung und Sperre im Spiel
+    armies/              Armeen: Regeln des Katalogs, speichern, Kosten laden, Passung und Sperre im Spiel; einen
+                         Katalogeintrag samt seiner Verwendung in den Armeen löschen (catalog_removal.py)
     players.py           Player zum angemeldeten User, zu einem Namen und zu Ids
     social/              Freundesystem: Freundschaften (höchstens 100 je Spieler), Ignorieren, Einladungen, Chat.
                          In sich abgeschlossen (ADR 3):
@@ -340,6 +344,7 @@ Meldung.
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 | `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst und `domain.errors`, `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
 | nur `api.models` und `interfaces.urls` importieren `forum` | dieselbe Grenze von der anderen Seite |
+| `interfaces.armies` importiert weder `admin` noch `player` noch `servers` | die Pflege des Armeekatalogs hat eine eigene Rolle (ADR 8) und hängt an keinem dieser Bereiche |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
 | außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |
 | `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain |

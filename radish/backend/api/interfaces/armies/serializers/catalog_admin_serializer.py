@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 # ---------------------------------------------------------------------------
-# Katalog-Pflege fuer Admins (siehe admin_views.py)
+# Katalog-Pflege fuer Admins (siehe views/catalog_views.py)
 #
 # Der Admin darf jeden Eintrag jederzeit aendern, auch wenn Spieler ihn in
 # ihren Armeen verwenden -- Aenderungen am Katalog sind Aenderungen an
@@ -23,11 +23,12 @@ if TYPE_CHECKING:
 # - immutable_fields: die Zuordnung (Spezies bzw. Einheitentyp) steht nach
 #   dem Anlegen fest -- sonst gehoerte z.B. eine Waffe ploetzlich einer
 #   anderen Spezies, und der Katalog der Spezies waere nicht mehr eindeutig.
-# - Loeschen: ein verwendeter Eintrag laesst sich nicht loeschen (PROTECT,
-#   siehe admin_views), sonst verschwaenden Einheiten aus Spielerarmeen.
+#
+# Loeschen darf er auch verwendete Eintraege; was dann aus den Armeen
+# verschwindet, steht in domain/armies/catalog_removal.py.
 #
 # Ob ein Eintrag verwendet wird, liefert die View als Annotation "in_use"
-# (siehe admin_views.IN_USE); frisch angelegte Eintraege sind es nie.
+# (siehe catalog_views.IN_USE); frisch angelegte Eintraege sind es nie.
 # ---------------------------------------------------------------------------
 
 

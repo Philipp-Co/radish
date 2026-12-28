@@ -16,8 +16,8 @@ export const authGuard: CanActivateFn = (_route, state) => {
 };
 
 /**
- * Schuetzt /games/admin zusaetzlich zu authGuard (das an der Elternroute
- * "games" sitzt und hier deshalb schon vorausgesetzt werden kann): nur mit
+ * Schuetzt die Seiten unter /games/admin ausser dem Armee-Katalog, zusaetzlich zu authGuard (das an der
+ * Elternroute "games" sitzt und hier deshalb schon vorausgesetzt werden kann): nur mit
  * der Keycloak-Realm-Rolle "Radish-Admin" (siehe AuthService.isAdmin) geht
  * es weiter, sonst zurueck zum Hub (home/) -- anders als authGuard also
  * nicht zu /login, der Nutzer ist ja bereits angemeldet, ihm fehlt nur die
@@ -35,6 +35,37 @@ export const adminGuard: CanActivateFn = () => {
   }
 
   return router.createUrlTree(['/games/home']);
+};
+
+/**
+ * @brief Schuetzt den Rahmen des Adminbereichs: "Radish-Admin" oder "Admin-Armee", sonst zurueck zum Hub.
+ *
+ * Welche Seite darin welche Rolle braucht, pruefen adminGuard und armyAdminGuard an den Kind-Routen.
+ */
+export const adminAreaGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  return inject(AuthService).canOpenAdmin() || router.createUrlTree(['/games/home']);
+};
+
+/**
+ * @brief Schuetzt den Armee-Katalog: nur mit der Rolle "Admin-Armee", "Radish-Admin" genuegt nicht (ADR 8).
+ *
+ * Durchgesetzt wird die Rolle im Backend (radish/backend/api/interfaces/armies/roles/).
+ */
+export const armyAdminGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  return inject(AuthService).isArmyAdmin() || router.createUrlTree(['/games/home']);
+};
+
+/**
+ * @brief Fuehrt von /games/admin auf die erste Seite, die der Nutzer sehen darf.
+ *
+ * Ein Guard statt redirectTo: Weiterleitungen gelten vor authGuard, und wer abgemeldet kommt, merkte sich sonst
+ * als Ziel eine Seite, die seine Rolle vielleicht nicht hergibt.
+ */
+export const adminStartGuard: CanActivateFn = () => {
+  const start = inject(AuthService).isAdmin() ? 'servers' : 'catalog';
+  return inject(Router).createUrlTree(['/games/admin', start]);
 };
 
 /**

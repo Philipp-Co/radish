@@ -5,7 +5,7 @@ from rest_framework import status
 from api.models import EntityProfile, Equipment, UnitType
 from api.tests.army_test_case import ArmyTestCase
 from api.tests.helpers import (
-    ADMIN_TOKEN,
+    ARMY_ADMIN_TOKEN,
     PLAYER_TOKEN,
     EquipmentData,
     EquipmentPayload,
@@ -18,14 +18,14 @@ from api.tests.helpers import (
 
 class EquipmentAdminTests(ArmyTestCase):
     """
-    admin_views.AdminEquipment*: Modifikatoren eines Gegenstands und wer ihn
+    catalog_views.AdminEquipment*: Modifikatoren eines Gegenstands und wer ihn
     tragen darf (unit_type_ids/profile_ids, nur aus seiner Spezies).
     """
 
     def setUp(self) -> None:
         super().setUp()
         self.admin_user = User.objects.create(username="equipment-admin")
-        authenticate(self.client, self.admin_user, ADMIN_TOKEN)
+        authenticate(self.client, self.admin_user, ARMY_ADMIN_TOKEN)
         alien_type: UnitType = UnitType.objects.create(
             species=self.aliens, name="Schwarm", movement=5, sight_range=3
         )
@@ -37,7 +37,7 @@ class EquipmentAdminTests(ArmyTestCase):
     def post(self, **overrides: Unpack[EquipmentPayload]) -> TestResponse:
         payload: EquipmentPayload = {"species_id": self.humans.id, "name": "Panzerweste", "cost": 4}
         payload.update(overrides)
-        return self.client.post("/api/admin/catalog/equipment/", payload, format="json")
+        return self.client.post("/api/armies/admin/catalog/equipment/", payload, format="json")
 
     def test_create_with_modifiers_and_restrictions(self) -> None:
         response: TestResponse = self.post(
@@ -79,7 +79,7 @@ class EquipmentAdminTests(ArmyTestCase):
 
     def test_patch_keeps_restrictions_put_replaces_them(self) -> None:
         self.medkit.profiles.set([self.leader])
-        url: str = f"/api/admin/catalog/equipment/{self.medkit.id}/"
+        url: str = f"/api/armies/admin/catalog/equipment/{self.medkit.id}/"
 
         patched: TestResponse = self.client.patch(url, {"health_modifier": 1}, format="json")
         self.assertEqual(patched.status_code, status.HTTP_200_OK, patched.data)
@@ -103,7 +103,7 @@ class EquipmentAdminTests(ArmyTestCase):
         # Gegenstaende samt Spezies und in_use, dann je eine Abfrage fuer
         # Einheitentypen und Profile.
         with self.assertNumQueries(3):
-            response: TestResponse = self.client.get("/api/admin/catalog/equipment/")
+            response: TestResponse = self.client.get("/api/armies/admin/catalog/equipment/")
 
         self.assertEqual(len(response.data["equipment"]), 3)
 

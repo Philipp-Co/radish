@@ -1,8 +1,8 @@
 """
 Hochgeladene Einheitenbilder fuer den Adminbereich (radish/frontend/src/app/
 pages/games/admin/sprites/): anlegen, aendern, loeschen, PNGs hochladen und
-ersetzen, Atlanten setzen. Nur mit der Rolle "Radish-Admin" (HasAdminRole), wie
-der Katalog in admin_views.py.
+ersetzen, Atlanten setzen. Nur mit der Rolle "Radish-Admin" (HasAdminRole); den
+Katalog, der sie nennt, pflegt "Admin-Armee" (interfaces/armies/).
 
 Ein vollstaendiges Bild erscheint ohne weiteres Zutun im Asset-Manifest des
 Clients (api/domain/sprites/publishing.py, web/interfaces/sprite_views.py) --

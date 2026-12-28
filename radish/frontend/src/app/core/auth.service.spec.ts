@@ -85,6 +85,18 @@ describe('AuthService', () => {
       expect(auth.isForumAdmin()).toBe(isForumAdmin);
     });
 
+    it.each([
+      [['Player'], false, false],
+      [['Radish-Admin'], false, true],
+      [['Admin-Armee'], true, true],
+    ])('oeffnet mit den Rollen %s den Armeekatalog: %s, den Adminbereich: %s', (roles, isArmyAdmin, canOpenAdmin) => {
+      storeTokens({ accessToken: jwt({ realm_access: { roles } }), expiresInMs: 3_600_000 });
+      const auth = create();
+
+      expect(auth.isArmyAdmin()).toBe(isArmyAdmin);
+      expect(auth.canOpenAdmin()).toBe(canOpenAdmin);
+    });
+
     it('faellt beim Namen auf preferred_username zurueck', () => {
       storeTokens({ accessToken: jwt({ preferred_username: 'test-user' }), expiresInMs: 3_600_000 });
       expect(create().displayName()).toBe('test-user');

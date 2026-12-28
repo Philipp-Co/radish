@@ -9,6 +9,7 @@ from api.interfaces.admin.views import (
     admin_views,
     admin_wanted_views,
 )
+from api.interfaces.armies.views import catalog_views
 from api.interfaces.datenschutz.views import admin_views as admin_datenschutz_views
 from api.interfaces.datenschutz.views import public_views as public_datenschutz_views
 from api.interfaces.forum.views import admin_views as admin_forum_views
@@ -23,6 +24,7 @@ from api.interfaces.player.views import army_views, client_views, lobby_views, m
 from api.interfaces.public.views import wanted_views
 from api.interfaces.servers.views import server_views
 from api.interfaces.social.views import chat_views, friend_views, ignore_views, invitation_views, search_views
+from api.models import EntityProfile, Equipment, Species, UnitType, Weapon
 
 app_name = "api"
 
@@ -70,6 +72,81 @@ urlpatterns = [
         "client/armies/<int:army_id>/",
         army_views.ArmyDetailView.as_view(),
         name="client-army-detail",
+    ),
+    path(
+        "armies/admin/catalog/species/",
+        catalog_views.AdminSpeciesListView.as_view(),
+        name="armies-admin-catalog-species-list",
+    ),
+    path(
+        "armies/admin/catalog/species/<int:pk>/",
+        catalog_views.AdminSpeciesDetailView.as_view(),
+        name="armies-admin-catalog-species-detail",
+    ),
+    path(
+        "armies/admin/catalog/species/<int:pk>/removal-impact/",
+        catalog_views.AdminRemovalImpactView.as_view(model=Species),
+        name="armies-admin-catalog-species-removal-impact",
+    ),
+    path(
+        "armies/admin/catalog/unit-types/",
+        catalog_views.AdminUnitTypeListView.as_view(),
+        name="armies-admin-catalog-unit-type-list",
+    ),
+    path(
+        "armies/admin/catalog/unit-types/<int:pk>/",
+        catalog_views.AdminUnitTypeDetailView.as_view(),
+        name="armies-admin-catalog-unit-type-detail",
+    ),
+    path(
+        "armies/admin/catalog/unit-types/<int:pk>/removal-impact/",
+        catalog_views.AdminRemovalImpactView.as_view(model=UnitType),
+        name="armies-admin-catalog-unit-type-removal-impact",
+    ),
+    path(
+        "armies/admin/catalog/profiles/",
+        catalog_views.AdminEntityProfileListView.as_view(),
+        name="armies-admin-catalog-profile-list",
+    ),
+    path(
+        "armies/admin/catalog/profiles/<int:pk>/",
+        catalog_views.AdminEntityProfileDetailView.as_view(),
+        name="armies-admin-catalog-profile-detail",
+    ),
+    path(
+        "armies/admin/catalog/profiles/<int:pk>/removal-impact/",
+        catalog_views.AdminRemovalImpactView.as_view(model=EntityProfile),
+        name="armies-admin-catalog-profile-removal-impact",
+    ),
+    path(
+        "armies/admin/catalog/weapons/",
+        catalog_views.AdminWeaponListView.as_view(),
+        name="armies-admin-catalog-weapon-list",
+    ),
+    path(
+        "armies/admin/catalog/weapons/<int:pk>/",
+        catalog_views.AdminWeaponDetailView.as_view(),
+        name="armies-admin-catalog-weapon-detail",
+    ),
+    path(
+        "armies/admin/catalog/weapons/<int:pk>/removal-impact/",
+        catalog_views.AdminRemovalImpactView.as_view(model=Weapon),
+        name="armies-admin-catalog-weapon-removal-impact",
+    ),
+    path(
+        "armies/admin/catalog/equipment/",
+        catalog_views.AdminEquipmentListView.as_view(),
+        name="armies-admin-catalog-equipment-list",
+    ),
+    path(
+        "armies/admin/catalog/equipment/<int:pk>/",
+        catalog_views.AdminEquipmentDetailView.as_view(),
+        name="armies-admin-catalog-equipment-detail",
+    ),
+    path(
+        "armies/admin/catalog/equipment/<int:pk>/removal-impact/",
+        catalog_views.AdminRemovalImpactView.as_view(model=Equipment),
+        name="armies-admin-catalog-equipment-removal-impact",
     ),
     path("forum/topics/", topic_views.TopicListView.as_view(), name="forum-topic-list"),
     path("forum/topics/<int:topic_id>/", topic_views.TopicView.as_view(), name="forum-topic"),
@@ -141,56 +218,6 @@ urlpatterns = [
         name="admin-lizenzen-detail",
     ),
     path("admin/servers/", admin_views.AdminServerListView.as_view(), name="admin-server-list"),
-    path(
-        "admin/catalog/species/",
-        admin_views.AdminSpeciesListView.as_view(),
-        name="admin-catalog-species-list",
-    ),
-    path(
-        "admin/catalog/species/<int:pk>/",
-        admin_views.AdminSpeciesDetailView.as_view(),
-        name="admin-catalog-species-detail",
-    ),
-    path(
-        "admin/catalog/unit-types/",
-        admin_views.AdminUnitTypeListView.as_view(),
-        name="admin-catalog-unit-type-list",
-    ),
-    path(
-        "admin/catalog/unit-types/<int:pk>/",
-        admin_views.AdminUnitTypeDetailView.as_view(),
-        name="admin-catalog-unit-type-detail",
-    ),
-    path(
-        "admin/catalog/profiles/",
-        admin_views.AdminEntityProfileListView.as_view(),
-        name="admin-catalog-profile-list",
-    ),
-    path(
-        "admin/catalog/profiles/<int:pk>/",
-        admin_views.AdminEntityProfileDetailView.as_view(),
-        name="admin-catalog-profile-detail",
-    ),
-    path(
-        "admin/catalog/weapons/",
-        admin_views.AdminWeaponListView.as_view(),
-        name="admin-catalog-weapon-list",
-    ),
-    path(
-        "admin/catalog/weapons/<int:pk>/",
-        admin_views.AdminWeaponDetailView.as_view(),
-        name="admin-catalog-weapon-detail",
-    ),
-    path(
-        "admin/catalog/equipment/",
-        admin_views.AdminEquipmentListView.as_view(),
-        name="admin-catalog-equipment-list",
-    ),
-    path(
-        "admin/catalog/equipment/<int:pk>/",
-        admin_views.AdminEquipmentDetailView.as_view(),
-        name="admin-catalog-equipment-detail",
-    ),
     path("admin/sprites/", admin_sprite_views.AdminSpriteListView.as_view(), name="admin-sprite-list"),
     path(
         "admin/sprites/<int:pk>/",

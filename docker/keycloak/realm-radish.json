@@ -131,6 +131,10 @@
         "description": "Verwaltet das Forum: pflegt die Topics und loescht fremde Beitraege."
       },
       {
+        "name": "Admin-Armee",
+        "description": "Pflegt den Armeekatalog: Spezies, Einheitentypen, Profile, Waffen und Ausruestung."
+      },
+      {
         "name": "default-roles-radish",
         "description": "${role_default-roles}",
         "composite": true,
@@ -237,6 +241,24 @@
       ],
       "email": "forum-admin@example.com",
       "firstName": "Forum",
+      "lastName": "Admin"
+    },
+    {
+      "username": "armee-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "armee-admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "Admin-Armee"
+      ],
+      "email": "armee-admin@example.com",
+      "firstName": "Armee",
       "lastName": "Admin"
     }
   ]

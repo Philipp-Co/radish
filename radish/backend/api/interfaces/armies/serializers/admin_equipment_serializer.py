@@ -4,7 +4,7 @@
 
 from rest_framework import serializers
 
-from api.interfaces.admin.serializers.catalog_admin_serializer import _RestrictedCatalogAdminSerializer
+from api.interfaces.armies.serializers.catalog_admin_serializer import _RestrictedCatalogAdminSerializer
 from api.models import Equipment, Species
 
 # Modifikatoren eines Gegenstands -- dieselben Felder wie in der Spieler-API

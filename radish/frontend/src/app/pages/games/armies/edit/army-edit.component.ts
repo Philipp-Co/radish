@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { finalize, forkJoin, of } from 'rxjs';
 
 import { apiErrorMessage } from '../../../../core/api-error';
 import {
@@ -22,6 +22,7 @@ import {
   unitCost,
   unitProblems,
   heavyWeaponsSummary,
+  withoutDeleted,
 } from './army-draft';
 import { UnitDetailComponent } from './unit-detail.component';
 
@@ -36,6 +37,8 @@ import { UnitDetailComponent } from './unit-detail.component';
  * Waehlt nur aus dem Katalog (api/client/catalog/) aus -- die Werte selbst
  * stehen dort. Massgeblich fuer die Regeln ist die Pruefung im Backend
  * (army_write_serializer.ArmyWriteSerializer), deren Meldung hier angezeigt wird.
+ * Scheitert das Speichern, weil inzwischen etwas aus dem Katalog geloescht wurde,
+ * verschwindet nur das aus dem Entwurf (army-draft.withoutDeleted), der Rest bleibt.
  */
 @Component({
   selector: 'app-army-edit',
@@ -402,11 +405,46 @@ export class ArmyEditComponent implements OnInit {
         this.savedSnapshot = this.snapshot();
         this.savedMessage.set('Gespeichert.');
       },
-      error: (err: HttpErrorResponse) => {
-        this.saving.set(false);
-        this.errorMessage.set(apiErrorMessage(err, 'Armee konnte nicht gespeichert werden.'));
-      },
+      error: (err: HttpErrorResponse) =>
+        this.explainFailedSave(apiErrorMessage(err, 'Armee konnte nicht gespeichert werden.')),
     });
+  }
+
+  private explainFailedSave(backendMessage: string): void {
+    this.api
+      .getCatalog()
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: ({ species }) => this.errorMessage.set(this.removeDeleted(species) ?? backendMessage),
+        error: () => this.errorMessage.set(backendMessage),
+      });
+  }
+
+  private removeDeleted(catalog: SpeciesCatalog[]): string | null {
+    const before = this.currentSpecies();
+    const after = catalog.find((species) => species.id === before?.id);
+    if (!before || !after) {
+      return before ? `Die Spezies „${before.name}“ wurde aus dem Katalog gelöscht, mit ihr alle ihre Armeen.` : null;
+    }
+    const { units, removed } = withoutDeleted(this.units, before, after);
+    if (removed.length === 0) {
+      return null;
+    }
+    this.showCleanedDraft(units, catalog);
+    return (
+      `Aus dem Katalog wurde gelöscht: ${removed.join(', ')}. ` +
+      'Deine Armee ist angepasst. Bitte prüfe sie und speichere noch einmal.'
+    );
+  }
+
+  private showCleanedDraft(units: DraftUnit[], catalog: SpeciesCatalog[]): void {
+    const unitsShifted = units.length !== this.units.length;
+    this.units = units;
+    this.catalog.set(catalog);
+    this.resetNewUnitType();
+    if (unitsShifted && this.openIndex() !== null) {
+      this.openUnit(null);
+    }
   }
 
   private buildInput(): ArmyInput {

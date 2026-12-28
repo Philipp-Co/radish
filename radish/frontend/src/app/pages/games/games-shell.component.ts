@@ -30,10 +30,10 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * (list/), "Spiel erstellen" (create/), "Spiel beitreten" (join/), "Armee"
  * (armies/, samt armies/new und armies/:id), "Community" (community/, samt
  * community/news und community/radish-sucht) und,
- * nur fuer Nutzer mit der Keycloak-Realm-Rolle "Radish-Admin", "Admin"
+ * nur fuer Nutzer mit der Keycloak-Realm-Rolle "Radish-Admin" oder "Admin-Armee", "Admin"
  * (admin/) -- siehe app.routes.ts, dort als Kind-Routen von "games"
  * eingehaengt. Der authGuard sitzt an dieser Elternroute und gilt damit
- * fuer alle Unterseiten mit; admin/ hat zusaetzlich noch adminGuard.
+ * fuer alle Unterseiten mit; admin/ hat zusaetzlich eigene Guards je Rolle.
  *
  * Ein eigenes Menue gibt es nicht: navigiert wird ueber die Kacheln im Hub
  * (siehe HomeComponent). In der Kopfleiste steht links der Logout, rechts

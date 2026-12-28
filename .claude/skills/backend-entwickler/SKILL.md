@@ -116,7 +116,7 @@ Thema erweitert, bleibt an dessen Ort.
 | `api/models/` | ein Model je Datei, Enums wie `GameStatus` | Django, sonst nichts aus `api` |
 | `api/domain/<thema>/` | Geschäftslogik: Abläufe, Regeln, Transaktionen, Aufrufe an andere Dienste | `api.models`, Django-ORM; **kein** DRF, kein `django.http` |
 | `api/interfaces/<bereich>/` | `views/`, `serializers/`, `roles/` je Bereich | `api.domain`, `api.models`, `api.interfaces.auth`; **nie** einen anderen Bereich |
-| `api/interfaces/<modul>/` | `views/`, `serializers/` eines Subsystems (`social`, `notifications`, `news`, `impressum`, `datenschutz`, `lizenzen`, `forum`, alle neuen) | `api.domain`, `api.models`, `api.interfaces.auth`, aus einem Bereich nur Rolle und `request_player`; kein Bereich importiert das Modul. Ein unabhängiges Modul darf weniger, siehe Architekturtests |
+| `api/interfaces/<modul>/` | `views/`, `serializers/` eines Subsystems (`social`, `notifications`, `news`, `impressum`, `datenschutz`, `lizenzen`, `forum`, `armies`, alle neuen) | `api.domain`, `api.models`, `api.interfaces.auth`, aus einem Bereich nur Rolle und `request_player`; kein Bereich importiert das Modul. Ein unabhängiges Modul darf weniger, siehe Architekturtests |
 | `api/interfaces/auth/` | Token prüfen (HTTP und WebSocket), Realm-Rolle und Client (`azp`) prüfen | keinen Bereich |
 | `web/` | Frontend, `/config.json`, Wasm-Client und Asset-Manifest ausliefern | `api.domain`, nie `api.interfaces` |
 
@@ -130,7 +130,7 @@ Vorgabe, nicht Teil der Arbeit (siehe „Architekturtests: einhalten, nicht anfa
 - **Rolle an jeder View:** `permission_classes = [IsAuthenticated, Has…Role]` des eigenen
   Bereichs. `api/tests/architecture/<subsystem>/test_permissions.py` prüft das je URL-Bereich
   (`/api/client/`, `/api/admin/`, `/api/servers/`; ein Subsystem mit eigener Admin-Rolle hat eigene, ADR 8:
-  `/api/forum/` und `/api/forum/admin/`). Die URL neuer Endpunkte gehört in einen dieser
+  `/api/forum/`, `/api/forum/admin/` und `/api/armies/admin/`). Die URL neuer Endpunkte gehört in einen dieser
   Bereiche oder, wenn der Plan Lesen ohne Anmeldung vorsieht, nach `/api/public/` (ADR 4,
   ohne Rolle); einen neuen URL-Bereich legst du nicht an.
 - **Rolle und Client gehören zusammen** (ADR 2): Jede Rollenklasse prüft über
@@ -375,6 +375,7 @@ Import in der Meldung.
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 | `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst und `domain.errors`, `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
 | nur `api.models` und `interfaces.urls` importieren `forum` | dieselbe Grenze von der anderen Seite |
+| `interfaces.armies` importiert weder `admin` noch `player` noch `servers` | die Pflege des Armeekatalogs hat eine eigene Rolle (ADR 8) und hängt an keinem dieser Bereiche |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
 | außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |
 | `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain |

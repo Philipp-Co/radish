@@ -1,7 +1,7 @@
 # Rollen und Berechtigungen
 
 Welche Rollen es gibt, wofür ihre Inhaber verantwortlich sind und wer sie vergibt. Beschrieben ist nur das
-Fachliche. Bisher ist das Forum erfasst; weitere Bereiche kommen dazu, wenn sie bearbeitet werden.
+Fachliche. Bisher sind das Forum und der Armeekatalog erfasst; weitere Bereiche kommen dazu, wenn sie bearbeitet werden.
 
 ## Forum
 
@@ -55,3 +55,44 @@ Fachliche. Bisher ist das Forum erfasst; weitere Bereiche kommen dazu, wenn sie 
 | `Admin-Forum` | vergibt und entzieht die Person, die die Benutzerkonten verwaltet; niemand erhält sie von selbst |
 
 Wer `Admin-Forum` hat, kann die Rolle nicht weitergeben.
+
+## Armeekatalog
+
+Der Katalog enthält Spezies, Einheitentypen mit ihren Profilen, Waffen und Ausrüstung. Aus ihm stellen Spieler ihre
+Armeen zusammen.
+
+### Rollen
+
+| Rolle | Wer das ist | Verantwortung |
+|---|---|---|
+| `Player` | jede Person mit einem Benutzerkonto | stellt eigene Armeen zusammen |
+| `Admin-Armee` | eine Person, die den Armeekatalog betreut | pflegt, was es im Spiel an Einheiten, Waffen und Ausrüstung gibt |
+
+- `Admin-Armee` gilt nur für den Armeekatalog. Die Rolle berechtigt weder zum Spielen noch zu anderen Verwaltungsaufgaben.
+- `Radish-Admin` verwaltet das Spiel, nicht den Armeekatalog, und kann ihn ohne `Admin-Armee` auch nicht einsehen. Wer
+  beides tun soll, bekommt beide Rollen.
+- Bilder der Einheiten lädt `Radish-Admin` hoch. `Admin-Armee` wählt für einen Einheitentyp unter den vorhandenen.
+
+### Berechtigungen
+
+| Was | `Player` | `Admin-Armee` | `Radish-Admin` |
+|---|---|---|---|
+| Katalog im Armee-Editor lesen | ja | nein | nein |
+| Einträge ansehen, anlegen, bearbeiten | nein | ja | nein |
+| Einträge löschen | nein | ja, auch wenn Armeen sie benutzen | nein |
+| Bilder der Einheiten hochladen und bearbeiten | nein | nein | ja |
+
+- Löschen ist endgültig und wirkt auf die Armeen aller Spieler: Eine Waffe oder Ausrüstung verschwindet aus ihnen, mit einem
+  Profil verschwinden seine Entitäten, mit einem Einheitentyp seine Einheiten.
+- Mit einer Spezies verschwinden alle ihre Armeen und alles, was im Katalog zu ihr gehört.
+- Wer den Katalog pflegt, löscht nichts, was in einer Armee steckt, mit der gerade gespielt wird. Eine Spezies lässt sich
+  so lange auch technisch nicht löschen.
+- Eine Armee, der dadurch etwas fehlt, darf weiter antreten, solange sie noch eine Einheit hat.
+
+### Zuweisung
+
+| Rolle | Wer vergibt und entzieht sie |
+|---|---|
+| `Admin-Armee` | vergibt und entzieht die Person, die die Benutzerkonten verwaltet; niemand erhält sie von selbst |
+
+Wer `Admin-Armee` hat, kann die Rolle nicht weitergeben.

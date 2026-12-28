@@ -23,8 +23,8 @@ from api.models.game import POINTS_LIMIT_CHOICES, Game
 # traegt selbst keine Werte.
 #
 # Katalogeintraege sind per PROTECT gegen das Loeschen geschuetzt, solange
-# eine Armee sie noch verwendet -- sonst verschwaenden beim Aufraeumen des
-# Katalogs still Einheiten aus den Armeen der Spieler.
+# eine Armee sie noch verwendet: geloescht werden sie nur ueber
+# domain/armies/catalog_removal.py, das sie vorher aus den Armeen nimmt.
 # ---------------------------------------------------------------------------
 
 # Kosten: Entitaet (ueber ihr Profil), Waffe und Ausruestung haben je einen

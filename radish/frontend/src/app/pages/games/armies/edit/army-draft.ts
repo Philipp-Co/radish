@@ -192,6 +192,84 @@ export function heavyWeaponsSummary(species: SpeciesCatalog, unit: DraftUnit): s
   return parts.length > 0 ? parts.join(' · ') : '–';
 }
 
+/** @brief Einheiten ohne das, was es im Katalog nicht mehr gibt, und die Namen davon. */
+export interface CleanedDraft {
+  units: DraftUnit[];
+  /** Was im Entwurf stand und geloescht ist; leer, wenn nichts fehlt. */
+  removed: string[];
+}
+
+interface NamedEntry {
+  id: number;
+  name: string;
+}
+
+/**
+ * @brief Nimmt aus dem Entwurf, was seit dem Laden aus dem Katalog geloescht wurde.
+ *
+ * Mit denselben Folgen wie im Backend (api/domain/armies/catalog_removal.py): Waffen und Ausruestung
+ * hinterlassen einen leeren Slot, mit einem Profil verschwinden seine Entitaeten, mit einem Einheitentyp
+ * seine Einheiten; eine Einheit ohne Entitaeten verschwindet auch.
+ *
+ * @param units Die Einheiten des Entwurfs; werden nicht veraendert.
+ * @param before Die Spezies, wie der Entwurf sie kennt.
+ * @param after Dieselbe Spezies, frisch geladen.
+ * @return Die uebrigen Einheiten und die Namen des Geloeschten, soweit der Entwurf es benutzte.
+ */
+export function withoutDeleted(units: DraftUnit[], before: SpeciesCatalog, after: SpeciesCatalog): CleanedDraft {
+  const types = deletedEntries(before.unit_types, after.unit_types);
+  const remainingTypes = before.unit_types.filter((type) => !types.includes(type));
+  const profiles = deletedEntries(profilesOf(remainingTypes), profilesOf(after.unit_types));
+  const weapons = deletedEntries(before.weapons, after.weapons);
+  const equipment = deletedEntries(before.equipment, after.equipment);
+  const entities = units.flatMap((unit) => unit.entities);
+
+  return {
+    units: units
+      .filter((unit) => !hasId(types, unit.unitTypeId))
+      .map((unit) => ({
+        ...unit,
+        entities: unit.entities
+          .filter((entity) => !hasId(profiles, entity.profileId))
+          .map((entity) => withEmptiedSlots(entity, weapons, equipment)),
+      }))
+      .filter((unit) => unit.entities.length > 0),
+    removed: [
+      ...usedNames(types, units.map((unit) => unit.unitTypeId)),
+      ...usedNames(profiles, entities.map((entity) => entity.profileId)),
+      ...usedNames(weapons, entities.flatMap(allWeaponIds)),
+      ...usedNames(equipment, entities.flatMap((entity) => entity.equipmentIds)),
+    ],
+  };
+}
+
+function profilesOf(types: UnitType[]): EntityProfile[] {
+  return types.flatMap((type) => type.profiles);
+}
+
+function deletedEntries<T extends NamedEntry>(before: T[], after: T[]): T[] {
+  return before.filter((entry) => !hasId(after, entry.id));
+}
+
+function hasId(entries: NamedEntry[], id: number | null): boolean {
+  return entries.some((entry) => entry.id === id);
+}
+
+function usedNames(entries: NamedEntry[], usedIds: (number | null)[]): string[] {
+  return entries.filter((entry) => usedIds.includes(entry.id)).map((entry) => entry.name);
+}
+
+function withEmptiedSlots(entity: DraftEntity, weapons: NamedEntry[], equipment: NamedEntry[]): DraftEntity {
+  const emptied = (ids: (number | null)[], deleted: NamedEntry[]) => ids.map((id) => (hasId(deleted, id) ? null : id));
+  return {
+    ...entity,
+    weaponIds: emptied(entity.weaponIds, weapons),
+    heavyWeaponIds: emptied(entity.heavyWeaponIds, weapons),
+    superHeavyWeaponIds: emptied(entity.superHeavyWeaponIds, weapons),
+    equipmentIds: emptied(entity.equipmentIds, equipment),
+  };
+}
+
 /** Zusammensetzung in Kurzform, z.B. "1× Anführer · 5× Soldat". */
 export function composition(type: UnitType, unit: DraftUnit): string {
   return type.profiles

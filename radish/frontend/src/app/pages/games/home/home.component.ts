@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService, GameDetail } from '../../../core/api.service';
@@ -18,7 +18,7 @@ import { NewestThreadsComponent } from './newest-threads.component';
  * Darunter die neuesten News, die Kacheln und, nur mit Zugang zum Forum, die
  * neuesten Threads. Die Kacheln sind die einzige Navigation zwischen den
  * Bereichen (GamesShellComponent hat kein Menue): "Spielen" (PlayComponent),
- * "Community" und, nur mit der Rolle "Radish-Admin", "Admin".
+ * "Community" und, nur mit der Rolle "Radish-Admin" oder "Admin-Armee", "Admin".
  */
 @Component({
   selector: 'app-home',
@@ -79,10 +79,10 @@ import { NewestThreadsComponent } from './newest-threads.component';
           <strong>Community</strong>
           <span class="muted">Neues rund um radish und wie man mitmachen kann.</span>
         </a>
-        @if (auth.isAdmin()) {
+        @if (auth.canOpenAdmin()) {
           <a class="card tile" routerLink="/games/admin">
             <strong>Admin</strong>
-            <span class="muted">Game-Server, Katalog und Gelände pflegen.</span>
+            <span class="muted">{{ adminTasks() }}</span>
           </a>
         }
       </nav>
@@ -156,6 +156,15 @@ export class HomeComponent implements OnInit {
   protected readonly auth = inject(AuthService);
 
   readonly game = signal<GameDetail | null>(null);
+
+  protected readonly adminTasks = computed(() =>
+    [
+      this.auth.isAdmin() ? 'Game-Server, Karten und Gelände pflegen.' : '',
+      this.auth.isArmyAdmin() ? 'Den Armeekatalog pflegen.' : '',
+    ]
+      .join(' ')
+      .trim(),
+  );
 
   ngOnInit(): void {
     // Schlaegt die Abfrage fehl, bleibt der Hinweis einfach weg -- die

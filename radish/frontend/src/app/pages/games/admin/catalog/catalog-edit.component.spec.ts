@@ -17,7 +17,12 @@ const slugga = adminWeapon({ id: 3, name: 'Wumme', species_id: 2, species_name: 
 
 describe('CatalogEditComponent', () => {
   let api: Record<
-    'listCatalogEntries' | 'getCatalogEntry' | 'updateCatalogEntry' | 'patchCatalogEntry' | 'deleteCatalogEntry',
+    | 'listCatalogEntries'
+    | 'getCatalogEntry'
+    | 'updateCatalogEntry'
+    | 'patchCatalogEntry'
+    | 'getRemovalImpact'
+    | 'deleteCatalogEntry',
     ReturnType<typeof vi.fn>
   >;
   let harness: RouterTestingHarness;
@@ -81,6 +86,7 @@ describe('CatalogEditComponent', () => {
       ),
       updateCatalogEntry: vi.fn((_r: string, id: number, entry: object) => of({ ...weapons[id], ...entry })),
       patchCatalogEntry: vi.fn((_r: string, id: number, fields: object) => of({ ...weapons[id], ...fields })),
+      getRemovalImpact: vi.fn(() => of({ armies: 0, players: 0, games: 0, opened_entries: [] })),
       deleteCatalogEntry: vi.fn(() => of(undefined)),
     };
   });
@@ -187,9 +193,31 @@ describe('CatalogEditComponent', () => {
       expect(el.querySelector('.success')?.textContent).toBe('Wer „Gewehr“ tragen darf, ist gespeichert.');
     });
 
-    it('sperrt das Loeschen verwendeter Eintraege', async () => {
+    it('nennt vor dem Loeschen die Folgen und loescht ohne Zustimmung nichts', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(false);
+      api.getRemovalImpact.mockReturnValue(of({ armies: 12, players: 7, games: 0, opened_entries: [] }));
       const el = await open(`/${BASE}/weapons/edit?id=2`);
-      expect(button(el, 'Löschen').disabled).toBe(true);
+
+      button(el, 'Löschen').click();
+      await stable();
+
+      expect(api.getRemovalImpact).toHaveBeenCalledWith('weapons', 2);
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Aus 12 Armeen von 7 Spielern'));
+      expect(api.deleteCatalogEntry).not.toHaveBeenCalled();
+      expect(button(el, 'Löschen').disabled).toBe(false);
+    });
+
+    it('loescht nichts, wenn sich die Folgen nicht laden lassen', async () => {
+      vi.spyOn(window, 'confirm');
+      api.getRemovalImpact.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const el = await open(`/${BASE}/weapons/edit?id=1`);
+
+      button(el, 'Löschen').click();
+      await stable();
+
+      expect(window.confirm).not.toHaveBeenCalled();
+      expect(api.deleteCatalogEntry).not.toHaveBeenCalled();
+      expect(el.querySelector('app-catalog-entry-form .error')?.textContent).toBe('Löschen fehlgeschlagen.');
     });
 
     it('loescht nach Rueckfrage, nimmt den Eintrag aus der Liste und schliesst ihn', async () => {
@@ -199,7 +227,7 @@ describe('CatalogEditComponent', () => {
       button(el, 'Löschen').click();
       await stable();
 
-      expect(window.confirm).toHaveBeenCalledWith('Waffe „Gewehr“ wirklich löschen?');
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Waffe „Gewehr“ wirklich löschen?'));
       expect(api.deleteCatalogEntry).toHaveBeenCalledWith('weapons', 1);
       expect(results(el)).toEqual(['Kanone', 'Wumme']);
       expect(url()).toBe(`/${BASE}/weapons/edit`);

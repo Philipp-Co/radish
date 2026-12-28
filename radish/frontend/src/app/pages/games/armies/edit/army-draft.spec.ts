@@ -18,6 +18,7 @@ import {
   unitProblems,
   weaponStatCells,
   weaponStats,
+  withoutDeleted,
 } from './army-draft';
 
 describe('army-draft', () => {
@@ -272,6 +273,59 @@ describe('army-draft', () => {
       const cells = weaponStatCells(weapon({ max_range: 24 }), [equipment({ weapon_range_modifier: 6 })]);
       expect(cells.find((cell) => cell.short === 'RW')).toMatchObject({ value: '30', delta: 6 });
       expect(cells.find((cell) => cell.short === 'S')).toMatchObject({ delta: 0 });
+    });
+  });
+
+  describe('withoutDeleted', () => {
+    const leader = profile({ id: 1, name: 'Anfuehrer', weapon_slots: 1, heavy_weapon_slots: 1 });
+    const soldier = profile({ id: 2, name: 'Soldat', weapon_slots: 1 });
+    const driver = profile({ id: 3, name: 'Fahrer' });
+    const squad = unitType({ id: 100, name: 'Trupp', profiles: [leader, soldier] });
+    const truck = unitType({ id: 101, name: 'Laster', profiles: [driver] });
+    const rifle = weapon({ id: 1000, name: 'Gewehr' });
+    const cannon = weapon({ id: 1001, name: 'Kanone', weapon_class: 'heavy' });
+    const unusedWeapon = weapon({ id: 1002, name: 'Bogen' });
+    const helmet = equipment({ id: 1000, name: 'Helm' });
+    const before = species({
+      unit_types: [squad, truck],
+      weapons: [rifle, cannon, unusedWeapon],
+      equipment: [helmet],
+    });
+    const armed = (entry: typeof leader) => ({ ...emptyEntity(entry), weaponIds: [1000], equipmentIds: [1000] });
+    const draft = (): DraftUnit[] => [
+      { unitTypeId: 100, entities: [{ ...armed(leader), heavyWeaponIds: [1001] }, armed(soldier)] },
+      { unitTypeId: 101, entities: [emptyEntity(driver)] },
+    ];
+
+    it('laesst alles stehen, wenn nichts fehlt, was der Entwurf benutzt', () => {
+      const after = { ...before, weapons: [rifle, cannon] };
+      expect(withoutDeleted(draft(), before, after)).toEqual({ units: draft(), removed: [] });
+    });
+
+    it('leert die Slots geloeschter Waffen und Ausruestung, auch bei gleicher Id', () => {
+      const { units, removed } = withoutDeleted(draft(), before, { ...before, weapons: [rifle], equipment: [] });
+
+      expect(removed).toEqual(['Kanone', 'Helm']);
+      expect(units[0].entities[0]).toMatchObject({ weaponIds: [1000], heavyWeaponIds: [null], equipmentIds: [null] });
+      expect(units).toHaveLength(2);
+    });
+
+    it('nimmt mit einem Profil seine Entitaeten und eine dann leere Einheit', () => {
+      const after = {
+        ...before,
+        unit_types: [{ ...squad, profiles: [soldier] }, { ...truck, profiles: [] }],
+      };
+      const { units, removed } = withoutDeleted(draft(), before, after);
+
+      expect(removed).toEqual(['Anfuehrer', 'Fahrer']);
+      expect(units.map((unit) => unit.entities.map((entity) => entity.profileId))).toEqual([[2]]);
+    });
+
+    it('nimmt mit einem Einheitentyp seine Einheiten und nennt nur den Typ', () => {
+      const { units, removed } = withoutDeleted(draft(), before, { ...before, unit_types: [truck] });
+
+      expect(removed).toEqual(['Trupp']);
+      expect(units.map((unit) => unit.unitTypeId)).toEqual([101]);
     });
   });
 });

@@ -4,7 +4,7 @@
 
 from rest_framework import serializers
 
-from api.interfaces.admin.serializers.catalog_admin_serializer import (
+from api.interfaces.armies.serializers.catalog_admin_serializer import (
     _current_or_new,
     _RestrictedCatalogAdminSerializer,
     _value,

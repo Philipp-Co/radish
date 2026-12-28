@@ -5,7 +5,7 @@
 from django.db.models import QuerySet
 from rest_framework import serializers
 
-from api.interfaces.admin.serializers.catalog_admin_serializer import _CatalogAdminSerializer, _current_or_new, _value
+from api.interfaces.armies.serializers.catalog_admin_serializer import _CatalogAdminSerializer, _current_or_new, _value
 from api.models import MAX_WEAPONS_PER_ENTITY, EntityProfile, UnitType
 
 

@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, catchError, of, switchMap } from 'rxjs';
+import { Subject, catchError, filter, finalize, of, switchMap } from 'rxjs';
 
 import { apiErrorMessage } from '../../../../core/api-error';
 import {
@@ -23,6 +23,7 @@ import { CatalogDraft, CatalogEntryFormComponent } from './catalog-entry-form.co
 import { CATALOG_BASE, CatalogPageHeaderComponent } from './catalog-shell.component';
 import { CarrierRestrictionsComponent, RestrictedEntry } from './carrier-restrictions.component';
 import { ProfileOverviewComponent } from './profile-overview.component';
+import { removalQuestion } from './removal-question';
 import { SpriteImagesComponent } from './sprite-images.component';
 
 /**
@@ -143,7 +144,6 @@ import { SpriteImagesComponent } from './sprite-images.component';
         <app-catalog-entry-form
           [fields]="formFields"
           [value]="entry"
-          [inUse]="entry.in_use ?? false"
           [busy]="saving()"
           [error]="errorMessage()"
           (save)="save(entry, $event)"
@@ -462,24 +462,27 @@ export class CatalogEditComponent implements OnInit {
     });
   }
 
+  /** @brief Loescht einen Eintrag, nachdem der Admin die Folgen gesehen und zugestimmt hat. */
   remove(entry: CatalogEntry): void {
-    if (!confirm(`${this.model.singular} „${entry.name}“ wirklich löschen?`)) {
-      return;
-    }
     this.saving.set(true);
     this.errorMessage.set(null);
-    this.api.deleteCatalogEntry(this.model.resource, entry.id).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.results.update((list) => list?.filter((other) => other.id !== entry.id) ?? null);
-        this.message.set(`„${entry.name}“ gelöscht.`);
-        void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
-      },
-      error: (err: HttpErrorResponse) => {
-        this.saving.set(false);
-        this.errorMessage.set(apiErrorMessage(err, 'Löschen fehlgeschlagen.'));
-      },
-    });
+    this.api
+      .getRemovalImpact(this.model.resource, entry.id)
+      .pipe(
+        filter((impact) => confirm(removalQuestion(this.model, entry.name, impact))),
+        switchMap(() => this.api.deleteCatalogEntry(this.model.resource, entry.id)),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: () => this.closeRemoved(entry),
+        error: (err: HttpErrorResponse) => this.errorMessage.set(apiErrorMessage(err, 'Löschen fehlgeschlagen.')),
+      });
+  }
+
+  private closeRemoved(entry: CatalogEntry): void {
+    this.results.update((list) => list?.filter((other) => other.id !== entry.id) ?? null);
+    this.message.set(`„${entry.name}“ gelöscht.`);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {} });
   }
 
   private load(id: number): void {
