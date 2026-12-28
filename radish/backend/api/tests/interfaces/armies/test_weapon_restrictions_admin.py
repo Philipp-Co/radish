@@ -5,7 +5,7 @@ from rest_framework import status
 from api.models import EntityProfile, UnitType
 from api.tests.army_test_case import ArmyTestCase
 from api.tests.helpers import (
-    ADMIN_TOKEN,
+    ARMY_ADMIN_TOKEN,
     PLAYER_TOKEN,
     SpeciesCatalogData,
     TestResponse,
@@ -18,14 +18,14 @@ from api.tests.helpers import (
 
 class WeaponRestrictionsAdminTests(ArmyTestCase):
     """
-    admin_views.AdminWeapon*: wer eine Waffe tragen darf (unit_type_ids/
+    catalog_views.AdminWeapon*: wer eine Waffe tragen darf (unit_type_ids/
     profile_ids, nur aus ihrer Spezies) -- dieselbe Regel wie bei Ausruestung.
     """
 
     def setUp(self) -> None:
         super().setUp()
         self.admin_user = User.objects.create(username="weapon-admin")
-        authenticate(self.client, self.admin_user, ADMIN_TOKEN)
+        authenticate(self.client, self.admin_user, ARMY_ADMIN_TOKEN)
 
     def post(self, **overrides: Unpack[WeaponPayload]) -> TestResponse:
         payload: WeaponPayload = {
@@ -33,7 +33,7 @@ class WeaponRestrictionsAdminTests(ArmyTestCase):
             "max_range": 12, "armor_penetration": 0, "cost": 1,
         }
         payload.update(overrides)
-        return self.client.post("/api/admin/catalog/weapons/", payload, format="json")
+        return self.client.post("/api/armies/admin/catalog/weapons/", payload, format="json")
 
     def test_create_with_restrictions(self) -> None:
         response: TestResponse = self.post(unit_type_ids=[self.scout_team.id], profile_ids=[self.leader.id])
@@ -65,7 +65,7 @@ class WeaponRestrictionsAdminTests(ArmyTestCase):
         self.assertIn("Drohne", str(response.data))
 
     def test_patch_restrictions_of_used_weapon(self) -> None:
-        url: str = f"/api/admin/catalog/weapons/{self.cannon.id}/"
+        url: str = f"/api/armies/admin/catalog/weapons/{self.cannon.id}/"
 
         response: TestResponse = self.client.patch(url, {"profile_ids": [self.leader.id]}, format="json")
 
@@ -80,7 +80,7 @@ class WeaponRestrictionsAdminTests(ArmyTestCase):
         # Waffen samt Spezies und in_use, dann je eine Abfrage fuer
         # Einheitentypen und Profile.
         with self.assertNumQueries(3):
-            response: TestResponse = self.client.get("/api/admin/catalog/weapons/")
+            response: TestResponse = self.client.get("/api/armies/admin/catalog/weapons/")
 
         self.assertEqual(len(response.data["weapons"]), 5)
 

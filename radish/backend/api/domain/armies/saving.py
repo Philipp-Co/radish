@@ -4,7 +4,7 @@ Stand -- beim Ersetzen werden die Einheiten deshalb neu angelegt statt einzeln
 abgeglichen. Die Regeln (rules.check_army) prueft vorher die Schnittstelle.
 """
 
-from django.db import transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models.deletion import ProtectedError
 
 from api.domain.armies.draft import ENTITY_WEAPON_CLASSES, ArmyDraft, EntityDraft, UnitDraft, WeaponKey
@@ -13,18 +13,40 @@ from api.models import Army, Player, Unit, UnitEntity, UnitEntityEquipment, Unit
 
 
 def create_army(player: Player, draft: ArmyDraft) -> Army:
-    """Legt die Armee samt Einheiten fuer den Spieler an."""
+    """Legt die Armee samt Einheiten fuer den Spieler an.
+
+    Args:
+        player: Der Besitzer.
+        draft: Der Stand aus dem Editor, schon gegen den Katalog geprueft.
+
+    Returns:
+        Die neue Armee.
+
+    Raises:
+        Conflict: Ein Katalogeintrag daraus wurde seit der Pruefung geloescht.
+    """
     with transaction.atomic():
         army: Army = Army.objects.create(player=player, name=draft["name"], species=draft["species"])
         _create_units(army, draft["units"])
+        _check_catalog_unchanged()
     return army
 
 
 def replace_army(army: Army, draft: ArmyDraft) -> Army:
-    """
-    Ersetzt Namen, Spezies und alle Einheiten. Steckt die Armee in einem
-    Spiel, darf sie nicht geaendert werden -- das prueft vorher
-    usage.army_for_change, das sie dafuer sperrt.
+    """Ersetzt Namen, Spezies und alle Einheiten.
+
+    Steckt die Armee in einem Spiel, darf sie nicht geaendert werden -- das
+    prueft vorher usage.army_for_change, das sie dafuer sperrt.
+
+    Args:
+        army: Die gesperrte Armee; wird geaendert.
+        draft: Der Stand aus dem Editor, schon gegen den Katalog geprueft.
+
+    Returns:
+        Dieselbe Armee.
+
+    Raises:
+        Conflict: Ein Katalogeintrag daraus wurde seit der Pruefung geloescht.
     """
     with transaction.atomic():
         army.name = draft["name"]
@@ -32,6 +54,7 @@ def replace_army(army: Army, draft: ArmyDraft) -> Army:
         army.save(update_fields=["name", "species"])
         army.units.all().delete()
         _create_units(army, draft["units"])
+        _check_catalog_unchanged()
     return army
 
 
@@ -45,6 +68,16 @@ def delete_army(army: Army) -> None:
         army.delete()
     except ProtectedError as exc:
         raise Conflict("Die Armee wird in einem Spiel verwendet.") from exc
+
+
+def _check_catalog_unchanged() -> None:
+    # Postgres prueft Djangos Fremdschluessel sonst erst beim Commit, und der
+    # liegt beim Ersetzen in der View. Loescht gerade jemand einen Eintrag,
+    # wartet die Pruefung auf ihn.
+    try:
+        connection.check_constraints()
+    except IntegrityError as exc:
+        raise Conflict("Der Katalog hat sich gerade geändert. Bitte lade die Seite neu.") from exc
 
 
 def _create_units(army: Army, units: list[UnitDraft]) -> None:

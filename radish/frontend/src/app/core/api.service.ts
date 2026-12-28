@@ -462,12 +462,13 @@ export interface ArmyDetail extends ArmyInput {
 }
 
 /**
- * Katalog-Pflege fuer Admins unter api/admin/catalog/ (siehe radish/backend/
- * api/interfaces/admin/views/admin_views.py). in_use: der Eintrag steckt in mindestens einer Armee
- * -- dann sind seine Strukturfelder (Slots, Anzahlgrenzen, schwer) gesperrt
- * und er laesst sich nicht loeschen.
+ * Katalog-Pflege mit der Rolle "Admin-Armee" unter api/armies/admin/catalog/ (siehe radish/backend/
+ * api/interfaces/armies/views/catalog_views.py). in_use: der Eintrag steckt in mindestens einer Armee
+ * -- aendern und loeschen laesst er sich trotzdem, getRemovalImpact nennt vorher die Folgen.
  */
 export type CatalogResource = 'species' | 'unit-types' | 'profiles' | 'weapons' | 'equipment';
+
+const CATALOG_URL = '/api/armies/admin/catalog';
 
 const CATALOG_LIST_KEYS: Record<CatalogResource, string> = {
   species: 'species',
@@ -605,6 +606,19 @@ export interface AdminMapInput {
 export interface AdminMap extends AdminMapInput {
   width: number;
   height: number;
+}
+
+/**
+ * @brief Was das Loeschen eines Katalogeintrags bewirkt (AdminRemovalImpactView in
+ * radish/backend/api/interfaces/armies/views/catalog_views.py).
+ */
+export interface RemovalImpact {
+  armies: number;
+  players: number;
+  /** Spiele, in der Lobby oder laufend, mit einer der betroffenen Armeen. */
+  games: number;
+  /** Namen von Waffen und Ausruestung, die danach jede Einheit der Spezies tragen darf. */
+  opened_entries: string[];
 }
 
 /** Filter fuer listCatalogEntries; search sucht im Namen (ohne Gross-/Kleinschreibung). */
@@ -1359,29 +1373,48 @@ export class ApiService {
       }
     }
     return this.http
-      .get<Record<string, T[]>>(`/api/admin/catalog/${resource}/`, { params })
+      .get<Record<string, T[]>>(`${CATALOG_URL}/${resource}/`, { params })
       .pipe(map((response) => response[CATALOG_LIST_KEYS[resource]]));
   }
 
   getCatalogEntry<T>(resource: CatalogResource, id: number): Observable<T> {
-    return this.http.get<T>(`/api/admin/catalog/${resource}/${id}/`);
+    return this.http.get<T>(`${CATALOG_URL}/${resource}/${id}/`);
   }
 
   createCatalogEntry<T>(resource: CatalogResource, entry: object): Observable<T> {
-    return this.http.post<T>(`/api/admin/catalog/${resource}/`, entry);
+    return this.http.post<T>(`${CATALOG_URL}/${resource}/`, entry);
   }
 
   updateCatalogEntry<T>(resource: CatalogResource, id: number, entry: object): Observable<T> {
-    return this.http.put<T>(`/api/admin/catalog/${resource}/${id}/`, entry);
+    return this.http.put<T>(`${CATALOG_URL}/${resource}/${id}/`, entry);
   }
 
   /** Aendert nur die genannten Felder (PATCH), etwa das Bild eines Einheitentyps. */
   patchCatalogEntry<T>(resource: CatalogResource, id: number, fields: object): Observable<T> {
-    return this.http.patch<T>(`/api/admin/catalog/${resource}/${id}/`, fields);
+    return this.http.patch<T>(`${CATALOG_URL}/${resource}/${id}/`, fields);
   }
 
+  /**
+   * @brief Sagt vorher, was deleteCatalogEntry bewirkt.
+   *
+   * @param resource Die Art des Eintrags.
+   * @param id Die Id des Eintrags.
+   * @return Der Stand von jetzt; 404, wenn es den Eintrag nicht mehr gibt.
+   */
+  getRemovalImpact(resource: CatalogResource, id: number): Observable<RemovalImpact> {
+    return this.http.get<RemovalImpact>(`${CATALOG_URL}/${resource}/${id}/removal-impact/`);
+  }
+
+  /**
+   * @brief Loescht einen Katalogeintrag samt allem, was in Armeen auf ihn verweist.
+   *
+   * @param resource Die Art des Eintrags.
+   * @param id Die Id des Eintrags.
+   * @return Nichts; 409, wenn eine Armee der Spezies in einem Spiel steckt oder jemand gerade eine Armee
+   *         mit dem Eintrag gespeichert hat.
+   */
   deleteCatalogEntry(resource: CatalogResource, id: number): Observable<void> {
-    return this.http.delete<void>(`/api/admin/catalog/${resource}/${id}/`);
+    return this.http.delete<void>(`${CATALOG_URL}/${resource}/${id}/`);
   }
 
   /** Alle Tile-Typen mit ihren Werten, in der Reihenfolge des Spiels. */

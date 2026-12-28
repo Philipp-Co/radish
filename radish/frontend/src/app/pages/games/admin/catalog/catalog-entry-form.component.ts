@@ -102,14 +102,11 @@ export interface CatalogField {
     }
 
     <div class="actions">
-      @if (inUse) {
-        <span class="muted hint">In Armeen verwendet: nicht löschbar.</span>
-      }
       <button [class.secondary]="!isNew" [disabled]="busy" (click)="submit()">
         {{ isNew ? 'Anlegen' : 'Speichern' }}
       </button>
       @if (!isNew) {
-        <button class="secondary danger" [disabled]="busy || inUse" (click)="remove.emit()">
+        <button class="secondary danger" [disabled]="busy" (click)="remove.emit()">
           Löschen
         </button>
       }
@@ -183,10 +180,6 @@ export interface CatalogField {
         gap: 0.5rem;
         margin-top: 0.5rem;
       }
-      .actions .hint {
-        flex: 1;
-        font-size: 0.8rem;
-      }
       .danger {
         color: var(--danger, #d97a7a);
       }
@@ -202,7 +195,6 @@ export class CatalogEntryFormComponent implements OnChanges {
 
   @Input({ required: true }) fields: CatalogField[] = [];
   @Input({ required: true }) value: object = {};
-  @Input() inUse = false;
   @Input() isNew = false;
   @Input() busy = false;
   @Input() error: string | null = null;

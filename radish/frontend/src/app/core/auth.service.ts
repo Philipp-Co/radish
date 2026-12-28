@@ -176,6 +176,12 @@ export class AuthService {
   /** @brief Ob der angemeldete Nutzer ins Forum darf: "Player" oder "Admin-Forum"; "radish-admin" hat keine davon. */
   readonly canUseForum = computed(() => this.isPlayer() || this.isForumAdmin());
 
+  /** @brief Ob der angemeldete Nutzer den Armeekatalog pflegt (Keycloak-Realm-Rolle "Admin-Armee"). */
+  readonly isArmyAdmin = computed(() => this.roles().includes('Admin-Armee'));
+
+  /** @brief Ob es fuer den angemeldeten Nutzer im Adminbereich etwas gibt: "Radish-Admin" oder "Admin-Armee". */
+  readonly canOpenAdmin = computed(() => this.isAdmin() || this.isArmyAdmin());
+
   constructor() {
     const current = this.tokens();
     if (current) {

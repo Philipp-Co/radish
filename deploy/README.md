@@ -491,9 +491,10 @@ rm ~/seed.sql
 ```
 
 Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
-Server im Admin-Bereich (Rolle `Radish-Admin`), die Topics und die Regelseite des Forums im Forum selbst (Rolle
-`Admin-Forum`); was sich lokal ändert, kommt nicht von
-selbst hinüber.
+Server im Admin-Bereich (Rolle `Radish-Admin`), den Armeekatalog mit der Rolle `Admin-Armee`, die Topics und die
+Regelseite des Forums im Forum selbst (Rolle `Admin-Forum`); was sich lokal ändert, kommt nicht von
+selbst hinüber. `Admin-Armee` hat anfangs niemand, auch `radish-admin` nicht: siehe „Rollen im Terminal anlegen und
+zuweisen“.
 
 ### Anmelden
 
@@ -534,7 +535,7 @@ an denen aus dem Repo ist beim nächsten `docker compose up` wieder weg.
 ### Rollen im Terminal anlegen und zuweisen
 
 Ohne Browser geht es mit `kcadm.sh` im Keycloak-Container. Die Rollen von radish sind
-Realm-Rollen: `Player`, `Radish-Admin`, `Admin-Forum`, `Technischer-User-Backend`,
+Realm-Rollen: `Player`, `Radish-Admin`, `Admin-Forum`, `Admin-Armee`, `Technischer-User-Backend`,
 `Technischer-User-Server`. Aus `/opt/radish/deploy` eine Shell öffnen:
 
 ```bash
@@ -779,6 +780,11 @@ Chatnachricht, sobald ihr Empfänger sie abgeholt hat, und nimmt je Empfänger h
 Nachrichten stehen noch alle in der Datenbank. Sie erschienen sonst noch einmal als neu und
 belegten die 64 Plätze. Deshalb nach dem ersten Update auf diesen Stand als `radish-admin` unter
 `/games/admin/chats` einmal alle löschen; Ungelesenes geht dabei mit verloren.
+
+**Rolle für den Armeekatalog (einmalig):** Seit Dezember 2026 pflegt den Armeekatalog nur noch, wer die Rolle
+`Admin-Armee` hat; `Radish-Admin` genügt nicht mehr. `keycloak-config` legt die Rolle beim Update an, vergibt sie aber
+nicht: Bis dahin kann niemand den Katalog ändern. Deshalb gleich nach dem Update zuweisen, wie unter „Rolle einer Person
+zuweisen“, mit `--rolename Admin-Armee`. Die Person meldet sich danach neu an.
 
 **Neue Keycloak-Version:** Steht in der neuen Revision ein anderes Keycloak
 (`docker/keycloak/Dockerfile`, `ARG KEYCLOAK_IMAGE`), baut Keycloak beim ersten Start

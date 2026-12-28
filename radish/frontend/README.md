@@ -58,7 +58,8 @@ Rolle "Player" -- zwei Spieler, um Lobby und Spielstart durchzuspielen) oder
 `radish-admin` /
 `radish-admin` (Rolle "Radish-Admin", schaltet zusaetzlich den
 Admin-Tab frei -- siehe realm-radish.json). `forum-admin` / `forum-admin` hat nur
-die Rolle "Admin-Forum".
+die Rolle "Admin-Forum", `armee-admin` / `armee-admin` nur "Admin-Armee" (den
+Armee-Katalog im Adminbereich).
 
 ## Produktivbuild
 
@@ -76,7 +77,7 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
 - `src/app/core/` -- `AuthService` (PKCE-Flow + Token-Refresh, liest
   ausserdem die Keycloak-Realm-Rollen aus dem Access-Token fuer
   `isAdmin()`), `authGuard`, `adminGuard` (zusaetzlich zu `authGuard`, nur
-  mit Rolle "Radish-Admin"), `authInterceptor` (haengt den Bearer-Token an
+  mit Rolle "Radish-Admin"), `armyAdminGuard` (ebenso mit "Admin-Armee"), `authInterceptor` (haengt den Bearer-Token an
   `/api/`-Aufrufe), `ApiService` (Matchmaking-Endpunkte, `listServers()` fuer
   den Adminbereich).
 - `src/app/pages/landing` -- Startseite unter `/`, ohne Anmeldung. Am Ende stehen
@@ -178,16 +179,19 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     "Radish-Admin" lassen sich Beitraege hier anlegen, aendern und nach
     Rueckfrage loeschen (`api/admin/wanted/`, Formular wie bei den News `shared/post-form/`).
   - `admin/` -- nur sichtbar/erreichbar mit der Keycloak-Realm-Rolle
-    "Radish-Admin", mit Unternavigation (`admin-shell.component.ts`):
+    "Radish-Admin" oder "Admin-Armee", mit Unternavigation (`admin-shell.component.ts`).
+    "Admin-Armee" oeffnet nur den Armee-Katalog, "Radish-Admin" alles andere; wer beides
+    braucht, hat beide Rollen:
     - `/games/admin/servers` -- listet die angemeldeten Game-Server auf
       (`api/admin/servers/`, pollt alle 5s wie `list/`).
-    - `/games/admin/catalog` -- pflegt den Armee-Katalog
-      (`api/admin/catalog/`, Modelle in `catalog/catalog-config.ts`): je
+    - `/games/admin/catalog` -- pflegt den Armee-Katalog, nur mit der Rolle "Admin-Armee"
+      (`api/armies/admin/catalog/`, Modelle in `catalog/catalog-config.ts`): je
       Modell (Spezies, Einheitentypen, Entitaetsprofile, Waffen,
       Ausruestung) eine Seite zum Anlegen (`.../new`) und eine zum Aendern
       (`.../edit`) mit Suche im Namen -- bewusst keine Liste aller
-      Eintraege. Alle Werte sind jederzeit aenderbar, auch wenn Spieler den
-      Eintrag verwenden; nur Loeschen ist dann gesperrt.
+      Eintraege. Alle Werte sind jederzeit aenderbar und jeder Eintrag loeschbar, auch
+      wenn Spieler ihn verwenden. Vor dem Loeschen nennt die Rueckfrage die Folgen
+      (`catalog/removal-question.ts`, Zahlen aus `.../removal-impact/`).
     - `/games/admin/terrain` -- die Werte der Tile-Typen (`api/admin/terrain/`,
       `terrain/terrain-admin.component.ts`): MV, CV und unbegehbar je Typ in
       einer Tabelle, je Zeile gespeichert. Nichts anzulegen oder zu loeschen

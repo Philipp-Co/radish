@@ -16,7 +16,7 @@ describe('HomeComponent', () => {
     listNewestForumThreads: vi.fn(() => of([forumThread(5)])),
   };
 
-  async function render({ isAdmin = false, canUseForum = true } = {}): Promise<HTMLElement> {
+  async function render({ isAdmin = false, isArmyAdmin = false, canUseForum = true } = {}): Promise<HTMLElement> {
     api.listNewestForumThreads.mockClear();
     TestBed.configureTestingModule({
       providers: [
@@ -24,7 +24,13 @@ describe('HomeComponent', () => {
         { provide: ApiService, useValue: api },
         {
           provide: AuthService,
-          useValue: { displayName: signal('Anna'), isAdmin: signal(isAdmin), canUseForum: signal(canUseForum) },
+          useValue: {
+            displayName: signal('Anna'),
+            isAdmin: signal(isAdmin),
+            isArmyAdmin: signal(isArmyAdmin),
+            canOpenAdmin: signal(isAdmin || isArmyAdmin),
+            canUseForum: signal(canUseForum),
+          },
         },
       ],
     });
@@ -51,6 +57,16 @@ describe('HomeComponent', () => {
 
   it('zeigt die Kachel "Admin" nur Admins', async () => {
     expect(areas(await render({ isAdmin: true }))).toEqual(['/games/play', '/games/community', '/games/admin']);
+  });
+
+  it.each([
+    [{ isAdmin: true }, 'Game-Server, Karten und Gelände pflegen.'],
+    [{ isArmyAdmin: true }, 'Den Armeekatalog pflegen.'],
+    [{ isAdmin: true, isArmyAdmin: true }, 'Game-Server, Karten und Gelände pflegen. Den Armeekatalog pflegen.'],
+  ])('beschreibt mit %o auf der Kachel "Admin", was es dort zu tun gibt', async (roles, tasks) => {
+    const hub = await render(roles);
+
+    expect(hub.querySelector('a[href="/games/admin"] .muted')?.textContent).toBe(tasks);
   });
 
   it('fragt ohne Zugang zum Forum nicht nach Threads', async () => {

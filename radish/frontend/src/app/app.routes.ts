@@ -1,6 +1,13 @@
 import { Routes } from '@angular/router';
 
-import { adminGuard, authGuard, forumGuard } from './core/auth.guard';
+import {
+  adminAreaGuard,
+  adminGuard,
+  adminStartGuard,
+  armyAdminGuard,
+  authGuard,
+  forumGuard,
+} from './core/auth.guard';
 import { CATALOG_MODELS } from './pages/games/admin/catalog/catalog-config';
 
 export const routes: Routes = [
@@ -156,124 +163,129 @@ export const routes: Routes = [
         ],
       },
       {
-        // Zusaetzlich zu authGuard an der Elternroute "games" noch
-        // adminGuard: nur mit der Keycloak-Realm-Rolle "Radish-Admin"
-        // erreichbar (siehe core/auth.guard.ts). Der Tab dorthin ist in
-        // GamesShellComponent ebenfalls an diese Rolle geknuepft, aber wer
-        // die URL direkt aufruft, soll trotzdem nicht durchkommen.
-        // adminGuard sitzt am Rahmen und gilt damit fuer servers/, catalog/,
-        // terrain/, maps/, sprites/, effects/ und chats/.
+        // Zusaetzlich zu authGuard an der Elternroute "games" noch adminAreaGuard:
+        // nur mit "Radish-Admin" oder "Admin-Armee" erreichbar. Jede der beiden
+        // Rollen hat ihren Teil: catalog/ gehoert "Admin-Armee", alles andere
+        // steht in einer Gruppe hinter adminGuard ("Radish-Admin"); eine neue
+        // Seite kommt in diese Gruppe. Die Kachel im Hub und das Untermenue
+        // (AdminShellComponent) richten sich nach denselben Rollen.
         path: 'admin',
         loadComponent: () =>
           import('./pages/games/admin/admin-shell.component').then((m) => m.AdminShellComponent),
-        canActivate: [adminGuard],
+        canActivate: [adminAreaGuard],
         children: [
-          { path: '', pathMatch: 'full', redirectTo: 'servers' },
+          { path: '', pathMatch: 'full', canActivate: [adminStartGuard], children: [] },
           {
-            path: 'servers',
-            loadComponent: () =>
-              import('./pages/games/admin/admin.component').then((m) => m.AdminComponent),
-            title: 'radish -- Admin: Game-Server',
-          },
-          {
-            path: 'chats',
-            loadComponent: () =>
-              import('./pages/games/admin/chats/chat-admin.component').then((m) => m.ChatAdminComponent),
-            title: 'radish -- Admin: Chats',
-          },
-          {
-            // Gelaende: die Tabelle aller Tile-Typen mit Suche und je Typ eine
-            // Seite fuer Werte und Aussehen.
-            path: 'terrain',
+            path: '',
+            canActivate: [adminGuard],
             children: [
               {
-                path: '',
+                path: 'servers',
                 loadComponent: () =>
-                  import('./pages/games/admin/terrain/terrain-list.component').then(
-                    (m) => m.TerrainListComponent,
-                  ),
-                title: 'radish -- Admin: Gelände',
+                  import('./pages/games/admin/admin.component').then((m) => m.AdminComponent),
+                title: 'radish -- Admin: Game-Server',
               },
               {
-                path: ':code',
+                path: 'chats',
                 loadComponent: () =>
-                  import('./pages/games/admin/terrain/terrain-detail.component').then(
-                    (m) => m.TerrainDetailComponent,
-                  ),
-                title: 'radish -- Admin: Geländetyp',
-              },
-            ],
-          },
-          {
-            // Karten: die Liste der Namen, der Editor fuer eine neue und je
-            // Karte derselbe Editor unter edit/<name>. "edit/" davor, weil der
-            // Name frei ist -- eine Karte namens "new" saehe sonst aus wie die
-            // Route fuer eine neue.
-            path: 'maps',
-            children: [
-              {
-                path: '',
-                loadComponent: () =>
-                  import('./pages/games/admin/maps/map-list.component').then((m) => m.MapListComponent),
-                title: 'radish -- Admin: Karten',
+                  import('./pages/games/admin/chats/chat-admin.component').then((m) => m.ChatAdminComponent),
+                title: 'radish -- Admin: Chats',
               },
               {
-                path: 'new',
-                loadComponent: () =>
-                  import('./pages/games/admin/maps/map-edit.component').then((m) => m.MapEditComponent),
-                title: 'radish -- Admin: Neue Karte',
+                // Gelaende: die Tabelle aller Tile-Typen mit Suche und je Typ eine
+                // Seite fuer Werte und Aussehen.
+                path: 'terrain',
+                children: [
+                  {
+                    path: '',
+                    loadComponent: () =>
+                      import('./pages/games/admin/terrain/terrain-list.component').then(
+                        (m) => m.TerrainListComponent,
+                      ),
+                    title: 'radish -- Admin: Gelände',
+                  },
+                  {
+                    path: ':code',
+                    loadComponent: () =>
+                      import('./pages/games/admin/terrain/terrain-detail.component').then(
+                        (m) => m.TerrainDetailComponent,
+                      ),
+                    title: 'radish -- Admin: Geländetyp',
+                  },
+                ],
               },
               {
-                path: 'edit/:name',
-                loadComponent: () =>
-                  import('./pages/games/admin/maps/map-edit.component').then((m) => m.MapEditComponent),
-                title: 'radish -- Admin: Karte',
-              },
-            ],
-          },
-          {
-            // Hochgeladene Einheitenbilder: die Liste samt "neues Bild" und je
-            // Bild eine Seite fuer Werte, PNGs und Atlanten.
-            path: 'sprites',
-            children: [
-              {
-                path: '',
-                loadComponent: () =>
-                  import('./pages/games/admin/sprites/sprite-list.component').then(
-                    (m) => m.SpriteListComponent,
-                  ),
-                title: 'radish -- Admin: Einheitenbilder',
-              },
-              {
-                path: ':id',
-                loadComponent: () =>
-                  import('./pages/games/admin/sprites/sprite-edit.component').then(
-                    (m) => m.SpriteEditComponent,
-                  ),
-                title: 'radish -- Admin: Einheitenbild',
-              },
-            ],
-          },
-          {
-            // Effekte wie Explosionen: die Liste samt "neuer Effekt" und je
-            // Effekt eine Seite fuer Werte, PNGs und Atlanten.
-            path: 'effects',
-            children: [
-              {
-                path: '',
-                loadComponent: () =>
-                  import('./pages/games/admin/effects/effect-list.component').then(
-                    (m) => m.EffectListComponent,
-                  ),
-                title: 'radish -- Admin: Effekte',
+                // Karten: die Liste der Namen, der Editor fuer eine neue und je
+                // Karte derselbe Editor unter edit/<name>. "edit/" davor, weil der
+                // Name frei ist -- eine Karte namens "new" saehe sonst aus wie die
+                // Route fuer eine neue.
+                path: 'maps',
+                children: [
+                  {
+                    path: '',
+                    loadComponent: () =>
+                      import('./pages/games/admin/maps/map-list.component').then((m) => m.MapListComponent),
+                    title: 'radish -- Admin: Karten',
+                  },
+                  {
+                    path: 'new',
+                    loadComponent: () =>
+                      import('./pages/games/admin/maps/map-edit.component').then((m) => m.MapEditComponent),
+                    title: 'radish -- Admin: Neue Karte',
+                  },
+                  {
+                    path: 'edit/:name',
+                    loadComponent: () =>
+                      import('./pages/games/admin/maps/map-edit.component').then((m) => m.MapEditComponent),
+                    title: 'radish -- Admin: Karte',
+                  },
+                ],
               },
               {
-                path: ':id',
-                loadComponent: () =>
-                  import('./pages/games/admin/effects/effect-edit.component').then(
-                    (m) => m.EffectEditComponent,
-                  ),
-                title: 'radish -- Admin: Effekt',
+                // Hochgeladene Einheitenbilder: die Liste samt "neues Bild" und je
+                // Bild eine Seite fuer Werte, PNGs und Atlanten.
+                path: 'sprites',
+                children: [
+                  {
+                    path: '',
+                    loadComponent: () =>
+                      import('./pages/games/admin/sprites/sprite-list.component').then(
+                        (m) => m.SpriteListComponent,
+                      ),
+                    title: 'radish -- Admin: Einheitenbilder',
+                  },
+                  {
+                    path: ':id',
+                    loadComponent: () =>
+                      import('./pages/games/admin/sprites/sprite-edit.component').then(
+                        (m) => m.SpriteEditComponent,
+                      ),
+                    title: 'radish -- Admin: Einheitenbild',
+                  },
+                ],
+              },
+              {
+                // Effekte wie Explosionen: die Liste samt "neuer Effekt" und je
+                // Effekt eine Seite fuer Werte, PNGs und Atlanten.
+                path: 'effects',
+                children: [
+                  {
+                    path: '',
+                    loadComponent: () =>
+                      import('./pages/games/admin/effects/effect-list.component').then(
+                        (m) => m.EffectListComponent,
+                      ),
+                    title: 'radish -- Admin: Effekte',
+                  },
+                  {
+                    path: ':id',
+                    loadComponent: () =>
+                      import('./pages/games/admin/effects/effect-edit.component').then(
+                        (m) => m.EffectEditComponent,
+                      ),
+                    title: 'radish -- Admin: Effekt',
+                  },
+                ],
               },
             ],
           },
@@ -282,6 +294,7 @@ export const routes: Routes = [
             // Anlegen und eine zum Aendern; welches Modell, steht in den
             // Routendaten (von der komponentenlosen Elternroute geerbt).
             path: 'catalog',
+            canActivate: [armyAdminGuard],
             loadComponent: () =>
               import('./pages/games/admin/catalog/catalog-shell.component').then(
                 (m) => m.CatalogShellComponent,

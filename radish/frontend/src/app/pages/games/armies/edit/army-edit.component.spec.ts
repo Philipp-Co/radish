@@ -192,6 +192,73 @@ describe('ArmyEditComponent', () => {
       expect(button(el, 'Speichern').disabled).toBe(false);
     });
 
+    describe('wenn inzwischen etwas aus dem Katalog geloescht wurde', () => {
+      const failSaving = () =>
+        api.updateArmy.mockReturnValueOnce(
+          throwError(() => new HttpErrorResponse({ status: 400, error: { units: ['Ungültiger Primärschlüssel.'] } })),
+        );
+      const errorOf = (el: HTMLElement) => el.querySelector('p.error')?.textContent;
+
+      it('nimmt nur das aus dem Entwurf, nennt es und laesst neu speichern', async () => {
+        const el = await open('/games/armies/7');
+        await typeName(el, 'Hauptmacht');
+        failSaving();
+        api.getCatalog.mockReturnValue(of({ species: [{ ...humans, weapons: [] }, orcs] }));
+
+        button(el, 'Speichern').click();
+        await stable();
+
+        expect(errorOf(el)).toContain('Aus dem Katalog wurde gelöscht: Gewehr.');
+        expect(nameInput(el).value).toBe('Hauptmacht');
+        expect(text(el)).toContain('10 Punkte · 1 Einheit');
+
+        api.updateArmy.mockReturnValue(of(savedArmy()));
+        button(el, 'Speichern').click();
+        await stable();
+
+        const saved: ArmyInput = api.updateArmy.mock.lastCall![1];
+        expect(saved.name).toBe('Hauptmacht');
+        expect(saved.units[0].entities[0].weapon_ids).toEqual([]);
+        expect(el.querySelector('.success')?.textContent).toBe('Gespeichert.');
+      });
+
+      it('schliesst die Detailansicht, wenn ihre Einheit verschwindet', async () => {
+        const el = await open('/games/armies/7?unit=1');
+        failSaving();
+        api.getCatalog.mockReturnValue(of({ species: [{ ...humans, unit_types: [tank] }, orcs] }));
+
+        button(el, 'Speichern').click();
+        await stable();
+
+        expect(errorOf(el)).toContain('gelöscht: Trupp.');
+        expect(TestBed.inject(Router).url).toBe('/games/armies/7');
+        expect(text(el)).toContain('Noch keine Einheit.');
+      });
+
+      it('sagt, wenn es die ganze Spezies nicht mehr gibt', async () => {
+        const el = await open('/games/armies/7');
+        failSaving();
+        api.getCatalog.mockReturnValue(of({ species: [orcs] }));
+
+        button(el, 'Speichern').click();
+        await stable();
+
+        expect(errorOf(el)).toBe('Die Spezies „Menschen“ wurde aus dem Katalog gelöscht, mit ihr alle ihre Armeen.');
+      });
+
+      it('zeigt den Fehler des Backends, wenn sich der Katalog nicht laden laesst', async () => {
+        const el = await open('/games/armies/7');
+        failSaving();
+        api.getCatalog.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+        button(el, 'Speichern').click();
+        await stable();
+
+        expect(errorOf(el)).toBe('Ungültiger Primärschlüssel.');
+        expect(button(el, 'Speichern').disabled).toBe(false);
+      });
+    });
+
     it('behaelt Waffen aus gestrichenen Slots und meldet sie', async () => {
       const army = savedArmy();
       army.units[0].entities[0].weapon_ids = [1000, 1000];

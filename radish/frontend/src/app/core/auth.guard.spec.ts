@@ -3,18 +3,20 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { Router } from '@angular/router';
 
-import { adminGuard, authGuard, forumGuard } from './auth.guard';
+import { adminGuard, armyAdminGuard, authGuard, forumGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('Guards', () => {
   const isAuthenticated = signal(false);
   const isAdmin = signal(false);
+  const isArmyAdmin = signal(false);
 
   beforeEach(() => {
     isAuthenticated.set(false);
     isAdmin.set(false);
+    isArmyAdmin.set(false);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthService, useValue: { isAuthenticated, isAdmin } }],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { isAuthenticated, isAdmin, isArmyAdmin } }],
     });
   });
 
@@ -45,6 +47,17 @@ describe('Guards', () => {
       isAuthenticated.set(true);
       expect(serialize(run(adminGuard))).toBe('/games/home');
     });
+  });
+
+  it('trennt "Radish-Admin" und "Admin-Armee": keine Rolle oeffnet den Teil der anderen', () => {
+    isAdmin.set(true);
+    expect(run(adminGuard)).toBe(true);
+    expect(serialize(run(armyAdminGuard))).toBe('/games/home');
+
+    isAdmin.set(false);
+    isArmyAdmin.set(true);
+    expect(serialize(run(adminGuard))).toBe('/games/home');
+    expect(run(armyAdminGuard)).toBe(true);
   });
 });
 

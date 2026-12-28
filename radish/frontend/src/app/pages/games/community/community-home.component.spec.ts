@@ -33,6 +33,7 @@ describe('CommunityHomeComponent', () => {
       isAuthenticated: () => isAuthenticated,
       isPlayer: signal(false),
       isAdmin: signal(false),
+      canOpenAdmin: signal(false),
       isForumAdmin: signal(false),
       canUseForum,
       displayName: signal('Anna'),

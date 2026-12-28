@@ -20,7 +20,8 @@ npm run build -- --configuration production
 `npm start` braucht das laufende Backend und Keycloak (`docker compose up`). Keycloak
 (:8081) spricht der Browser direkt an; `http://localhost:4200` ist im Client `radish-web`
 eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Player),
-`radish-admin`/`radish-admin` (nur Radish-Admin, ohne Player), `forum-admin`/`forum-admin` (nur Admin-Forum).
+`radish-admin`/`radish-admin` (nur Radish-Admin, ohne Player), `forum-admin`/`forum-admin` (nur Admin-Forum),
+`armee-admin`/`armee-admin` (nur Admin-Armee).
 
 ## Aufbau
 
@@ -39,8 +40,8 @@ eingetragen. Logins: `test-user`/`test-user`, `test-user-2`/`test-user-2` (Playe
   Keycloak-Adresse, lädt `main.ts` vor dem Start; in Tests über `src/test-providers.ts`).
 - `src/app/pages/` — `login`, `callback`, `landing`, `game` und unter `games/` die Shell
   mit den Kind-Routen `home` (der Hub), `play` (Kacheln zu allem rund ums Spielen), `current`, `lobby`, `list`, `create`, `join`, `how-to`,
-  `armies` und `admin/` (`servers`, `catalog`, `terrain`, `maps`, `sprites`, `effects`,
-  `chats`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
+  `armies` und `admin/` (`servers`, `terrain`, `maps`, `sprites`, `effects`, `chats` mit Radish-Admin, `catalog` nur mit
+  Admin-Armee: zwei getrennte Rollen, `adminGuard` und `armyAdminGuard`; eine neue Adminseite kommt in die Gruppe hinter `adminGuard`) und `community` (Kacheln; `community/radish-sucht` zeigt die Beiträge von „Radish sucht“, gelesen über
   `/api/public/wanted/`, `community/news` die News, seitenweise über `/api/public/news/`, `community/forum` das Forum mit Topics
   (`forum.component.ts`), Threads (`topic.component.ts`), Posts (`thread.component.ts`, `thread-posts.component.ts`) samt ihren Bildern (`post-attachments.component.ts`, lädt jedes erst in Sicht) und Regelseite (`rules.component.ts`: Freitext, dazu
   Regeln und Konsequenzen als zwei gleiche Listen, `numbered-entries.component.ts`) über

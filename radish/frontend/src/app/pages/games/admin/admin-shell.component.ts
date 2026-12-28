@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+import { AuthService } from '../../../core/auth.service';
 
 /**
  * Rahmen um den Adminbereich: "Game-Server" (servers/, siehe
@@ -11,19 +13,26 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
  * EffectListComponent und EffectEditComponent) und "Chats" (chats/, siehe
  * ChatAdminComponent). Eine Unternavigation statt weiterer Tabs im
  * Hauptmenue -- dort ist neben den Spieler-Tabs kein Platz mehr.
+ *
+ * Der Armee-Katalog steht nur mit der Rolle "Admin-Armee" da, alles andere nur
+ * mit "Radish-Admin" (dieselben Rollen wie die Guards in app.routes.ts).
  */
 @Component({
   selector: 'app-admin-shell',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <nav class="subnav">
-      <a routerLink="servers" routerLinkActive="active">Game-Server</a>
-      <a routerLink="catalog" routerLinkActive="active">Armee-Katalog</a>
-      <a routerLink="terrain" routerLinkActive="active">Gelände</a>
-      <a routerLink="maps" routerLinkActive="active">Karten</a>
-      <a routerLink="sprites" routerLinkActive="active">Einheitenbilder</a>
-      <a routerLink="effects" routerLinkActive="active">Effekte</a>
-      <a routerLink="chats" routerLinkActive="active">Chats</a>
+      @if (auth.isArmyAdmin()) {
+        <a routerLink="catalog" routerLinkActive="active">Armee-Katalog</a>
+      }
+      @if (auth.isAdmin()) {
+        <a routerLink="servers" routerLinkActive="active">Game-Server</a>
+        <a routerLink="terrain" routerLinkActive="active">Gelände</a>
+        <a routerLink="maps" routerLinkActive="active">Karten</a>
+        <a routerLink="sprites" routerLinkActive="active">Einheitenbilder</a>
+        <a routerLink="effects" routerLinkActive="active">Effekte</a>
+        <a routerLink="chats" routerLinkActive="active">Chats</a>
+      }
     </nav>
     <router-outlet />
   `,
@@ -53,4 +62,6 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     `,
   ],
 })
-export class AdminShellComponent {}
+export class AdminShellComponent {
+  protected readonly auth = inject(AuthService);
+}

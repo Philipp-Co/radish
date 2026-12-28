@@ -29,7 +29,6 @@ export interface CatalogModel {
 export interface CatalogEntry {
   id: number;
   name: string;
-  in_use?: boolean;
   species_id?: number;
   species_name?: string;
   unit_type_id?: number;

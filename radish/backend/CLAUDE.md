@@ -97,6 +97,17 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   diese Datei importiert Pillow. Neu kodiert wird außerhalb der Transaktion und ohne Datenbankverbindung
   (`_release_connection`): es dauert, und der Pool hat nur 10. Höchstens zwei zugleich, wer 5 s wartet, bekommt `Busy`. Posts nennen nur die Ids der Anhänge; Abfragen über
   Posts laden nie `data`. Wer an einem Post etwas ändert, sperrt ihn über `domain/forum/post_locks.py`.
+- `armies`: Die Pflege des Armeekatalogs (Spezies, Einheitentypen, Profile, Waffen, Ausrüstung) liegt in `api/interfaces/armies/` und
+  hat einen eigenen URL-Bereich (ADR 8): `/api/armies/admin/catalog/…` verlangt „Admin-Armee“ (`HasArmyAdminRole`, über `radish-web`);
+  „Radish-Admin“ genügt nicht, der Testnutzer `armee-admin` hat nur „Admin-Armee“. Sie importiert weder `admin` noch `player` noch
+  `servers` (Architekturtest). Abläufe und Models liegen wie die der Armeen in `domain/armies/` und direkt unter `models/`. Die Views der
+  Spieler (`/api/client/armies/`, `/api/client/catalog/`) bleiben in `interfaces/player/`, Einheitenbilder bei „Radish-Admin“.
+- **Katalogeinträge löschen** (Spezies, Einheitentyp, Profil, Waffe, Ausrüstung) geht nur über
+  `domain/armies/catalog_removal.remove_entry`, auch wenn Armeen sie benutzen: was auf den Eintrag verweist, verschwindet mit
+  ihm, mit einer Spezies ihre Armeen. `PROTECT` an den Models bleibt als Netz. Spiele fasst es nicht an; steckt eine Armee der
+  Spezies in einem, ist es ein `Conflict`. Eine neue Tabelle, die auf den Katalog verweist, kommt dort in `_DEPENDENTS`. Gespeicherte
+  Armeen werden nach einer Änderung am Katalog nicht erneut geprüft, auch unvollständige Einheiten treten an. `armies/saving.py` prüft
+  die Fremdschlüssel am Ende selbst: Django täte es erst beim Commit, und der Spieler bekäme 500 statt 409.
 - **Ratenbegrenzung** (ADR 9): `throttle_classes` an der einzelnen View, nie global, nur für das, was dauerhaft Platz oder viel
   Rechenzeit kostet. Die Klassen liegen in `interfaces/<modul>/throttles.py`, ihr `scope` beginnt mit dem Modul. Vorbild:
   `interfaces/forum/throttles.py`. Tests dazu leeren in `setUp` den Cache, sonst zählen sie einander mit.

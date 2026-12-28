@@ -91,15 +91,14 @@ describe('CatalogEntryFormComponent', () => {
     expect(fixture.componentInstance.draft['name']).toBe('Frisch geladen');
   });
 
-  it('zeigt beim Anlegen kein Loeschen, bei verwendeten Eintraegen ein gesperrtes', async () => {
+  it('zeigt beim Anlegen kein Loeschen, beim Aendern schon', async () => {
     let el = await render({ fields: FIELDS, value: {}, isNew: true });
     expect(button(el, 'Anlegen')).toBeDefined();
     expect(button(el, 'Löschen')).toBeUndefined();
 
     TestBed.resetTestingModule();
-    el = await render({ fields: FIELDS, value: {}, inUse: true });
-    expect(button(el, 'Löschen')!.disabled).toBe(true);
-    expect(el.textContent).toContain('In Armeen verwendet: nicht löschbar.');
+    el = await render({ fields: FIELDS, value: {} });
+    expect(button(el, 'Löschen')!.disabled).toBe(false);
   });
 
   it('bietet die Einheitenbilder an, ein fehlendes Bild leer statt null', async () => {
