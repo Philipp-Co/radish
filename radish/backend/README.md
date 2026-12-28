@@ -136,6 +136,20 @@ pip install -r requirements-dev.txt
 Image installiert nur diese Datei), `requirements-dev.txt` zusätzlich die
 Werkzeuge aus [Code-Qualität](#code-qualität).
 
+Jedes Paket im Image hat eine feste Version, auch die mitgebrachten, die nur ein
+anderes Paket braucht
+([ADR 10](../../docs/adrs/adr_10_abhaengigkeiten-fest-anpinnen.md)). Sie stehen in
+`requirements.txt` in einem eigenen Block, geordnet nach dem Paket, das sie braucht. Wer ein
+Paket ergänzt oder anhebt, trägt deshalb auch nach, was es mitbringt. Welche Versionen
+das sind, zeigt ein Testlauf ohne Installation:
+
+```bash
+pip install --dry-run --ignore-installed -r requirements.txt   # Zeile „Would install …“
+```
+
+Fehlt eins, bricht der Build des Images mit `No matching distribution found for …` ab
+(`docker/backend/Dockerfile`). Lokal fällt das nicht auf: dort holt pip es stillschweigend dazu.
+
 Die Datenbank ist Postgres; lokal reicht der Container aus `docker-compose.yaml`,
 er ist unter `localhost:5433` erreichbar (siehe `config/database.py`):
 

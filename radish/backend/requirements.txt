@@ -2,18 +2,18 @@
 # siehe docker/backend-migrate/Dockerfile).
 -r requirements-migrate.txt
 
-djangorestframework==3.18.1
+djangorestframework==3.18.3
 # Correlation-Id je HTTP-Anfrage fuers Log (DJANGO_GUID in config/settings.py);
 # packaging braucht django-guid.
 django-guid==3.6.1
 packaging==26.4
-requests==2.32.3
-djangorestframework-simplejwt[crypto]==5.3.1
+requests==2.34.2
+djangorestframework-simplejwt[crypto]==5.5.1
 # Kodiert Anhaenge im Forum neu (api/domain/forum/images.py). Verarbeitet fremde
 # Dateien: Sicherheitsupdates zeitnah einspielen. Fertige musllinux-Wheels.
 pillow==13.0.0
 # Connection-Pool fuer psycopg (OPTIONS "pool" in config/settings.py).
-psycopg-pool==3.2.4
+psycopg-pool==3.3.4
 
 # ASGI-Server + Channels fuer WebSocket-Unterstuetzung (siehe config/asgi.py,
 # api/interfaces/routing.py, api/interfaces/player/views/consumers.py, api/interfaces/auth/middleware.py). Reine Python-/
@@ -21,3 +21,36 @@ psycopg-pool==3.2.4
 # (im Gegensatz zu simplejwt[crypto] oben).
 channels==4.3.2
 daphne==4.2.3
+
+# Mitgebrachte Pakete: Unser Code importiert sie nicht selbst, die Pakete oben
+# brauchen sie. Trotzdem mit fester Version, damit jedes Image dieselben enthaelt
+# (docs/adrs/adr_10_abhaengigkeiten-fest-anpinnen.md). Fehlt hier eins, bricht der
+# Build ab (docker/backend/Dockerfile).
+#
+# requests
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.1
+# djangorestframework-simplejwt[crypto]
+PyJWT==2.15.1
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12
+# daphne
+autobahn==26.12.1
+Twisted==26.10.0
+# autobahn
+cbor2==6.3.0
+hyperlink==21.0.0
+msgpack==1.2.4
+txaio==26.12.1
+ujson==6.1.0
+# Twisted[tls]
+attrs==26.1.0
+Automat==25.4.16
+constantly==23.10.4
+incremental==24.11.0
+pyOpenSSL==26.5.1
+service-identity==26.1.0
+zope.interface==8.7

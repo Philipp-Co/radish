@@ -13,13 +13,13 @@
 get_filename_component(SDL2_DEFAULT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../SDL" ABSOLUTE)
 get_filename_component(SDL2_IMAGE_DEFAULT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../SDL_image" ABSOLUTE)
 set(SDL2_DIR_SOURCE "${SDL2_DEFAULT_DIR}" CACHE PATH "Pfad zum SDL-Klon (Tag release-2.32.10)")
-set(SDL2_IMAGE_DIR_SOURCE "${SDL2_IMAGE_DEFAULT_DIR}" CACHE PATH "Pfad zum SDL_image-Klon (Tag release-2.6.0)")
+set(SDL2_IMAGE_DIR_SOURCE "${SDL2_IMAGE_DEFAULT_DIR}" CACHE PATH "Pfad zum SDL_image-Klon (Tag release-2.8.12)")
 
 if(NOT EXISTS "${SDL2_DIR_SOURCE}/include/SDL.h")
     message(FATAL_ERROR "SDL nicht gefunden unter ${SDL2_DIR_SOURCE} -- dort 'git clone --depth 1 --branch release-2.32.10 https://github.com/libsdl-org/SDL.git SDL' ausfuehren.")
 endif()
-if(NOT EXISTS "${SDL2_IMAGE_DIR_SOURCE}/SDL_image.h")
-    message(FATAL_ERROR "SDL_image nicht gefunden unter ${SDL2_IMAGE_DIR_SOURCE} -- dort 'git clone --depth 1 --branch release-2.6.0 https://github.com/libsdl-org/SDL_image.git SDL_image' ausfuehren.")
+if(NOT EXISTS "${SDL2_IMAGE_DIR_SOURCE}/include/SDL_image.h")
+    message(FATAL_ERROR "SDL_image nicht gefunden unter ${SDL2_IMAGE_DIR_SOURCE} -- dort 'git clone --depth 1 --branch release-2.8.12 https://github.com/libsdl-org/SDL_image.git SDL_image' ausfuehren.")
 endif()
 
 # SDL2 laeuft ohne LTO: sein altes cmake_minimum_required laesst CMP0069 auf
@@ -78,8 +78,8 @@ endforeach()
 add_subdirectory("${SDL2_IMAGE_DIR_SOURCE}" "${CMAKE_BINARY_DIR}/sdl2_image" EXCLUDE_FROM_ALL)
 
 # Der Client schreibt <SDL2/SDL_image.h>, SDL_image legt seinen Header aber
-# flach in den Klon. Ohne diesen Ordner fiele das Include unbemerkt auf eine
-# Port-Kopie im Emscripten-Sysroot zurueck, falls dort noch eine liegt.
+# ohne SDL2/ davor nach include/. Ohne diesen Ordner fiele das Include unbemerkt
+# auf eine Port-Kopie im Emscripten-Sysroot zurueck, falls dort noch eine liegt.
 set(SDL2_IMAGE_INCLUDE_DIR "${CMAKE_BINARY_DIR}/sdl2_image_include")
 file(MAKE_DIRECTORY "${SDL2_IMAGE_INCLUDE_DIR}/SDL2")
-configure_file("${SDL2_IMAGE_DIR_SOURCE}/SDL_image.h" "${SDL2_IMAGE_INCLUDE_DIR}/SDL2/SDL_image.h" COPYONLY)
+configure_file("${SDL2_IMAGE_DIR_SOURCE}/include/SDL_image.h" "${SDL2_IMAGE_INCLUDE_DIR}/SDL2/SDL_image.h" COPYONLY)

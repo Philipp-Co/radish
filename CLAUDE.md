@@ -130,6 +130,11 @@ Startdokument mit und ersetzt die Standardwelt aus `RADISH_WORLD_PATH`.
   `/wasm/assets/manifest.json`, das Frontend legt alle Dateien vor `main()` ins
   Wasm-Dateisystem. PNGs müssen RGBA sein.
 
+- **Abhängigkeiten** haben überall eine feste Version (ADR 10): Python-Pakete im Image samt den mitgebrachten,
+  npm über `package-lock.json`, Images mit Patch-Stand, GitHub-Actions mit genauem Release, C-Klone mit Commit. Nie
+  `latest`, nie nur die Hauptversion. Wer eine anhebt, ändert alle Stellen zugleich; die Liste steht in der
+  Root-`README.md` unter „Versionen“. Fehlt in einer `requirements.txt` ein mitgebrachtes Paket, bricht der Image-Build ab.
+
 ## Befehle
 
 C-Teil, aus der Repo-Wurzel. Braucht `protoc` und `protoc-gen-c`

@@ -108,7 +108,7 @@ services:
   # Werte fuer die lokale Entwicklung -- produktiv durch geheime ersetzen,
   # passend zu RADISH_DB_PASSWORD bei "backend" und "backend-migrate".
   backend-db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.25
     environment:
       POSTGRES_DB: radish
       POSTGRES_USER: radish
@@ -239,7 +239,7 @@ services:
     restart: unless-stopped
 
   keycloak-db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.25
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak

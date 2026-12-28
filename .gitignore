@@ -17,6 +17,7 @@ jsmn/
 protobuf-c/
 SDL/
 SDL_image/
+Unity/
 radish/frontend/node_modules/
 radish/frontend/dist/
 radish/frontend/.angular/

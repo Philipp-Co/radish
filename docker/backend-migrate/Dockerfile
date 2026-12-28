@@ -16,10 +16,13 @@
 #
 # Build-Kontext ist wie beim Backend die Wurzel des Repositorys (siehe
 # .dockerignore).
-FROM python:3.14-alpine
+FROM python:3.14.11-alpine3.25
 
 COPY radish/backend/requirements-migrate.txt /tmp/requirements-migrate.txt
-RUN pip install --no-cache-dir -r /tmp/requirements-migrate.txt \
+# Der zweite Aufruf prueft nur, ob die Liste vollstaendig ist (siehe
+# docker/backend/Dockerfile).
+RUN pip install --no-cache-dir --no-deps -r /tmp/requirements-migrate.txt \
+    && pip install --no-index -r /tmp/requirements-migrate.txt \
     && rm /tmp/requirements-migrate.txt
 
 WORKDIR /app

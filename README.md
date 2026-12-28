@@ -426,7 +426,7 @@ ctest --test-dir build-host
 | `client` | die SDL-freien Teile des Clients: die Leser der `sprite.json`, `tile.json` und `effect.json` und die Animationen der Figuren |
 | `schema_*` | die JSON-Schemas (Welt, Spielstart, Bilddateien) gegen ihre Beispiele unter `test/schema/` |
 
-Die Schema-Tests brauchen `check-jsonschema` (`pip install check-jsonschema`);
+Die Schema-Tests brauchen `check-jsonschema` (`pip install check-jsonschema==0.40.0`);
 fehlt es, entfallen sie still.
 
 Schlägt etwas fehl, zeigt CTest von sich aus nur den Namen; die Ausgabe von Unity
@@ -751,13 +751,13 @@ scripts/fetch-deps.sh jsmn zucchini protobuf-c Unity   # nur für den Host-Build
 
 | Verzeichnis | Was | Woher |
 |---|---|---|
-| `emsdk/` | Emscripten-SDK für den Wasm-Build | <https://github.com/emscripten-core/emsdk> |
+| `emsdk/` | Emscripten-SDK für den Wasm-Build, Version 7.0.5 | <https://github.com/emscripten-core/emsdk> |
 | `jsmn/` | JSON-Tokenizer, ein Header, MIT | <https://github.com/zserge/jsmn> |
 | `zucchini/` | UDP-Backend, eigenes Projekt | <https://github.com/Philipp-Co/zucchini> |
 | `protobuf-c/` | Protobuf-Laufzeit für C, Tag `v1.5.2`, BSD-Lizenz | <https://github.com/protobuf-c/protobuf-c> |
-| `Unity/` | Testrahmen für die Unit-Tests, MIT | <https://github.com/ThrowTheSwitch/Unity> |
+| `Unity/` | Testrahmen für die Unit-Tests, Tag `v2.7.0`, MIT | <https://github.com/ThrowTheSwitch/Unity> |
 | `SDL/` | SDL2, Tag `release-2.32.10`, zlib-Lizenz | <https://github.com/libsdl-org/SDL> |
-| `SDL_image/` | SDL_image, Tag `release-2.6.0`, zlib-Lizenz | <https://github.com/libsdl-org/SDL_image> |
+| `SDL_image/` | SDL_image, Tag `release-2.8.12`, zlib-Lizenz | <https://github.com/libsdl-org/SDL_image> |
 
 `jsmn` wird nicht kopiert, sondern aus dem Klon eingebunden — die Suche und das
 zugehörige CMake-Target stehen in [radish/cmake/jsmn.cmake](radish/cmake/jsmn.cmake).
@@ -774,7 +774,7 @@ git clone --depth 1 --branch release-2.32.10 https://github.com/libsdl-org/SDL.g
 ```
 
 ```bash
-git clone --depth 1 --branch release-2.6.0 https://github.com/libsdl-org/SDL_image.git SDL_image
+git clone --depth 1 --branch release-2.8.12 https://github.com/libsdl-org/SDL_image.git SDL_image
 ```
 
 `zucchini` genauso, seit es den Server gibt: es ist nicht mehr nur zur Laufzeit
@@ -798,3 +798,67 @@ Verzeichnisnamen.
 ([radish/cmake/protobuf-c.cmake](radish/cmake/protobuf-c.cmake)); ein anderer Ort
 geht über `-DPROTOBUF_C_DIR=<pfad>`. Die Werkzeuge `protoc` und `protoc-gen-c`
 kommen dagegen vom Host (siehe [Bauen](#bauen)).
+
+### Versionen
+
+Jede externe Abhängigkeit hat eine feste Version, nicht nur diese Klone
+([ADR 10](docs/adrs/adr_10_abhaengigkeiten-fest-anpinnen.md)). Neue Versionen kommen
+deshalb nie von selbst, auch keine Sicherheitsupdates: Angehoben wird von Hand, und zwar
+an allen Stellen zugleich.
+
+| Was | Wo die Version steht |
+|---|---|
+| Python-Pakete, Backend | `radish/backend/requirements.txt`, `requirements-migrate.txt`, `requirements-dev.txt` |
+| Python-Pakete, game-server | `radish/game-server/requirements.txt`, `requirements-dev.txt`; gemeinsame Pakete wie im Backend |
+| npm-Pakete | `radish/frontend/package.json` und `package-lock.json` |
+| Python | `docker/{backend,backend-migrate,game-server}/Dockerfile`, `.github/workflows/ci.yml` |
+| Node | `docker/backend/Dockerfile`, `.github/workflows/ci.yml` |
+| Emscripten | `docker/backend/Dockerfile`, `.github/workflows/ci.yml`, die Tabelle oben und das eigene `emsdk/` |
+| Postgres | `docker-compose.yaml` (zweimal), `deploy/docker-compose.yaml`, `.github/workflows/ci.yml` |
+| Caddy | `deploy/docker-compose.yaml` |
+| Alpine | `docker/game-server/Dockerfile`, `docker/keycloak/Dockerfile` |
+| Keycloak und `keycloak-config-cli`, immer zusammen | `docker/keycloak/Dockerfile` und `docker-compose.yaml`, jeweils mit Digest |
+| C-Bibliotheken | `scripts/fetch-deps.sh` und die Tabelle oben; SDL und SDL_image auch in `radish/cmake/sdl2.cmake` |
+| GitHub-Actions, `check-jsonschema` | `.github/workflows/ci.yml`; `check-jsonschema` auch unter [Testen](#testen) |
+
+Was es Neues gibt und welche Pakete bekannte Lücken haben, zeigen diese Befehle.
+`pip-audit` gehört in eine eigene venv, nicht in die des Projekts:
+
+```bash
+pip-audit -r radish/backend/requirements.txt --no-deps
+```
+
+```bash
+pip-audit -r radish/game-server/requirements.txt --no-deps
+```
+
+```bash
+pip list --outdated                 # in der venv des Backends bzw. game-servers
+```
+
+```bash
+npm --prefix radish/frontend outdated
+```
+
+```bash
+npm --prefix radish/frontend audit --omit=dev
+```
+
+Für Images und Actions stehen die Versionen auf Docker Hub bzw. auf der Release-Seite
+der Action.
+
+Beim Anheben zu beachten:
+
+- **Django** bleibt auf 5.2, der Version mit Langzeitpflege. `django-stubs`,
+  `djangorestframework-stubs` und `mypy` hängen daran (`requirements-dev.txt`).
+- **Python-Pakete** bringen andere mit, und auch die stehen mit Version in der Datei. Wie
+  man sie findet, steht in [radish/backend/README.md](radish/backend/README.md),
+  Abschnitt „Lokal einrichten“.
+- **Postgres** nur innerhalb von 16. Eine neue Hauptversion liest die vorhandenen Daten
+  nicht, die Datenbank müsste umziehen.
+- **C-Bibliotheken:** `fetch-deps.sh` überspringt, was schon daliegt. Nach einem neuen
+  Commit den alten Klon löschen und das Skript noch einmal aufrufen.
+- **Emscripten:** das eigene `emsdk/` auf dieselbe Version bringen, in `emsdk/` mit
+  `git pull`, `./emsdk install 7.0.5` und `./emsdk activate 7.0.5`.
+
+Danach laufen die Prüfungen der betroffenen Unterprojekte, und die Images bauen.

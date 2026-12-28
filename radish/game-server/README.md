@@ -126,6 +126,11 @@ python manage.py runserver
 Fuer die Werkzeuge aus [Code-Qualitaet](#code-qualitaet) statt
 `requirements.txt` die `requirements-dev.txt` installieren.
 
+In `requirements.txt` hat jedes Paket eine feste Version, auch mitgebrachte wie
+`urllib3`. Fehlt eins, bricht der Build des Images ab. Wie man ein Paket ergaenzt,
+steht in [`radish/backend/README.md`](../backend/README.md), Abschnitt "Lokal
+einrichten".
+
 Danach ist die Instanz-API unter <http://localhost:8000/api/> erreichbar. Eine
 Admin-Oberflaeche gibt es nicht: game-server hat keine eigenen Models, und die
 API ruft nur das Backend auf.

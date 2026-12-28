@@ -12,7 +12,7 @@
 #
 # Der Build-Kontext ist deshalb die Wurzel des Repositorys, nicht
 # radish/game-server/ allein.
-FROM alpine:3.20 AS build
+FROM alpine:3.25.1 AS build
 
 # protobuf/protobuf-c-compiler fuer den Protobuf-Schritt (siehe
 # radish/cmake/protobuf-c.cmake und radish/protobuf/CMakeLists.txt): protobuf
@@ -62,7 +62,7 @@ RUN cmake -S radish -B build/radish -DCMAKE_BUILD_TYPE=Release \
 # in docker/backend/Dockerfile noetig: das einzige Paket mit nativen
 # Extensions (cryptography samt cffi, fuer die Token-Pruefung mit PyJWT, siehe
 # requirements.txt) gibt es als musllinux-Wheel, ohne Compiler im Image.
-FROM python:3.12-alpine
+FROM python:3.12.16-alpine3.25
 
 # Im Ziel-Image heisst das Programm radish_server, im Quellbaum (unter
 # radish/game-server-core/) bloss "server".
@@ -81,7 +81,11 @@ ENV RADISH_WORLD_PATH=/usr/local/share/radish/worlds/default.json
 WORKDIR /app
 # requirements.txt nur fuer die Installation, nicht ins Image.
 COPY radish/game-server/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
+# Der zweite Aufruf prueft nur, ob die Liste vollstaendig ist (siehe
+# docker/backend/Dockerfile).
+RUN pip install --no-cache-dir --no-deps -r /tmp/requirements.txt \
+    && pip install --no-index -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
 
 # Nur, was zur Laufzeit gebraucht wird: die beiden Python-Pakete. gunicorn
 # laedt config.wsgi direkt, manage.py braucht es im Image nicht. Bewusst nicht
