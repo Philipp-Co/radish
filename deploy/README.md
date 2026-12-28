@@ -46,6 +46,7 @@ Internet ──443──▶ caddy ──/auth/realms/radish/…, /auth/resources
 |---|---|
 | `docker-compose.yaml` | Alle Dienste für den Server |
 | `Caddyfile` | TLS und Weiterleitung an Keycloak und Backend |
+| `keycloak/` | Skripte für den laufenden Keycloak: Benutzer und Rollen anzeigen, Rolle zuweisen, `kcadm.sh` mit Anmeldung |
 | `generate-env.sh` | Schreibt `.env` mit Hostname und zufälligen Passwörtern |
 | `.env` | Hostname, Image-Tag, Passwörter und Secrets; nur auf dem Server, nicht im Repo |
 
@@ -493,8 +494,8 @@ rm ~/seed.sql
 Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
 Server im Admin-Bereich (Rolle `Radish-Admin`), den Armeekatalog mit der Rolle `Admin-Armee`, die Topics und die
 Regelseite des Forums im Forum selbst (Rolle `Admin-Forum`); was sich lokal ändert, kommt nicht von
-selbst hinüber. `Admin-Armee` hat anfangs niemand, auch `radish-admin` nicht: siehe „Rollen im Terminal anlegen und
-zuweisen“.
+selbst hinüber. `Admin-Armee` hat anfangs niemand, auch `radish-admin` nicht: siehe „Benutzer und Rollen im
+Terminal“.
 
 ### Anmelden
 
@@ -532,91 +533,66 @@ von `radish-admin`, den Mailversand. Realm-Einstellungen, Clients und Rollen gle
 `keycloak-config` bei jedem Start mit dem Image ab (siehe „Keycloak-Realm“); eine Änderung
 an denen aus dem Repo ist beim nächsten `docker compose up` wieder weg.
 
-### Rollen im Terminal anlegen und zuweisen
+### Benutzer und Rollen im Terminal
 
-Ohne Browser geht es mit `kcadm.sh` im Keycloak-Container. Die Rollen von radish sind
-Realm-Rollen: `Player`, `Radish-Admin`, `Admin-Forum`, `Admin-Armee`, `Technischer-User-Backend`,
-`Technischer-User-Server`. Aus `/opt/radish/deploy` eine Shell öffnen:
+Ohne Browser geht es mit den Skripten unter `deploy/keycloak/`, aus `/opt/radish/deploy`.
+Sie rufen `kcadm.sh` im Keycloak-Container auf, melden sich als `admin` mit
+`RADISH_KEYCLOAK_ADMIN_PASSWORD` aus `.env` an und löschen das Token danach wieder.
+
+Vorhandene Rollen anzeigen:
 
 ```bash
-sudo docker compose exec keycloak bash
+sudo ./keycloak/list-roles.sh
 ```
 
-Darin anmelden. Ohne `--password` fragt `kcadm.sh` nach dem Passwort aus
-`RADISH_KEYCLOAK_ADMIN_PASSWORD`, so landet es nicht in der History:
+Benutzer anzeigen (Benutzername, E-Mail-Adresse, ob das Konto aktiv ist). Mit einem Teil des
+Benutzernamens, der E-Mail-Adresse oder des Namens dahinter kommen nur die passenden:
 
 ```bash
-K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kcadm.config"
-$K config credentials $C --server http://localhost:8080 --realm master --user admin
+sudo ./keycloak/list-users.sh
 ```
 
-#### Neue Rolle anlegen
-
-Welche Rollen es gibt:
+Rolle zuweisen; danach zeigt das Skript die Rollen der Person. Sie braucht ein Konto,
+registriert sich also zuerst selbst:
 
 ```bash
-$K get roles $C -r radish --fields name
+sudo ./keycloak/assign-role.sh <benutzer> Admin-Forum
 ```
 
-Eine neue anlegen, hier `Admin-Forum`:
+`Player` steht dort nicht einzeln, sondern steckt in `default-roles-radish`. Die neue Rolle
+steht erst im nächsten Token; der Benutzer meldet sich dafür neu an. Bei Spielern und
+`radish-admin` bleibt eine so vergebene Rolle erhalten, `keycloak-config` fasst Benutzer
+nicht an. Die Rollen der Service-Accounts (`service-account-radish-backend`,
+`service-account-radish-game-server`) gleicht es dagegen bei jedem Start ab; eine Änderung
+dort gehört in `docker/keycloak/realm-radish.json`.
+
+#### Alles andere: `kcadm.sh`
+
+`keycloak/kcadm.sh` nimmt jeden Befehl von `kcadm.sh` und übernimmt nur die Anmeldung und
+das Aufräumen. Eine Rolle wieder entziehen:
 
 ```bash
-$K create roles $C -r radish -s name=Admin-Forum -s 'description=Verwaltet das Forum: pflegt die Topics und loescht fremde Beitraege.'
-```
-
-`Role with name Admin-Forum already exists` heißt: Es gibt sie schon, nichts zu tun. Bei
-`Admin-Forum` ist das nach einem Update der Normalfall, denn die Rolle steht in
-`docker/keycloak/realm-radish.json`, und `keycloak-config` legt sie beim Start an. Von Hand
-braucht man sie nur vorher. Der Name muss Zeichen für Zeichen stimmen, auch in Groß- und
-Kleinschreibung: Nach ihm prüft das Backend.
-
-Eine von Hand angelegte Rolle und ihre Zuweisungen lässt `keycloak-config` stehen. Sie fehlt
-aber auf jedem neu aufgesetzten Server. Eine Rolle, die radish braucht, gehört deshalb immer
-auch in `docker/keycloak/realm-radish.json`. Was eine Rolle darf, steht in
-[docs/rollen-und-berechtigungen.md](../docs/rollen-und-berechtigungen.md).
-
-#### Rolle einer Person zuweisen
-
-Die Person braucht ein Konto, sie registriert sich also zuerst selbst. Wer den Benutzernamen
-nicht genau kennt, sucht nach einem Teil davon:
-
-```bash
-$K get users $C -r radish -q username=<teil> --fields username,email
-```
-
-Rolle zuweisen, ansehen und wieder entziehen (`--rolename` darf mehrfach stehen):
-
-```bash
-$K add-roles $C -r radish --uusername <benutzer> --rolename Admin-Forum
-```
-
-```bash
-$K get-roles $C -r radish --uusername <benutzer>
-```
-
-```bash
-$K remove-roles $C -r radish --uusername <benutzer> --rolename Admin-Forum
+sudo ./keycloak/kcadm.sh remove-roles -r radish --uusername <benutzer> --rolename Admin-Forum
 ```
 
 Wer eine Rolle hat:
 
 ```bash
-$K get roles/Admin-Forum/users $C -r radish --fields username
+sudo ./keycloak/kcadm.sh get roles/Admin-Forum/users -r radish --fields username
 ```
 
-#### Danach
-
-Aufräumen, damit kein Token im Container liegen bleibt:
+Eine neue Rolle anlegen:
 
 ```bash
-rm /tmp/kcadm.config; exit
+sudo ./keycloak/kcadm.sh create roles -r radish -s name=<rolle> -s 'description=<beschreibung>'
 ```
 
-Die neue Rolle steht erst im nächsten Token; der Benutzer meldet sich dafür neu an. Bei
-Spielern und `radish-admin` bleibt eine so vergebene Rolle erhalten, `keycloak-config`
-fasst Benutzer nicht an. Die Rollen der Service-Accounts (`service-account-radish-backend`,
-`service-account-radish-game-server`) gleicht es dagegen bei jedem Start ab; eine Änderung
-dort gehört in `docker/keycloak/realm-radish.json`.
+`Role with name … already exists` heißt: Es gibt sie schon, nichts zu tun. Der Name muss
+Zeichen für Zeichen stimmen, auch in Groß- und Kleinschreibung: Nach ihm prüft das Backend.
+Eine von Hand angelegte Rolle und ihre Zuweisungen lässt `keycloak-config` stehen. Sie fehlt
+aber auf jedem neu aufgesetzten Server. Eine Rolle, die radish braucht, gehört deshalb immer
+auch in `docker/keycloak/realm-radish.json`. Was eine Rolle darf, steht in
+[docs/rollen-und-berechtigungen.md](../docs/rollen-und-berechtigungen.md).
 
 ## Keycloak-Realm
 
@@ -783,8 +759,9 @@ belegten die 64 Plätze. Deshalb nach dem ersten Update auf diesen Stand als `ra
 
 **Rolle für den Armeekatalog (einmalig):** Seit Dezember 2026 pflegt den Armeekatalog nur noch, wer die Rolle
 `Admin-Armee` hat; `Radish-Admin` genügt nicht mehr. `keycloak-config` legt die Rolle beim Update an, vergibt sie aber
-nicht: Bis dahin kann niemand den Katalog ändern. Deshalb gleich nach dem Update zuweisen, wie unter „Rolle einer Person
-zuweisen“, mit `--rolename Admin-Armee`. Die Person meldet sich danach neu an.
+nicht: Bis dahin kann niemand den Katalog ändern. Deshalb gleich nach dem Update zuweisen, mit
+`sudo ./keycloak/assign-role.sh <benutzer> Admin-Armee` (siehe „Benutzer und Rollen im Terminal“). Die Person meldet
+sich danach neu an.
 
 **Neue Keycloak-Version:** Steht in der neuen Revision ein anderes Keycloak
 (`docker/keycloak/Dockerfile`, `ARG KEYCLOAK_IMAGE`), baut Keycloak beim ersten Start
