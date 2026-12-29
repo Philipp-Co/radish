@@ -59,7 +59,8 @@ Rolle "Player" -- zwei Spieler, um Lobby und Spielstart durchzuspielen) oder
 `radish-admin` (Rolle "Radish-Admin", schaltet zusaetzlich den
 Admin-Tab frei -- siehe realm-radish.json). `forum-admin` / `forum-admin` hat nur
 die Rolle "Admin-Forum", `armee-admin` / `armee-admin` nur "Admin-Armee" (den
-Armee-Katalog im Adminbereich).
+Armee-Katalog im Adminbereich), `fluff-admin` / `fluff-admin` nur "Admin-Fluff" (Texte
+und Bilder der Fraktionen).
 
 ## Produktivbuild
 
@@ -173,6 +174,15 @@ Ergebnis mit hinein -- siehe dort und `radish/backend/web/interfaces/serving.py`
     schliessen und verschieben und fremde Beitraege loeschen. An seinen Post haengt der Autor bis
     zu fuenf PNGs, einzeln und erst, wenn der Post gespeichert ist. Das Backend liefert nur das ganze
     Bild: Die Vorschau verkleinert der Browser, und geladen wird ein Bild erst, wenn es in Sicht kommt.
+  - `community/fraktionen/` -- die Fraktionen unter `/games/community/fraktionen`: je Fraktion
+    des Armeekatalogs eine Kachel, dahinter unter `community/fraktionen/<name>` eine Seite mit
+    Banner, Inhaltsverzeichnis, Beschreibung und Arsenal (`api/fraktionen/factions/`). Einheiten,
+    Waffen und Ausruestung stehen mit den Grundwerten des Katalogs dort, dazu je ein Text und ein Bild.
+    Zugang mit "Player" oder "Admin-Fluff" (`factionGuard`); nur mit "Admin-Fluff" lassen sich
+    Texte und Bilder pflegen, direkt auf der Seite (`api/fraktionen/admin/articles/`). Text und
+    Katalog verbindet nur der Name: Wird im Katalog etwas umbenannt oder geloescht, erscheinen
+    die Texte dazu unter den Kacheln als "Ohne Eintrag im Armeekatalog" und lassen sich dort
+    neu zuordnen oder loeschen.
   - `community/wanted/` -- "Radish sucht" unter `/games/community/radish-sucht`:
     alle Beitraege, der neueste zuerst (`api/public/wanted/`, geht auch ohne
     Token). Den einzelnen Beitrag zeigt hier wie bei den News `shared/post-card/`. Mit der Rolle

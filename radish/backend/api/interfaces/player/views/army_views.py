@@ -20,6 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.domain.armies.catalog import species_with_catalog
 from api.domain.armies.queries import armies_with_costs
 from api.domain.armies.saving import delete_army
 from api.domain.armies.usage import army_for_change
@@ -29,7 +30,7 @@ from api.interfaces.player.serializers.army_list_serializer import ArmyListSeria
 from api.interfaces.player.serializers.army_write_serializer import ArmyWriteSerializer
 from api.interfaces.player.serializers.species_catalog_serializer import SpeciesCatalogSerializer
 from api.interfaces.player.views.request_player import request_player, request_user
-from api.models import Army, Player, Species
+from api.models import Army, Player
 
 
 class CatalogView(APIView):
@@ -41,14 +42,7 @@ class CatalogView(APIView):
     permission_classes = [IsAuthenticated, HasPlayerRole]
 
     def get(self, request: Request) -> Response:
-        species: QuerySet[Species] = Species.objects.prefetch_related(
-            "unit_types__profiles",
-            "weapons__unit_types",
-            "weapons__profiles",
-            "equipment__unit_types",
-            "equipment__profiles",
-        )
-        return Response({"species": SpeciesCatalogSerializer(species, many=True).data})
+        return Response({"species": SpeciesCatalogSerializer(species_with_catalog(), many=True).data})
 
 
 class ArmyListView(APIView):

@@ -36,6 +36,7 @@ describe('CommunityHomeComponent', () => {
       canOpenAdmin: signal(false),
       isForumAdmin: signal(false),
       canUseForum,
+      canReadFactions: signal(true),
       displayName: signal('Anna'),
     };
     const api = {

@@ -9,11 +9,11 @@ from collections import defaultdict
 from typing import TypedDict
 from uuid import UUID
 
-from django.db import connection, transaction
+from django.db import transaction
 
 from api.domain.errors import Conflict, NotFound
-from api.domain.forum.images import clean_png
 from api.domain.forum.post_locks import locked_own_post_in_open_thread
+from api.domain.images import clean_png, release_connection
 from api.models.forum import Attachment, Post
 from api.models.forum.attachment import ATTACHMENTS_PER_POST_MAX
 
@@ -51,7 +51,7 @@ def add_own_attachment(post_id: int, author_id: int, data: bytes) -> AttachmentD
     # anhaengen darf, und nachher, weil sich das inzwischen geaendert haben kann.
     with transaction.atomic():
         _locked_own_post_with_room(post_id, author_id)
-    _release_connection()
+    release_connection()
     image: bytes = clean_png(data)
     with transaction.atomic():
         post: Post = _locked_own_post_with_room(post_id, author_id)
@@ -137,14 +137,6 @@ def _locked_own_post_with_room(post_id: int, author_id: int) -> Post:
     if post.attachments.count() >= ATTACHMENTS_PER_POST_MAX:
         raise Conflict(f"Ein Post hat höchstens {ATTACHMENTS_PER_POST_MAX} Anhänge.")
     return post
-
-
-def _release_connection() -> None:
-    # Sonst haelt die Anfrage sie bis zum Ende: zehn wartende Uploads, und der Pool
-    # (config/settings.py) ist fuer alle leer. Die naechste Abfrage holt eine neue.
-    # In einer Transaktion (Tests) ginge mit der Verbindung auch diese verloren.
-    if not connection.in_atomic_block:
-        connection.close()
 
 
 def _post_id_of(attachment_id: UUID) -> int:

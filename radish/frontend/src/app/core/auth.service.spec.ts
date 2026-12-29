@@ -97,6 +97,18 @@ describe('AuthService', () => {
       expect(auth.canOpenAdmin()).toBe(canOpenAdmin);
     });
 
+    it.each([
+      [['Player'], true, false],
+      [['Admin-Fluff'], true, true],
+      [['Radish-Admin'], false, false],
+    ])('laesst mit den Rollen %s die Fraktionen lesen: %s, pflegen: %s', (roles, canReadFactions, isFluffAdmin) => {
+      storeTokens({ accessToken: jwt({ realm_access: { roles } }), expiresInMs: 3_600_000 });
+      const auth = create();
+
+      expect(auth.canReadFactions()).toBe(canReadFactions);
+      expect(auth.isFluffAdmin()).toBe(isFluffAdmin);
+    });
+
     it('faellt beim Namen auf preferred_username zurueck', () => {
       storeTokens({ accessToken: jwt({ preferred_username: 'test-user' }), expiresInMs: 3_600_000 });
       expect(create().displayName()).toBe('test-user');

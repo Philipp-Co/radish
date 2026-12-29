@@ -135,6 +135,10 @@
         "description": "Pflegt den Armeekatalog: Spezies, Einheitentypen, Profile, Waffen und Ausruestung."
       },
       {
+        "name": "Admin-Fluff",
+        "description": "Pflegt die Seiten der Fraktionen: Banner, Bilder und Texte."
+      },
+      {
         "name": "default-roles-radish",
         "description": "${role_default-roles}",
         "composite": true,
@@ -259,6 +263,24 @@
       ],
       "email": "armee-admin@example.com",
       "firstName": "Armee",
+      "lastName": "Admin"
+    },
+    {
+      "username": "fluff-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "fluff-admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "Admin-Fluff"
+      ],
+      "email": "fluff-admin@example.com",
+      "firstName": "Fluff",
       "lastName": "Admin"
     }
   ]

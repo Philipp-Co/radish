@@ -78,3 +78,14 @@ export const forumGuard: CanActivateFn = () => {
   const router = inject(Router);
   return inject(AuthService).canUseForum() || router.createUrlTree(['/games/community']);
 };
+
+/**
+ * @brief Schuetzt die Fraktionen: nur mit der Rolle "Player" oder "Admin-Fluff" geht es weiter, sonst zurueck zur Community.
+ *
+ * Setzt authGuard an der Elternroute "games" voraus. Durchgesetzt werden die Rollen im Backend
+ * (radish/backend/api/interfaces/fraktionen/roles/).
+ */
+export const factionGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  return inject(AuthService).canReadFactions() || router.createUrlTree(['/games/community']);
+};

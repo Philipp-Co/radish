@@ -77,6 +77,8 @@ ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Radis
 FORUM_ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Admin-Forum"]}}
 # Nur "Admin-Armee", ohne "Player", wie der User "armee-admin".
 ARMY_ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Admin-Armee"]}}
+# Nur "Admin-Fluff", ohne "Player", wie der User "fluff-admin".
+FLUFF_ADMIN_TOKEN: TestToken = {"azp": "radish-web", "realm_access": {"roles": ["Admin-Fluff"]}}
 SERVER_TOKEN: TestToken = {"azp": "radish-game-server", "realm_access": {"roles": ["Technischer-User-Server"]}}
 
 # Fester Katalog fuer die Tests: die Spezies "Menschen" und je TerrainCode

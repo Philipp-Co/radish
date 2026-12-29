@@ -8,7 +8,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from api.domain.forum import threads
-from api.domain.forum.images import clean_png
+from api.domain.images import clean_png
 from api.tests.domain.forum.image_helpers import saved
 from api.tests.helpers import TestResponse
 from api.tests.interfaces.forum.forum_test_case import ForumTestCase

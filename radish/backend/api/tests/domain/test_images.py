@@ -9,8 +9,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 from api.domain.errors import Busy, Invalid
-from api.domain.forum.images import clean_png
-from api.models.forum.attachment import ATTACHMENT_PIXELS_MAX
+from api.domain.images import PIXELS_MAX, clean_png
 from api.tests.domain.forum.image_helpers import saved
 
 SECRET: bytes = b"geheime-notiz"
@@ -87,23 +86,26 @@ class CleanPngTests(SimpleTestCase):
     def test_zu_viele_pixel_fallen_vor_dem_dekodieren_auf(self) -> None:
         message: str = "Höchstens 4096 × 4096 Pixel."
         size: tuple[int, int]
-        for size in ((ATTACHMENT_PIXELS_MAX + 1, 1), (1, ATTACHMENT_PIXELS_MAX + 1), (100_000, 100_000)):
+        for size in ((PIXELS_MAX + 1, 1), (1, PIXELS_MAX + 1), (100_000, 100_000)):
             with self.subTest(size=size), mock.patch("PIL.ImageFile.ImageFile.load") as load:
                 self.assert_rejected(with_size(self.png, *size), message)
                 load.assert_not_called()
 
-        widest: bytes = saved(Image.new("L", (ATTACHMENT_PIXELS_MAX, 1)))
-        self.assertEqual(Image.open(BytesIO(clean_png(widest))).size, (ATTACHMENT_PIXELS_MAX, 1))
+        widest: bytes = saved(Image.new("L", (PIXELS_MAX, 1)))
+        self.assertEqual(Image.open(BytesIO(clean_png(widest))).size, (PIXELS_MAX, 1))
 
     def test_zu_grosses_ergebnis(self) -> None:
-        with mock.patch("api.domain.forum.images.ENCODED_BYTES_MAX", 10):
-            self.assert_rejected(self.png, "Das Bild ist zu groß. Bitte verkleinern.")
+        size: int = len(clean_png(self.png))
+
+        self.assertTrue(clean_png(self.png, size))
+        with self.assertRaisesMessage(Invalid, "Das Bild ist zu groß. Bitte verkleinern."):
+            clean_png(self.png, size - 1)
 
     def test_ohne_freien_platz_wird_abgelehnt(self) -> None:
         taken: Semaphore = Semaphore(0)
         with (
-            mock.patch("api.domain.forum.images._slots", taken),
-            mock.patch("api.domain.forum.images.SLOT_WAIT_SECONDS", 0.01),
+            mock.patch("api.domain.images._slots", taken),
+            mock.patch("api.domain.images.SLOT_WAIT_SECONDS", 0.01),
         ):
             with self.assertRaises(Busy):
                 clean_png(self.png)

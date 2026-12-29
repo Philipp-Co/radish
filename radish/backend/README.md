@@ -53,6 +53,11 @@ api/
     armies/              Pflege des Armeekatalogs unter /api/armies/admin/catalog/... (nur "Admin-Armee", ADR 8): Spezies,
                          Einheitentypen, Profile, Waffen, Ausrüstung. <art>/<id>/removal-impact/ sagt vor dem Löschen, wie
                          viele Armeen, Spieler und Spiele es trifft und was danach jeder tragen darf
+    fraktionen/          Seiten der Fraktionen unter /api/fraktionen/... (Rolle "Player" oder "Admin-Fluff", ADR 8): factions/ listet
+                         sie, factions/<name>/ liefert Text, Banner und Arsenal in einer Antwort, images/<uuid>/ ein Bild mit der
+                         Id als ETag. presentation.py verbindet Armeekatalog und Artikel über die Namen. admin/articles/ (nur
+                         "Admin-Fluff") pflegt Texte und Bilder; das Bild kommt einzeln mit PUT <id>/image/ (multipart,
+                         "file", PNG, Banner bis 20 MB, sonst 5 MB)
     impressum/           GET public/impressum/, PATCH admin/impressum/ ändert nur die genannten Felder
     datenschutz/         ebenso für die Werte der Datenschutzseite: public/datenschutz/, admin/datenschutz/
     lizenzen/            GET public/lizenzen/, POST admin/lizenzen/, DELETE admin/lizenzen/<id>/
@@ -60,10 +65,13 @@ api/
                          je Bereich: views/, roles/, serializers/
   domain/                Geschäftslogik ohne HTTP
     errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed, Busy)
+    images.py            Kodiert hochgeladene PNGs neu, damit nur Pixel und Transparenz gespeichert werden und nichts, was
+                         in der Datei sonst noch steckt; wie errors.py für alle Subsysteme da (ADR 11)
     games/               Matchmaking (erstellen, beitreten, starten, verlassen), Wahl von Armee und Punktelimit in
                          der Lobby (lobby.py) und Spielende
-    armies/              Armeen: Regeln des Katalogs, speichern, Kosten laden, Passung und Sperre im Spiel; einen
-                         Katalogeintrag samt seiner Verwendung in den Armeen löschen (catalog_removal.py)
+    armies/              Armeen: den Katalog lesen, samt dem, was jede Einheit tragen kann (catalog.py), seine Regeln,
+                         speichern, Kosten laden, Passung und Sperre im Spiel; einen Katalogeintrag samt seiner
+                         Verwendung in den Armeen löschen (catalog_removal.py)
     players.py           Player zum angemeldeten User, zu einem Namen und zu Ids
     social/              Freundesystem: Freundschaften (höchstens 100 je Spieler), Ignorieren, Einladungen, Chat.
                          In sich abgeschlossen (ADR 3):
@@ -88,9 +96,10 @@ api/
                          ..._own_..., das Gegenstück für Forum-Admins prüft keine Autorschaft. Von einem Benutzer kennt es nur Id und Name
                          (authors.py); die Id hat den Wert von Player.id, ohne Fremdschlüssel. Kennt kein anderes
                          Thema der domain. Gesperrt wird in der Reihenfolge Autor, Topic, Thread, Post (post_locks.py). Anhänge
-                         (attachments.py) sind PNGs in der Datenbank, höchstens 5 je Post. images.py kodiert jedes Bild neu, damit nur
-                         Pixel und Transparenz gespeichert werden und nichts, was in der hochgeladenen Datei sonst noch steckt;
+                         (attachments.py) sind PNGs in der Datenbank, höchstens 5 je Post, neu kodiert von domain/images.py;
                          eine kleinere Fassung für die Vorschau gibt es nicht, das Verkleinern übernimmt das Frontend
+    fraktionen/          Artikel: Text und Bild zu einer Fraktion, Einheit, Waffe oder Ausrüstung (articles.py,
+                         article_images.py). Zugeordnet nur über eingetragene Namen; kennt den Armeekatalog nicht
     servers/             Aufrufe an die Spielinstanzen, Zugangscodes
     maps/                Karten: als Dokument lesen, nach den Regeln des Spiels prüfen, speichern
   models/                Datenbankmodelle, eine Datei je Model
@@ -342,9 +351,11 @@ Meldung.
 | `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre Interface-Schicht dazu `HasAdminRole` | drei abgeschlossene Module (ADR 6), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
-| `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst und `domain.errors`, `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
+| `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst, `domain.errors` und `domain.images` (ADR 11), `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
 | nur `api.models` und `interfaces.urls` importieren `forum` | dieselbe Grenze von der anderen Seite |
 | `interfaces.armies` importiert weder `admin` noch `player` noch `servers` | die Pflege des Armeekatalogs hat eine eigene Rolle (ADR 8) und hängt an keinem dieser Bereiche |
+| `models.fraktionen` und `domain.fraktionen` importieren aus `api` nur `fraktionen` selbst, `domain.errors` und `domain.images` (ADR 11), `interfaces.fraktionen` dazu `domain.armies.catalog`, `has_player_role` und `auth.roles.realm_roles` | die Fraktionen hängen nicht am Armeekatalog; nur die Interface-Schicht liest ihn |
+| nur `api.models` und `interfaces.urls` importieren `fraktionen` | dieselbe Grenze von der anderen Seite |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
 | außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |
 | `domain.notifications` importiert weder `rest_framework` noch `django.http` | wie überall in der domain |

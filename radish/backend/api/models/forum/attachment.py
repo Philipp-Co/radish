@@ -6,8 +6,6 @@ from api.models.forum.post import Post
 
 # So gross darf eine hochgeladene PNG hoechstens sein, in Byte.
 ATTACHMENT_BYTES_MAX: int = 5 * 1024 * 1024
-# So viele Pixel darf sie je Seite hoechstens haben.
-ATTACHMENT_PIXELS_MAX: int = 4096
 # So viele Anhaenge darf ein Post hoechstens haben.
 ATTACHMENTS_PER_POST_MAX: int = 5
 
