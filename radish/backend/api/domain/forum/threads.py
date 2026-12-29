@@ -13,9 +13,10 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
+from api.domain.caching import invalidate
 from api.domain.errors import Conflict, Forbidden, NotFound
 from api.domain.forum.authors import AuthorIdentity, saved_author
-from api.domain.forum.topics import locked_topic, topic_document
+from api.domain.forum.topics import TOPICS_AREA, locked_topic, topic_document
 from api.models.forum import Thread, Topic
 
 logger = logging.getLogger(__name__)
@@ -156,6 +157,7 @@ def create_thread(
             description=description,
             content=content,
         )
+        invalidate(TOPICS_AREA)
     logger.info("Thread %d in Topic %d angelegt.", thread.id, topic_id)
     return thread_document(thread.id, identity.id)
 
@@ -207,6 +209,7 @@ def set_thread_closed(thread_id: int, reader_id: int, closed: bool) -> ThreadDoc
         thread: Thread = locked_thread(thread_id)
         thread.is_closed = closed
         thread.save(update_fields=["is_closed"])
+        invalidate(TOPICS_AREA)
     logger.info("Thread %d %s.", thread_id, "geschlossen" if closed else "geoeffnet")
     return thread_document(thread_id, reader_id)
 
@@ -231,6 +234,7 @@ def move_thread(thread_id: int, reader_id: int, topic_id: int) -> ThreadDocument
         thread: Thread = locked_thread(thread_id)
         thread.topic = topic
         thread.save(update_fields=["topic"])
+        invalidate(TOPICS_AREA)
     logger.info("Thread %d nach Topic %d verschoben.", thread_id, topic_id)
     return thread_document(thread_id, reader_id)
 
@@ -249,6 +253,7 @@ def delete_own_thread(thread_id: int, author_id: int) -> None:
     """
     with transaction.atomic():
         _locked_own_open_thread(thread_id, author_id).delete()
+        invalidate(TOPICS_AREA)
     logger.info("Thread %d vom Autor geloescht.", thread_id)
 
 
@@ -263,6 +268,7 @@ def delete_thread(thread_id: int) -> None:
     """
     with transaction.atomic():
         locked_thread(thread_id).delete()
+        invalidate(TOPICS_AREA)
     logger.info("Thread %d von einem Admin geloescht.", thread_id)
 
 

@@ -9,7 +9,7 @@ from api.domain.wanted import posts
 class WantedPostListView(APIView):
     """
     Alle Beitraege von "Radish sucht", der neueste zuerst, unter {"posts": [...]}
-    (wanted.posts.all_posts). Lesen darf sie jeder, auch ohne Anmeldung (ADR 4);
+    (wanted.posts.all_documents). Lesen darf sie jeder, auch ohne Anmeldung (ADR 4);
     gepflegt werden sie im Adminbereich (admin/views/admin_wanted_views.py).
     """
 
@@ -18,4 +18,4 @@ class WantedPostListView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request: Request) -> Response:
-        return Response({"posts": [posts.post_document(post) for post in posts.all_posts()]})
+        return Response({"posts": posts.all_documents()})

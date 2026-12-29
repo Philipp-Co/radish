@@ -9,12 +9,17 @@ was jeder Einheitentyp tragen kann. Gepflegt wird der Katalog ueber interfaces/a
 
 from typing import TypedDict
 
+from django.conf import settings
 from django.db.models import QuerySet
 
 from api.domain.armies.draft import ENTITY_WEAPON_CLASSES, WeaponKey
 from api.domain.armies.rules import UNIT_WEAPON_LIMITS
+from api.domain.caching import cached, invalidate
 from api.domain.errors import NotFound
 from api.models import EntityProfile, Equipment, Species, UnitType, Weapon
+
+# Der Cache-Bereich der Namen und Kataloge aller Spezies.
+CATALOG_AREA: str = "armies.catalog"
 
 # Welche Slots und welche Hoechstzahl fuer eine Waffe gelten, haengt an ihrer Klasse.
 _KEY_OF_WEAPON_CLASS: dict[str, WeaponKey] = {
@@ -118,12 +123,12 @@ def species_with_catalog() -> QuerySet[Species]:
 
 
 def species_names() -> list[str]:
-    """Die Namen aller Spezies, sortiert."""
-    return list(Species.objects.order_by("name").values_list("name", flat=True))
+    """Die Namen aller Spezies, sortiert, aus dem Cache, wenn sie dort stehen."""
+    return cached(CATALOG_AREA, "names", _stored_names, lambda: settings.CACHE_FACTIONS_SECONDS)
 
 
 def species_catalog(name: str) -> SpeciesDocument:
-    """Laedt den Katalog einer Spezies.
+    """Laedt den Katalog einer Spezies, aus dem Cache, wenn er dort steht.
 
     Args:
         name: Ihr Name, genau wie im Katalog.
@@ -134,6 +139,22 @@ def species_catalog(name: str) -> SpeciesDocument:
     Raises:
         NotFound: Es gibt keine Spezies mit diesem Namen.
     """
+    # Ein unbekannter Name wirft und wird nicht gespeichert, erfundene fuellen den Cache also nicht.
+    return cached(
+        CATALOG_AREA, f"species:{name}", lambda: _stored_catalog(name), lambda: settings.CACHE_FACTIONS_SECONDS
+    )
+
+
+def catalog_changed() -> None:
+    """Verwirft, was vom Katalog im Cache steht; nach jeder Aenderung an einem seiner Eintraege aufzurufen."""
+    invalidate(CATALOG_AREA)
+
+
+def _stored_names() -> list[str]:
+    return list(Species.objects.order_by("name").values_list("name", flat=True))
+
+
+def _stored_catalog(name: str) -> SpeciesDocument:
     species: Species | None = _species_named(name)
     if species is None:
         raise NotFound(f"„{name}“ steht nicht im Armeekatalog.")

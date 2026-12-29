@@ -1,19 +1,24 @@
 """
 Die Beitraege von "Radish sucht": Admins pflegen sie, lesen kann sie jeder.
-Das Subsystem kennt kein anderes; aus api importiert es nur seine Tabelle und
-die fachlichen Fehler.
+Das Subsystem kennt kein anderes; aus api importiert es nur seine Tabelle, die
+fachlichen Fehler und den Cache.
 """
 
 import logging
 from datetime import datetime
 from typing import TypedDict
 
+from django.conf import settings
 from django.db import transaction
 
+from api.domain.caching import cached, invalidate
 from api.domain.errors import NotFound
 from api.models.wanted import WantedPost
 
 logger = logging.getLogger(__name__)
+
+# Der Cache-Bereich der Liste.
+WANTED_AREA: str = "wanted"
 
 
 class WantedPostDocument(TypedDict):
@@ -46,6 +51,20 @@ def all_posts() -> list[WantedPost]:
     return list(WantedPost.objects.order_by("-id"))
 
 
+def all_documents() -> list[WantedPostDocument]:
+    """Liefert alle Beitraege fuer die API, aus dem Cache, wenn sie dort stehen.
+
+    Returns:
+        Die Dokumente in der Reihenfolge von all_posts.
+    """
+    return cached(
+        WANTED_AREA,
+        "all",
+        lambda: [post_document(post) for post in all_posts()],
+        lambda: settings.CACHE_WANTED_SECONDS,
+    )
+
+
 def create_post(title: str, text: str) -> WantedPost:
     """Legt einen Beitrag an.
 
@@ -57,6 +76,7 @@ def create_post(title: str, text: str) -> WantedPost:
         Der gespeicherte Beitrag.
     """
     post: WantedPost = WantedPost.objects.create(title=title, text=text)
+    invalidate(WANTED_AREA)
     logger.info("Beitrag %d angelegt.", post.id)
     return post
 
@@ -84,6 +104,7 @@ def update_post(post_id: int, title: str, text: str) -> WantedPost:
         post.title = title
         post.text = text
         post.save()
+        invalidate(WANTED_AREA)
     logger.info("Beitrag %d geaendert.", post_id)
     return post
 
@@ -101,6 +122,7 @@ def delete_post(post_id: int) -> None:
     deleted, _ = WantedPost.objects.filter(id=post_id).delete()
     if not deleted:
         raise _not_found()
+    invalidate(WANTED_AREA)
     logger.info("Beitrag %d geloescht.", post_id)
 
 

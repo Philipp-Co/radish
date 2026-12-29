@@ -7,13 +7,19 @@ seine Tabellen und die fachlichen Fehler (ADR 6).
 import logging
 from typing import TypedDict
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, QuerySet
 
+from api.domain.caching import cached, invalidate
 from api.domain.errors import Conflict, NotFound
 from api.models.forum import Thread, Topic
 
 logger = logging.getLogger(__name__)
+
+# Der Cache-Bereich der Liste. Sie zaehlt die offenen Threads, deshalb verwirft ihn
+# auch threads.py.
+TOPICS_AREA: str = "forum.topics"
 
 
 class TopicDocument(TypedDict):
@@ -26,8 +32,13 @@ class TopicDocument(TypedDict):
 
 
 def all_topics() -> list[TopicDocument]:
-    """Laedt alle Topics, nach Namen sortiert."""
-    return _documents(Topic.objects.order_by("name"))
+    """Laedt alle Topics, nach Namen sortiert, aus dem Cache, wenn sie dort stehen."""
+    return cached(
+        TOPICS_AREA,
+        "all",
+        lambda: _documents(Topic.objects.order_by("name")),
+        lambda: settings.CACHE_FORUM_TOPICS_SECONDS,
+    )
 
 
 def topic_document(topic_id: int) -> TopicDocument:
@@ -63,6 +74,7 @@ def create_topic(name: str, description: str) -> TopicDocument:
     """
     topic: Topic = Topic(name=name, description=description)
     _save(topic)
+    invalidate(TOPICS_AREA)
     logger.info("Topic %d angelegt.", topic.id)
     return topic_document(topic.id)
 
@@ -87,6 +99,7 @@ def update_topic(topic_id: int, name: str, description: str) -> TopicDocument:
         topic.name = name
         topic.description = description
         _save(topic)
+        invalidate(TOPICS_AREA)
     logger.info("Topic %d geaendert.", topic_id)
     return topic_document(topic_id)
 
@@ -106,6 +119,7 @@ def delete_topic(topic_id: int) -> None:
         # geloeschten Thread. list() fuehrt die Abfrage aus, erst sie sperrt.
         list(Thread.objects.select_for_update().filter(topic=topic).order_by("id").values_list("id"))
         topic.delete()
+        invalidate(TOPICS_AREA)
     logger.info("Topic %d geloescht.", topic_id)
 
 

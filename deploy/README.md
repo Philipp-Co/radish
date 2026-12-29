@@ -491,6 +491,13 @@ sudo docker compose exec db psql -U radish_owner -d radish -c 'SELECT count(*) F
 rm ~/seed.sql
 ```
 
+Zuletzt das Backend neu starten. Es hält selten geänderte Seiten im Speicher, und was `psql` schreibt, sieht es
+nicht: Hat vorher jemand das leere Forum geöffnet, bliebe es sonst bis zu 30 Tage leer.
+
+```bash
+sudo docker compose restart backend
+```
+
 Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
 Server im Admin-Bereich (Rolle `Radish-Admin`), den Armeekatalog mit der Rolle `Admin-Armee`, die Topics und die
 Regelseite des Forums im Forum selbst (Rolle `Admin-Forum`), Banner, Bilder und Texte der Fraktionen mit der Rolle
@@ -834,6 +841,11 @@ sichern geht mit `-n radish` bzw. `-n keycloak`.
   Redirect-URIs und Web Origins von `radish-web` zieht `keycloak-config` nach.
 - **Ein neuer Server verschickt keine Mails.** „Passwort vergessen“ und E-Mail-Bestätigung
   gehen erst, wenn der Mailserver eingerichtet ist (siehe „Mailversand einrichten“).
+- **Cache:** Forenregeln, Topics, News, „Radish sucht“ und Fraktionen kommen aus dem Speicher des Backends. Änderungen
+  in der Anwendung sind sofort zu sehen, direkte Änderungen in der Datenbank erst nach
+  `sudo docker compose restart backend`. Wie lange die Seiten höchstens gelten, lässt sich in `.env` mit
+  `RADISH_CACHE_…` ändern; die Variablen und ihre Defaults stehen in
+  [radish/backend/README.md](../radish/backend/README.md), Abschnitt „Cache“. Danach `sudo docker compose up -d`.
 - **Geteilte Instanz:** Anwendung und Keycloak teilen sich Speicher, Verbindungen und
   die Postgres-Version. Keycloaks Verbindungspool ist deshalb auf 20 begrenzt
   (`KC_DB_POOL_MAX_SIZE`), Postgres nimmt 100 an.

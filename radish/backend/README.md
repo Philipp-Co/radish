@@ -67,6 +67,7 @@ api/
     errors.py            fachliche Fehler (Invalid, Forbidden, NotFound, Conflict, ServiceFailed, Busy)
     images.py            Kodiert hochgeladene PNGs neu, damit nur Pixel und Transparenz gespeichert werden und nichts, was
                          in der Datei sonst noch steckt; wie errors.py für alle Subsysteme da (ADR 11)
+    caching.py           Selten geänderte Dokumente zwischenspeichern und verwerfen; ebenfalls für alle da (ADR 12)
     games/               Matchmaking (erstellen, beitreten, starten, verlassen), Wahl von Armee und Punktelimit in
                          der Lobby (lobby.py) und Spielende
     armies/              Armeen: den Katalog lesen, samt dem, was jede Einheit tragen kann (catalog.py), seine Regeln,
@@ -135,6 +136,41 @@ Klartext) nur, bis ihr Empfänger sie bekommen hat. Den Verlauf hält allein der
 Der Text einer Nachricht kommt nie ins Log. Ausnahme nur in der
 Entwicklung: Mit `RADISH_DEBUG=1` und `RADISH_LOG_LEVEL=debug` schreibt Django jede
 SQL-Abfrage samt Werten mit.
+
+## Cache
+
+Dokumente, die sich selten ändern, kann die domain mit [`api/domain/caching.py`](api/domain/caching.py) zwischenspeichern
+([ADR 12](../../docs/adrs/adr_12_zwischenspeicher-als-baustein-der-domain.md)). Dahinter steht Djangos Cache-Framework im
+Speicher des Prozesses: Nach einem Neustart ist er leer, und er stimmt nur, solange das Backend ein Prozess ist.
+
+- **Token und Rolle prüft weiter jede Anfrage.** Der Cache ersetzt nur die Abfragen der domain. `cache_page` an einer View
+  antwortete vor dieser Prüfung.
+- **Eine Änderung ist sofort sichtbar.** Jede Funktion, die etwas ändert, verwirft ihren Bereich nach dem Commit. Die Dauern
+  unten sind nur ein Netz.
+- **Wer am Code vorbei schreibt** (`manage.py seed`, `psql`), startet das Backend danach neu.
+
+| Variable | Default | Was |
+|---|---|---|
+| `RADISH_CACHE_FORUM_RULES_SECONDS` | `2592000` (30 Tage) | Regeln, Konsequenzen und Text der Regelseite |
+| `RADISH_CACHE_FORUM_TOPICS_SECONDS` | `2592000` | Liste der Topics |
+| `RADISH_CACHE_WANTED_SECONDS` | `2592000` | „Radish sucht“ |
+| `RADISH_CACHE_FACTIONS_SECONDS` | `2592000` | Seiten der Fraktionen |
+| `RADISH_CACHE_NEWS_RESET_TIME` | `00:00` | Uhrzeit, zu der die News verfallen |
+| `RADISH_CACHE_TIME_ZONE` | `Europe/Berlin` | Zeitzone dieser Uhrzeit |
+
+Was gecacht wird und was es verwirft:
+
+| Bereich | Inhalt | Verworfen durch |
+|---|---|---|
+| `forum.rules` | Regeln, Konsequenzen und Text der Regelseite, je ein Eintrag | jede Änderung an einem der drei |
+| `forum.topics` | Liste der Topics mit der Zahl ihrer offenen Threads | jede Änderung an einem Topic; Threads anlegen, schließen, öffnen, verschieben und löschen |
+| `wanted` | alle Beiträge von „Radish sucht“ | jede Änderung an einem Beitrag |
+| `news` | die erste Seite der veröffentlichten News | jede Änderung an einem Eintrag; außerdem läuft sie ab, wenn der nächste geplante Eintrag erscheint, spätestens um `RADISH_CACHE_NEWS_RESET_TIME` |
+| `armies.catalog` | die Namen aller Spezies und je Spezies ihr Katalog, für die Seiten der Fraktionen | jede Änderung am Armeekatalog (`catalog_changed`) |
+| `fraktionen.articles` | je Fraktion ihre Artikel und die Ids aller Banner, nie die Bilder selbst | jede Änderung an einem Artikel oder seinem Bild |
+
+Die Defaults stehen in [`config/cache_config.py`](config/cache_config.py). `0` Sekunden schalten den Cache eines Bereichs ab,
+leer gilt wie nicht gesetzt, mit einem ungültigen Wert startet das Backend nicht.
 
 ## Lokal einrichten
 
