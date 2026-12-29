@@ -5,6 +5,7 @@ MAY_IMPORT: tuple[str, ...] = (
     "api.domain.fraktionen",
     "api.domain.errors",
     "api.domain.images",
+    "api.domain.caching",
 )
 # Nur sie kennt den Armeekatalog, und auch davon nur das Lesen.
 INTERFACES_MAY_IMPORT: tuple[str, ...] = (
@@ -22,9 +23,10 @@ class FraktionenArchitectureTests(ArchitectureTestCase):
     def test_fraktionen_kennt_kein_anderes_subsystem(self) -> None:
         """
         Tabelle und Ablaeufe haengen an keiner anderen Komponente (ADR 6): aus api
-        importieren sie nur sich selbst und die gemeinsamen Bausteine api.domain.errors
-        und api.domain.images (ADR 11). Allein die Interface-Schicht liest dazu den
-        Armeekatalog und fuehrt beides ueber die Namen zusammen.
+        importieren sie nur sich selbst und die gemeinsamen Bausteine api.domain.errors,
+        api.domain.images (ADR 11) und api.domain.caching (ADR 12). Allein die
+        Interface-Schicht liest dazu den Armeekatalog und fuehrt beides ueber die Namen
+        zusammen.
         """
         self.assert_imports_only("models/fraktionen", MAY_IMPORT)
         self.assert_imports_only("domain/fraktionen", MAY_IMPORT)

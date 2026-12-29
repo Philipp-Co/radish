@@ -15,7 +15,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-from config import log_config
+from config import cache_config, log_config
 from config.database import database
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -170,6 +170,21 @@ DATABASES = {
         },
     ),
 }
+
+
+# Zwei Caches im Speicher des Prozesses: "default" zaehlt fuer die Throttles
+# (ADR 9), "pages" haelt selten geaenderte Seiten (api/domain/caching.py,
+# ADR 12). Aufbau, Defaults und Umgebungsvariablen in config/cache_config.py.
+CACHES = cache_config.CACHES
+CACHE_FORUM_RULES_SECONDS = cache_config.seconds("RADISH_CACHE_FORUM_RULES_SECONDS")
+CACHE_FORUM_TOPICS_SECONDS = cache_config.seconds("RADISH_CACHE_FORUM_TOPICS_SECONDS")
+CACHE_WANTED_SECONDS = cache_config.seconds("RADISH_CACHE_WANTED_SECONDS")
+CACHE_FACTIONS_SECONDS = cache_config.seconds("RADISH_CACHE_FACTIONS_SECONDS")
+CACHE_NEWS_RESET_TIME = cache_config.time_of_day("RADISH_CACHE_NEWS_RESET_TIME")
+CACHE_TIME_ZONE = cache_config.time_zone("RADISH_CACHE_TIME_ZONE")
+
+# Tests laufen ohne den Cache "pages".
+TEST_RUNNER = "config.test_runner.RadishTestRunner"
 
 
 # Password validation

@@ -1,18 +1,20 @@
 """
 Die Eintraege der News: Admins pflegen sie, lesen kann sie jeder, sobald ihr
 Veroeffentlichungsdatum erreicht ist. Das Modul kennt kein anderes Subsystem
-(ADR 6); aus api importiert es nur seine Tabelle und die fachlichen Fehler.
+(ADR 6); aus api importiert es nur seine Tabelle, die fachlichen Fehler und den Cache.
 """
 
 import logging
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import TypedDict
 
+from django.conf import settings
 from django.core.paginator import Page, Paginator
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Min, QuerySet
 from django.utils import timezone
 
+from api.domain.caching import cached, invalidate
 from api.domain.errors import NotFound
 from api.models.news import NewsEntry
 
@@ -20,6 +22,9 @@ logger = logging.getLogger(__name__)
 
 # So viele Eintraege gibt es hoechstens auf einmal.
 PAGE_SIZE: int = 20
+
+# Der Cache-Bereich der veroeffentlichten Eintraege.
+NEWS_AREA: str = "news"
 
 
 class NewsEntryDocument(TypedDict):
@@ -67,6 +72,22 @@ def published_page(number: str | None) -> Page[NewsEntry]:
     return _page(NewsEntry.objects.filter(published_at__lte=timezone.now()), number)
 
 
+def published_document(number: str | None) -> NewsPageDocument:
+    """Liefert eine Seite der veroeffentlichten Eintraege fuer die API, die erste aus dem Cache.
+
+    Args:
+        number: Die gewuenschte Seite, wie bei published_page.
+
+    Returns:
+        Das Dokument der Seite. Ein geplanter Eintrag erscheint auch hier puenktlich.
+    """
+    # Nur die erste Seite: Die Zahl ist ungeprueft und kommt von jedem, mit
+    # erfundenen Seiten liesse sich der Cache sonst von aussen fuellen.
+    if number not in (None, "1"):
+        return page_document(published_page(number))
+    return cached(NEWS_AREA, "first", lambda: page_document(published_page(None)), _seconds_until_outdated)
+
+
 def all_page(number: str | None) -> Page[NewsEntry]:
     """Laedt eine Seite aller Eintraege, auch der geplanten; nur fuer Admins.
 
@@ -109,6 +130,7 @@ def create_entry(title: str, text: str, published_at: datetime) -> NewsEntry:
         Der gespeicherte Eintrag.
     """
     entry: NewsEntry = NewsEntry.objects.create(title=title, text=text, published_at=published_at)
+    invalidate(NEWS_AREA)
     logger.info("News-Eintrag %d angelegt.", entry.id)
     return entry
 
@@ -139,6 +161,7 @@ def update_entry(entry_id: int, title: str, text: str, published_at: datetime) -
         entry.text = text
         entry.published_at = published_at
         entry.save()
+        invalidate(NEWS_AREA)
     logger.info("News-Eintrag %d geaendert.", entry_id)
     return entry
 
@@ -156,11 +179,32 @@ def delete_entry(entry_id: int) -> None:
     deleted, _ = NewsEntry.objects.filter(id=entry_id).delete()
     if not deleted:
         raise _not_found()
+    invalidate(NEWS_AREA)
     logger.info("News-Eintrag %d geloescht.", entry_id)
 
 
 def _page(entries: QuerySet[NewsEntry], number: str | None) -> Page[NewsEntry]:
     return Paginator(entries.order_by("-published_at", "-id"), PAGE_SIZE).get_page(number)
+
+
+def _seconds_until_outdated() -> float:
+    now: datetime = timezone.now()
+    reset: datetime = _next_reset(now)
+    upcoming: QuerySet[NewsEntry] = NewsEntry.objects.filter(published_at__gt=now)
+    planned: datetime | None = upcoming.aggregate(first=Min("published_at"))["first"]
+    return (min(planned or reset, reset) - now).total_seconds()
+
+
+def _next_reset(now: datetime) -> datetime:
+    today: date = now.astimezone(settings.CACHE_TIME_ZONE).date()
+    reset: datetime = _reset_on(today)
+    return reset if reset > now else _reset_on(today + timedelta(days=1))
+
+
+def _reset_on(day: date) -> datetime:
+    # Aus Tag und Uhrzeit neu gebildet statt 24 Stunden addiert: Der Tag der
+    # Zeitumstellung hat 23 oder 25.
+    return datetime.combine(day, settings.CACHE_NEWS_RESET_TIME, tzinfo=settings.CACHE_TIME_ZONE)
 
 
 def _not_found() -> NotFound:

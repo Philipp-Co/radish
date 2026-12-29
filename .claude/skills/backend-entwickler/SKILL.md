@@ -69,6 +69,7 @@ der Befehl führt durch Plan, Freigabe, Umsetzung und Sicherheitsprüfung.
    | Spieler aus dem Token | `api/interfaces/player/views/request_player.py` (`request_player`, `request_user`) |
    | Fachliche Fehler | `api/domain/errors.py` (`Invalid`, `Forbidden`, `NotFound`, `Conflict`, `ServiceFailed`, `Busy`) |
    | Hochgeladene PNGs neu kodieren | `api/domain/images.py` (`clean_png`, `release_connection`; ADR 11) |
+   | Selten geänderte Dokumente zwischenspeichern und verwerfen | `api/domain/caching.py` (`cached`, `invalidate`; ADR 12) |
    | Spiel erstellen, beitreten, starten, verlassen; Sperren | `api/domain/games/matchmaking.py` |
    | Spielende, Server freigeben | `api/domain/games/ending.py` (`end_started_game`, `discard_game`) |
    | Armeen prüfen, speichern, für ein Spiel sperren | `api/domain/armies/` (`rules.py`, `saving.py`, `usage.py`, `queries.py`) |
@@ -152,6 +153,10 @@ Vorgabe, nicht Teil der Arbeit (siehe „Architekturtests: einhalten, nicht anfa
   View, nie `DEFAULT_THROTTLE_CLASSES`. Je Grenze eine Unterklasse von `UserRateThrottle` in
   `api/interfaces/<modul>/throttles.py`, der `scope` beginnt mit dem Modul, die Meldung ist
   deutsch. Vorbild: `api/interfaces/forum/throttles.py`. Tests leeren in `setUp` den Cache.
+- **Cache** (ADR 12) nur, wenn der Plan ihn vorsieht, und nur über `cached` in `api/domain/caching.py`, nie `cache_page`: Es
+  antwortete vor der Prüfung von Token und Rolle. Wer Daten ändert, die gecacht sind, ruft in derselben Funktion `invalidate` mit
+  ihrem Bereich auf; ob es einen gibt, zeigt `grep -rn "cached(" api/domain`. Jeder Bereich hat einen Test, der ändert und
+  danach liest; wie, steht in `radish/backend/CLAUDE.md`.
 - **Transaktionen und Sperren** stehen in der domain (`transaction.atomic()`,
   `select_for_update()`). Gesperrt wird in der Reihenfolge Spieler, Spiel, Armee, Server
   (`matchmaking.py`, Kopf der Datei), nie umgekehrt; wer nur einen Teil braucht, lässt die
@@ -358,6 +363,7 @@ Import in der Meldung.
 
 | Regel | Grund |
 |---|---|
+| nur `domain.caching` importiert `django.core.cache`, niemand `django.views.decorators.cache` | `cache_page` antwortete vor der Prüfung von Token und Rolle, direkter Zugriff umginge das Verwerfen (ADR 12) |
 | `models` importiert weder `domain` noch `interfaces` | Schichten: nach unten importieren ist erlaubt, nach oben nicht |
 | `domain` importiert nicht `interfaces` | Geschäftslogik kennt kein HTTP |
 | `domain` importiert weder `rest_framework` noch `django.http` | Fehler wirft die domain als `DomainError`, die Antwort baut `interfaces/exception_handler.py` |
@@ -366,19 +372,19 @@ Import in der Meldung.
 | `domain.social` und `models.social` importieren aus `api` nur sich selbst und `domain.errors` | das Freundesystem ist in sich abgeschlossen (ADR 3); was es braucht, setzt `interfaces.social` um |
 | kein anderes Thema unter `domain` importiert `domain.social` oder `models.social` | dieselbe Grenze von der anderen Seite, so entsteht kein Kreis |
 | `interfaces.public` und die Bereiche `admin`, `player`, `servers` importieren einander nicht | der öffentliche Lesebereich (ADR 4) bleibt von den Bereichen mit Rolle getrennt |
-| `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst und `domain.errors` | „Radish sucht“ hängt an keiner anderen Komponente |
+| `domain.wanted` und `models.wanted` importieren aus `api` nur sich selbst, `domain.errors` und `domain.caching` (ADR 12) | „Radish sucht“ hängt an keiner anderen Komponente |
 | kein anderes Thema unter `domain` importiert `domain.wanted` oder `models.wanted` | dieselbe Grenze von der anderen Seite |
 | direkt unter `api` liegen nur `models`, `domain`, `interfaces`, `migrations`, `management` und `tests` | außen die Schicht, darunter das Modul (ADR 6) |
-| `models.news` und `domain.news` importieren aus `api` nur `news` selbst und `domain.errors`, `interfaces.news` dazu `HasAdminRole` | die News hängen an keiner anderen Komponente (ADR 6) |
+| `models.news` und `domain.news` importieren aus `api` nur `news` selbst, `domain.errors` und `domain.caching` (ADR 12), `interfaces.news` dazu `HasAdminRole` | die News hängen an keiner anderen Komponente (ADR 6) |
 | nur `api.models` und `interfaces.urls` importieren `news` | dieselbe Grenze von der anderen Seite |
 | in `news` gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
 | `impressum`, `datenschutz` und `lizenzen` importieren aus `api` je nur sich selbst und `domain.errors`, ihre Interface-Schicht dazu `HasAdminRole` | drei abgeschlossene Module (ADR 6), die auch einander nicht kennen |
 | nur `api.models` und `interfaces.urls` importieren diese drei | dieselbe Grenze von der anderen Seite |
 | in jedem der drei gilt `models` ← `domain` ← `interfaces`, die `domain` kennt kein HTTP | dieselben Schichten wie in `api` |
-| `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst, `domain.errors` und `domain.images` (ADR 11), `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
+| `models.forum` und `domain.forum` importieren aus `api` nur `forum` selbst, `domain.errors`, `domain.images` (ADR 11) und `domain.caching` (ADR 12), `interfaces.forum` dazu `has_player_role`, `request_player` und `auth.roles.realm_roles` | das Forum hängt an keiner anderen Komponente (ADR 6); von einem Benutzer kennt es nur Id und Name |
 | nur `api.models` und `interfaces.urls` importieren `forum` | dieselbe Grenze von der anderen Seite |
 | `interfaces.armies` importiert weder `admin` noch `player` noch `servers` | die Pflege des Armeekatalogs hat eine eigene Rolle (ADR 8) und hängt an keinem dieser Bereiche |
-| `models.fraktionen` und `domain.fraktionen` importieren aus `api` nur `fraktionen` selbst, `domain.errors` und `domain.images` (ADR 11), `interfaces.fraktionen` dazu `domain.armies.catalog`, `has_player_role` und `auth.roles.realm_roles` | die Fraktionen hängen nicht am Armeekatalog; nur die Interface-Schicht liest ihn |
+| `models.fraktionen` und `domain.fraktionen` importieren aus `api` nur `fraktionen` selbst, `domain.errors`, `domain.images` (ADR 11) und `domain.caching` (ADR 12), `interfaces.fraktionen` dazu `domain.armies.catalog`, `has_player_role` und `auth.roles.realm_roles` | die Fraktionen hängen nicht am Armeekatalog; nur die Interface-Schicht liest ihn |
 | nur `api.models` und `interfaces.urls` importieren `fraktionen` | dieselbe Grenze von der anderen Seite |
 | `domain.notifications` und `models.notifications` importieren aus `api` nur sich selbst und `domain.errors`, `interfaces.notifications` dazu `has_player_role` | die Notifications hängen an keiner anderen Komponente |
 | außerhalb von `interfaces` importiert niemand die `notifications` | andere Subsysteme verschicken Hinweise nur aus ihrer Interface-Schicht, ihre domain bleibt unabhängig |

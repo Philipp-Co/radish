@@ -18,6 +18,7 @@ from rest_framework.serializers import BaseSerializer
 from rest_framework.utils.serializer_helpers import ReturnDict
 from rest_framework.views import APIView
 
+from api.domain.armies.catalog import catalog_changed
 from api.domain.armies.catalog_removal import CatalogEntry, removal_impact, remove_entry
 from api.interfaces.armies.roles.has_army_admin_role import HasArmyAdminRole
 from api.interfaces.armies.serializers.admin_entity_profile_serializer import AdminEntityProfileSerializer
@@ -138,6 +139,7 @@ class _CatalogAdminMixin(_Base[_M]):
         serializer: BaseSerializer[_M] = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         instance: _M = serializer.save()
+        catalog_changed()
         return Response(self._reloaded(instance), status=status.HTTP_201_CREATED)
 
     # Any: DRF-Signatur, siehe list oben.
@@ -147,6 +149,7 @@ class _CatalogAdminMixin(_Base[_M]):
         )
         serializer.is_valid(raise_exception=True)
         instance: _M = serializer.save()
+        catalog_changed()
         return Response(self._reloaded(instance))
 
     def perform_destroy(self, instance: _M) -> None:

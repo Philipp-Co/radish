@@ -9,14 +9,19 @@ import logging
 from typing import TypedDict
 from uuid import UUID
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
+from api.domain.caching import cached, invalidate
 from api.domain.errors import Conflict, Invalid, NotFound
 from api.models.fraktionen import Article, ArticleKind
 from api.models.fraktionen.article import ENTRY_TEXT_MAX_LENGTH, FACTION_TEXT_MAX_LENGTH
 
 logger = logging.getLogger(__name__)
+
+# Der Cache-Bereich der Artikel, auch fuer die Ids ihrer Bilder (article_images.py).
+ARTICLES_AREA: str = "fraktionen.articles"
 
 
 class ArticleDocument(TypedDict):
@@ -40,20 +45,26 @@ def all_articles() -> list[ArticleDocument]:
 
 
 def articles_of(faction: str) -> list[ArticleDocument]:
-    """Laedt alle Artikel einer Fraktion mit einer Abfrage.
+    """Laedt alle Artikel einer Fraktion mit einer Abfrage oder aus dem Cache.
 
     Args:
-        faction: Der Name der Fraktion, genau wie eingetragen.
+        faction: Der Name der Fraktion, genau wie eingetragen. Es muss sie geben, das prueft
+            der Aufrufer: Auch ein leeres Ergebnis belegt einen Platz im Cache.
 
     Returns:
         Ihr eigener Artikel und die ihres Arsenals, ohne die Bilder; leer, wenn es keine gibt.
     """
-    return [_document(article) for article in _without_images().filter(faction=faction)]
+    return cached(
+        ARTICLES_AREA,
+        f"faction:{faction}",
+        lambda: [_document(article) for article in _without_images().filter(faction=faction)],
+        lambda: settings.CACHE_FACTIONS_SECONDS,
+    )
 
 
 def banner_ids() -> dict[str, UUID | None]:
-    """Je Fraktion mit einem Artikel die Id ihres Banners, None ohne Banner."""
-    return dict(Article.objects.filter(kind=ArticleKind.FACTION).values_list("faction", "image_id"))
+    """Je Fraktion mit einem Artikel die Id ihres Banners, None ohne Banner; aus dem Cache, wenn es dort steht."""
+    return cached(ARTICLES_AREA, "banners", _stored_banner_ids, lambda: settings.CACHE_FACTIONS_SECONDS)
 
 
 def article(article_id: int) -> ArticleDocument:
@@ -93,6 +104,7 @@ def create_article(kind: str, faction: str, name: str, text: str) -> ArticleDocu
     """
     created: Article = Article(kind=kind, faction=faction, name=name, text=text)
     _save(created)
+    invalidate(ARTICLES_AREA)
     logger.info("Artikel %d (%s) angelegt.", created.pk, kind)
     return _document(created)
 
@@ -126,6 +138,7 @@ def update_article(article_id: int, kind: str, faction: str, name: str, text: st
         changed.text = text
         # Nur diese Felder: Ein Bild, das inzwischen hochgeladen wurde, bleibt.
         _save(changed, ["kind", "faction", "name", "text"])
+        invalidate(ARTICLES_AREA)
     logger.info("Artikel %d (%s) geaendert.", article_id, kind)
     return _document(changed)
 
@@ -143,12 +156,17 @@ def delete_article(article_id: int) -> None:
     deleted, _ = Article.objects.filter(pk=article_id).delete()
     if not deleted:
         raise article_not_found()
+    invalidate(ARTICLES_AREA)
     logger.info("Artikel %d geloescht.", article_id)
 
 
 def article_not_found() -> NotFound:
     """Der Fehler fuer eine unbekannte Id."""
     return NotFound("Diesen Artikel gibt es nicht.")
+
+
+def _stored_banner_ids() -> dict[str, UUID | None]:
+    return dict(Article.objects.filter(kind=ArticleKind.FACTION).values_list("faction", "image_id"))
 
 
 def _without_images() -> QuerySet[Article]:

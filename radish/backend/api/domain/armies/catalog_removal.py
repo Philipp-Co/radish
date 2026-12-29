@@ -13,6 +13,7 @@ from typing import TypedDict
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Model, ProtectedError, Q, QuerySet
 
+from api.domain.armies.catalog import catalog_changed
 from api.domain.errors import Conflict
 from api.models import (
     Army,
@@ -117,6 +118,7 @@ def remove_entry(entry: CatalogEntry) -> None:
             _delete_with_dependents(entry)
             # Postgres prueft Djangos Fremdschluessel sonst erst beim Commit.
             connection.check_constraints()
+            catalog_changed()
     except (ProtectedError, IntegrityError) as exc:
         raise Conflict(
             f"„{entry}“ wird gerade in einem Spiel oder beim Speichern einer Armee verwendet. "

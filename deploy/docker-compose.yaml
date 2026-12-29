@@ -103,6 +103,15 @@ services:
       # sonst eine Umleitung; HTTP von aussen leitet schon Caddy um.
       RADISH_BEHIND_TLS_PROXY: "1"
       RADISH_SECURE_COOKIES: "1"
+      # Wie lange selten geaenderte Seiten im Cache bleiben. Leer gelten die
+      # Defaults aus radish/backend/config/cache_config.py; wer andere will,
+      # setzt sie in .env (README.md, "Gut zu wissen").
+      RADISH_CACHE_FORUM_RULES_SECONDS: ${RADISH_CACHE_FORUM_RULES_SECONDS:-}
+      RADISH_CACHE_FORUM_TOPICS_SECONDS: ${RADISH_CACHE_FORUM_TOPICS_SECONDS:-}
+      RADISH_CACHE_WANTED_SECONDS: ${RADISH_CACHE_WANTED_SECONDS:-}
+      RADISH_CACHE_FACTIONS_SECONDS: ${RADISH_CACHE_FACTIONS_SECONDS:-}
+      RADISH_CACHE_NEWS_RESET_TIME: ${RADISH_CACHE_NEWS_RESET_TIME:-}
+      RADISH_CACHE_TIME_ZONE: ${RADISH_CACHE_TIME_ZONE:-}
     # Fuer den game-server: seine Instanzen melden sich beim Start beim Backend
     # an und geben nach wenigen Fehlversuchen auf (supervisord, startretries).
     healthcheck:

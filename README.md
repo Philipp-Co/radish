@@ -638,6 +638,13 @@ Und für die Regelseite des Forums, also Regeln, Konsequenzen und den Text darü
 DJANGO_SETTINGS_MODULE=config.settings_migrate python manage.py seed --table forum_rule --table forum_consequence --table forum_rules_intro
 ```
 
+Läuft das Backend dabei schon, danach neu starten: Es hält selten geänderte Seiten im
+Speicher und merkt nicht, was `seed` schreibt.
+
+```bash
+docker compose restart backend
+```
+
 `--table` lädt nur diese Tabellen samt ihren Sequenzen, und auch nur, wenn sie
 alle leer sind. Einzelne Bilder lassen sich im Adminbereich unter
 „Einheitenbilder“ hochladen, die Geländebilder unter „Gelände“ → „Aussehen“, die

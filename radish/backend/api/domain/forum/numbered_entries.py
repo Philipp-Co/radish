@@ -9,12 +9,17 @@ auch nicht in der Sperrreihenfolge des Forums.
 import logging
 from typing import TypedDict
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 
+from api.domain.caching import cached, invalidate
 from api.domain.errors import Conflict, NotFound
 from api.models.forum import NumberedEntry
 
 logger = logging.getLogger(__name__)
+
+# Der Cache-Bereich der ganzen Regelseite: beide Listen und der Text (rules_intro.py).
+RULES_AREA: str = "forum.rules"
 
 
 class NumberedEntryDocument(TypedDict):
@@ -27,7 +32,7 @@ class NumberedEntryDocument(TypedDict):
 
 
 def all_entries(model: type[NumberedEntry]) -> list[NumberedEntryDocument]:
-    """Laedt eine Liste.
+    """Laedt eine Liste, aus dem Cache, wenn sie dort steht.
 
     Args:
         model: Das Model der Liste.
@@ -35,7 +40,9 @@ def all_entries(model: type[NumberedEntry]) -> list[NumberedEntryDocument]:
     Returns:
         Alle Eintraege, nach ihrer Nummer sortiert.
     """
-    return [_document(entry) for entry in model.objects.order_by("number")]
+    return cached(
+        RULES_AREA, model.__name__, lambda: _stored_entries(model), lambda: settings.CACHE_FORUM_RULES_SECONDS
+    )
 
 
 def create_entry(model: type[NumberedEntry], number: int, name: str, description: str) -> NumberedEntryDocument:
@@ -56,6 +63,7 @@ def create_entry(model: type[NumberedEntry], number: int, name: str, description
     """
     entry: NumberedEntry = model(number=number, name=name, description=description)
     _save(entry)
+    invalidate(RULES_AREA)
     logger.info("%s %d angelegt.", model.label, entry.pk)
     return _document(entry)
 
@@ -88,6 +96,7 @@ def update_entry(
         entry.name = name
         entry.description = description
         _save(entry)
+        invalidate(RULES_AREA)
     logger.info("%s %d geaendert.", model.label, entry_id)
     return _document(entry)
 
@@ -106,7 +115,12 @@ def delete_entry(model: type[NumberedEntry], entry_id: int) -> None:
     deleted, _ = model.objects.filter(pk=entry_id).delete()
     if not deleted:
         raise _not_found(model)
+    invalidate(RULES_AREA)
     logger.info("%s %d geloescht.", model.label, entry_id)
+
+
+def _stored_entries(model: type[NumberedEntry]) -> list[NumberedEntryDocument]:
+    return [_document(entry) for entry in model.objects.order_by("number")]
 
 
 def _document(entry: NumberedEntry) -> NumberedEntryDocument:

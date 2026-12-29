@@ -7,8 +7,9 @@ import logging
 from typing import NamedTuple
 from uuid import UUID, uuid4
 
+from api.domain.caching import invalidate
 from api.domain.errors import Invalid, NotFound
-from api.domain.fraktionen.articles import ArticleDocument, article, article_not_found
+from api.domain.fraktionen.articles import ARTICLES_AREA, ArticleDocument, article, article_not_found
 from api.domain.images import ENCODED_BYTES_MAX, clean_png, release_connection
 from api.models.fraktionen import Article, ArticleKind
 from api.models.fraktionen.article import BANNER_BYTES_MAX, ENTRY_IMAGE_BYTES_MAX
@@ -49,6 +50,7 @@ def set_image(article_id: int, data: bytes) -> ArticleDocument:
     image: bytes = clean_png(data, limits.encoded)
     # Ohne Sperre: Es ist eine einzige Anweisung, und das letzte Bild gewinnt.
     Article.objects.filter(pk=article_id).update(image=image, image_id=uuid4())
+    invalidate(ARTICLES_AREA)
     # Wurde der Artikel inzwischen geloescht, faellt das hier auf.
     changed: ArticleDocument = article(article_id)
     logger.info("Bild des Artikels %d (%s) gesetzt.", article_id, changed["kind"])
@@ -66,6 +68,7 @@ def remove_image(article_id: int) -> None:
     """
     if not Article.objects.filter(pk=article_id).update(image=None, image_id=None):
         raise article_not_found()
+    invalidate(ARTICLES_AREA)
     logger.info("Bild des Artikels %d entfernt.", article_id)
 
 
