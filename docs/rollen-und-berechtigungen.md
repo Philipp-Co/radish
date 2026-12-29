@@ -1,7 +1,7 @@
 # Rollen und Berechtigungen
 
 Welche Rollen es gibt, wofür ihre Inhaber verantwortlich sind und wer sie vergibt. Beschrieben ist nur das
-Fachliche. Bisher sind das Forum und der Armeekatalog erfasst; weitere Bereiche kommen dazu, wenn sie bearbeitet werden.
+Fachliche. Bisher sind das Forum, der Armeekatalog und die Fraktionen erfasst; weitere Bereiche kommen dazu, wenn sie bearbeitet werden.
 
 ## Forum
 
@@ -96,3 +96,45 @@ Armeen zusammen.
 | `Admin-Armee` | vergibt und entzieht die Person, die die Benutzerkonten verwaltet; niemand erhält sie von selbst |
 
 Wer `Admin-Armee` hat, kann die Rolle nicht weitergeben.
+
+## Fraktionen
+
+Zu jeder Fraktion gibt es eine Seite mit Banner, Beschreibung und Arsenal: Einheiten, Waffen und Ausrüstung. Die Werte
+kommen aus dem Armeekatalog, Texte und Bilder werden hier gepflegt.
+
+### Rollen
+
+| Rolle | Wer das ist | Verantwortung |
+|---|---|---|
+| `Player` | jede Person mit einem Benutzerkonto | informiert sich über die Fraktionen |
+| `Admin-Fluff` | eine Person, die die Hintergrundgeschichte betreut | pflegt Banner, Bilder und Texte der Fraktionen und ihres Arsenals |
+
+- `Admin-Fluff` allein genügt, um die Seiten zu lesen und zu pflegen. Die Rolle berechtigt weder zum Spielen noch zu
+  anderen Verwaltungsaufgaben.
+- Welche Fraktionen, Einheiten, Waffen und Ausrüstung es gibt und welche Werte sie haben, bestimmt `Admin-Armee` im
+  Armeekatalog. `Admin-Fluff` kann daran nichts ändern.
+- `Radish-Admin`, `Admin-Armee` und `Admin-Forum` haben ohne eine der beiden Rollen keinen Zugang.
+- Ohne Anmeldung sind die Seiten nicht zugänglich, auch nicht zum Lesen.
+
+### Berechtigungen
+
+| Was | `Player` | `Admin-Fluff` |
+|---|---|---|
+| Seiten der Fraktionen lesen, samt Werten, Texten und Bildern | ja | ja |
+| Banner und Beschreibung einer Fraktion anlegen, ändern, löschen | nein | ja |
+| Bild und Text einer Einheit, Waffe oder Ausrüstung anlegen, ändern, löschen | nein | ja |
+
+- Zugeordnet werden Texte und Bilder allein über die eingetragenen Namen. Dass sie mit dem Armeekatalog übereinstimmen,
+  verantwortet `Admin-Fluff`. Wird dort etwas umbenannt oder gelöscht, erscheinen Text und Bild nicht mehr, bis der Name
+  angepasst ist.
+- Eine Beschreibung hat höchstens 8192 Zeichen, jeder andere Text 2048. Ein Banner ist höchstens 20 MB groß, jedes andere
+  Bild 5 MB.
+- Löschen ist endgültig.
+
+### Zuweisung
+
+| Rolle | Wer vergibt und entzieht sie |
+|---|---|
+| `Admin-Fluff` | vergibt und entzieht die Person, die die Benutzerkonten verwaltet; niemand erhält sie von selbst |
+
+Wer `Admin-Fluff` hat, kann die Rolle nicht weitergeben.

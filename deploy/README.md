@@ -493,9 +493,9 @@ rm ~/seed.sql
 
 Das ist ein Schritt für die leere Datenbank. Später pflegst du die Kataloge auf dem
 Server im Admin-Bereich (Rolle `Radish-Admin`), den Armeekatalog mit der Rolle `Admin-Armee`, die Topics und die
-Regelseite des Forums im Forum selbst (Rolle `Admin-Forum`); was sich lokal ändert, kommt nicht von
-selbst hinüber. `Admin-Armee` hat anfangs niemand, auch `radish-admin` nicht: siehe „Benutzer und Rollen im
-Terminal“.
+Regelseite des Forums im Forum selbst (Rolle `Admin-Forum`), Banner, Bilder und Texte der Fraktionen mit der Rolle
+`Admin-Fluff`; was sich lokal ändert, kommt nicht von selbst hinüber. `Admin-Armee` und `Admin-Fluff` hat anfangs
+niemand, auch `radish-admin` nicht: siehe „Benutzer und Rollen im Terminal“.
 
 ### Anmelden
 
@@ -790,6 +790,10 @@ belegten die 64 Plätze. Deshalb nach dem ersten Update auf diesen Stand als `ra
 nicht: Bis dahin kann niemand den Katalog ändern. Deshalb gleich nach dem Update zuweisen, mit
 `sudo ./keycloak/assign-role.sh <benutzer> Admin-Armee` (siehe „Benutzer und Rollen im Terminal“). Die Person meldet
 sich danach neu an.
+
+**Rolle für die Fraktionen (einmalig):** Banner, Bilder und Texte der Fraktionen pflegt nur, wer die Rolle `Admin-Fluff`
+hat. `keycloak-config` legt sie beim Update an, vergibt sie aber nicht. Zuweisen mit
+`sudo ./keycloak/assign-role.sh <benutzer> Admin-Fluff`; die Person meldet sich danach neu an.
 
 **Neue Keycloak-Version:** Steht in der neuen Revision ein anderes Keycloak
 (`docker/keycloak/Dockerfile`, `ARG KEYCLOAK_IMAGE`), baut Keycloak beim ersten Start

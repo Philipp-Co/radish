@@ -2,20 +2,25 @@
 Hochgeladene Bilder neu kodieren. Gespeichert werden nie die Bytes eines
 Benutzers, sondern eine neue PNG aus seinen Pixeln: So kommt nichts mit, was in
 der Datei sonst noch steckt. Nur diese Datei benutzt Pillow.
+
+Ein gemeinsamer Baustein ohne Fachlichkeit: auch unabhaengige Subsysteme duerfen ihn
+benutzen (ADR 11), er selbst kennt keines.
 """
 
 import logging
 from io import BytesIO
 from threading import BoundedSemaphore
 
+from django.db import connection
 from PIL import Image
 
 from api.domain.errors import Busy, Invalid
-from api.models.forum.attachment import ATTACHMENT_PIXELS_MAX
 
 logger = logging.getLogger(__name__)
 
-# So gross darf das Ergebnis sein, in Byte. Mehr als beim Hochladen, denn eine
+# So viele Pixel darf ein Bild je Seite hoechstens haben.
+PIXELS_MAX: int = 4096
+# So gross darf das Ergebnis sein, in Byte, wenn der Aufrufer nichts anderes sagt. Mehr als beim Hochladen, denn eine
 # stark optimierte PNG waechst beim Neukodieren.
 ENCODED_BYTES_MAX: int = 10 * 1024 * 1024
 # Halb so lange wie der Standard, 6, bei etwas groesseren Dateien: daphne bricht eine
@@ -28,15 +33,16 @@ _slots: BoundedSemaphore = BoundedSemaphore(2)
 SLOT_WAIT_SECONDS: float = 5
 
 
-def clean_png(data: bytes) -> bytes:
+def clean_png(data: bytes, encoded_bytes_max: int = ENCODED_BYTES_MAX) -> bytes:
     """Macht aus einer hochgeladenen PNG eine neue, die nur ihre Pixel und Transparenz enthaelt.
 
     Dauert bei grossen Bildern Sekunden und gehoert deshalb nicht in eine
     Transaktion, die Zeilen sperrt, und nicht in eine Anfrage, die solange eine
-    Datenbankverbindung haelt.
+    Datenbankverbindung haelt (release_connection).
 
     Args:
-        data: Die hochgeladenen Bytes; ihre Zahl begrenzt die Interface-Schicht.
+        data: Die hochgeladenen Bytes; ihre Zahl begrenzt der Aufrufer.
+        encoded_bytes_max: So viele Bytes darf die neue PNG hoechstens haben.
 
     Returns:
         Die neue PNG. Von einer animierten bleibt nur das erste Bild.
@@ -55,9 +61,20 @@ def clean_png(data: bytes) -> bytes:
         encoded: bytes = _cleaned(data)
     finally:
         _slots.release()
-    if len(encoded) > ENCODED_BYTES_MAX:
+    if len(encoded) > encoded_bytes_max:
         raise Invalid("Das Bild ist zu groß. Bitte verkleinern.", "file")
     return encoded
+
+
+def release_connection() -> None:
+    """Gibt die Datenbankverbindung der Anfrage zurueck, bevor etwas lange dauert.
+
+    Sonst haelt die Anfrage sie bis zum Ende: zehn wartende Uploads, und der Pool
+    (config/settings.py) ist fuer alle leer. Die naechste Abfrage holt eine neue.
+    """
+    # In einer Transaktion (Tests) ginge mit der Verbindung auch diese verloren.
+    if not connection.in_atomic_block:
+        connection.close()
 
 
 def _cleaned(data: bytes) -> bytes:
@@ -78,7 +95,7 @@ def _cleaned(data: bytes) -> bytes:
 def _opened(data: bytes) -> Image.Image:
     # Liest nur den Kopf; dekodiert wird erst nach der Pruefung.
     image: Image.Image = Image.open(BytesIO(data), formats=["PNG"])
-    if max(image.size) > ATTACHMENT_PIXELS_MAX:
+    if max(image.size) > PIXELS_MAX:
         raise _too_many_pixels()
     return image
 
@@ -93,4 +110,4 @@ def _encoded(image: Image.Image) -> bytes:
 
 
 def _too_many_pixels() -> Invalid:
-    return Invalid(f"Höchstens {ATTACHMENT_PIXELS_MAX} × {ATTACHMENT_PIXELS_MAX} Pixel.", "file")
+    return Invalid(f"Höchstens {PIXELS_MAX} × {PIXELS_MAX} Pixel.", "file")

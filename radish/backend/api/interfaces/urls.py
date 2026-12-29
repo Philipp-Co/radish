@@ -14,6 +14,8 @@ from api.interfaces.datenschutz.views import admin_views as admin_datenschutz_vi
 from api.interfaces.datenschutz.views import public_views as public_datenschutz_views
 from api.interfaces.forum.views import admin_views as admin_forum_views
 from api.interfaces.forum.views import attachment_views, post_views, rule_views, thread_views, topic_views
+from api.interfaces.fraktionen.views import admin_views as admin_fraktionen_views
+from api.interfaces.fraktionen.views import faction_views, image_views
 from api.interfaces.impressum.views import admin_views as admin_impressum_views
 from api.interfaces.impressum.views import public_views as public_impressum_views
 from api.interfaces.lizenzen.views import admin_views as admin_lizenzen_views
@@ -195,6 +197,25 @@ urlpatterns = [
         name="forum-admin-thread-topic",
     ),
     path("forum/admin/posts/<int:post_id>/", admin_forum_views.AdminPostView.as_view(), name="forum-admin-post"),
+    path("fraktionen/factions/", faction_views.FactionListView.as_view(), name="fraktionen-faction-list"),
+    # path statt str: der Name einer Fraktion darf einen Schraegstrich enthalten.
+    path("fraktionen/factions/<path:name>/", faction_views.FactionView.as_view(), name="fraktionen-faction"),
+    path("fraktionen/images/<uuid:image_id>/", image_views.ImageView.as_view(), name="fraktionen-image"),
+    path(
+        "fraktionen/admin/articles/",
+        admin_fraktionen_views.AdminArticleListView.as_view(),
+        name="fraktionen-admin-article-list",
+    ),
+    path(
+        "fraktionen/admin/articles/<int:article_id>/",
+        admin_fraktionen_views.AdminArticleView.as_view(),
+        name="fraktionen-admin-article",
+    ),
+    path(
+        "fraktionen/admin/articles/<int:article_id>/image/",
+        admin_fraktionen_views.AdminArticleImageView.as_view(),
+        name="fraktionen-admin-article-image",
+    ),
     path("public/wanted/", wanted_views.WantedPostListView.as_view(), name="public-wanted-list"),
     path("public/news/", public_news_views.NewsListView.as_view(), name="public-news-list"),
     path("public/impressum/", public_impressum_views.ImpressumView.as_view(), name="public-impressum"),

@@ -1,6 +1,6 @@
 from api.tests.architecture.helpers import ArchitectureTestCase, importers_of
 
-MAY_IMPORT: tuple[str, ...] = ("api.models.forum", "api.domain.forum", "api.domain.errors")
+MAY_IMPORT: tuple[str, ...] = ("api.models.forum", "api.domain.forum", "api.domain.errors", "api.domain.images")
 # Seine Rollen und den Autor bestimmt es aus dem Token.
 INTERFACES_MAY_IMPORT: tuple[str, ...] = (
     *MAY_IMPORT,
@@ -17,9 +17,10 @@ class ForumArchitectureTests(ArchitectureTestCase):
     def test_forum_kennt_kein_anderes_subsystem(self) -> None:
         """
         Das Forum haengt an keiner anderen Komponente (ADR 6): aus api importiert es
-        nur sich selbst und api.domain.errors. Seine Interface-Schicht kennt dazu die
-        Rolle "Player", die Rollenpruefung und request_player; daraus macht sie Id
-        und Name, mehr erfaehrt das Forum von einem Benutzer nicht.
+        nur sich selbst und die gemeinsamen Bausteine api.domain.errors und
+        api.domain.images (ADR 11). Seine Interface-Schicht kennt dazu die Rolle
+        "Player", die Rollenpruefung und request_player; daraus macht sie Id und Name,
+        mehr erfaehrt das Forum von einem Benutzer nicht.
         """
         self.assert_imports_only("models/forum", MAY_IMPORT)
         self.assert_imports_only("domain/forum", MAY_IMPORT)

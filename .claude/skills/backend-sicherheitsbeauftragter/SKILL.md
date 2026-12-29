@@ -131,7 +131,7 @@ Consumer und Ablauf gegen diese Fragen:
 | Eingaben | Länge, Anzahl, Wertebereich oder Typ nicht begrenzt sind; tief verschachteltes oder sehr großes JSON angenommen wird; eine Eingabe einen 500 auslöst |
 | Injection | Eingaben in SQL (`raw`, `extra`, `RawSQL`, `cursor.execute` mit f-String), Shell-Aufrufe, Dateipfade, reguläre Ausdrücke, HTTP-Header, HTML (`mark_safe`), Log-Zeilen oder UDP-Pakete an den Spielserver gelangen; `pickle`, `eval`, `exec`, `yaml.load` auf fremden Daten |
 | Aufrufe nach außen | eine Adresse aus einer Eingabe stammt (SSRF), `timeout` fehlt, `verify=False` steht, ein Token an den falschen Dienst geht |
-| Uploads und Auslieferung | Hochgeladenes nicht durch `domain/forum/images.py` geht bzw. ungeprüft gespeichert wird; Größe, Pixelzahl oder Format offen sind; eine Datei mit einem Typ ausgeliefert wird, den der Browser ausführt; ein Pfad das Verzeichnis verlassen kann |
+| Uploads und Auslieferung | Hochgeladenes nicht durch `domain/images.py` geht bzw. ungeprüft gespeichert wird; Größe, Pixelzahl oder Format offen sind; eine Datei mit einem Typ ausgeliefert wird, den der Browser ausführt; ein Pfad das Verzeichnis verlassen kann |
 | Datenabfluss | Antwort, Fehlermeldung oder Log Geheimnisse, Zucchini-Code, Tokens, interne Adressen, Exceptions, fremde Spieler-Ids oder Texte enthält, die laut `radish/backend/CLAUDE.md` nie ins Log dürfen (Chat, Forum, Hinweise) |
 | Überlastung | ein Aufruf unbegrenzt Zeilen liest oder anlegt, viel rechnet oder dauerhaft Platz belegt, ohne Obergrenze oder Throttle (ADR 9); Listen ohne Grenze; Aufrufe an Dienste innerhalb einer sperrenden Transaktion |
 | Gleichzeitigkeit | Prüfen und Schreiben ohne Sperre auseinanderfallen und sich so eine Grenze oder ein Recht umgehen lässt |

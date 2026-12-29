@@ -93,21 +93,31 @@ eine neue Testmethode im Verzeichnis ihres Subsystems, nie in einer Sammeldatei.
   stehen in den Startdaten (`scripts/db-dump-seed.sh`), Threads, Posts und Autoren nie. Regeln und Konsequenzen sind zwei unabhängige
   Listen mit denselben Abläufen (`domain/forum/numbered_entries.py`, das Model ist ein Parameter). Ihre Nummer vergibt der Forum-Admin:
   vergeben ist sie ein `Conflict`, nach dem Löschen rückt nichts auf. Titel, Texte und Namen kommen nie ins Log.
-  Anhänge an Posts (`forum_attachment`) sind PNGs, immer neu kodiert: Hochgeladenes geht nur durch `domain/forum/images.py`, und nur
-  diese Datei importiert Pillow. Neu kodiert wird außerhalb der Transaktion und ohne Datenbankverbindung
-  (`_release_connection`): es dauert, und der Pool hat nur 10. Höchstens zwei zugleich, wer 5 s wartet, bekommt `Busy`. Posts nennen nur die Ids der Anhänge; Abfragen über
+  Anhänge an Posts (`forum_attachment`) sind PNGs, immer neu kodiert (siehe „Hochgeladene Bilder“). Posts nennen nur die Ids der Anhänge; Abfragen über
   Posts laden nie `data`. Wer an einem Post etwas ändert, sperrt ihn über `domain/forum/post_locks.py`.
 - `armies`: Die Pflege des Armeekatalogs (Spezies, Einheitentypen, Profile, Waffen, Ausrüstung) liegt in `api/interfaces/armies/` und
   hat einen eigenen URL-Bereich (ADR 8): `/api/armies/admin/catalog/…` verlangt „Admin-Armee“ (`HasArmyAdminRole`, über `radish-web`);
   „Radish-Admin“ genügt nicht, der Testnutzer `armee-admin` hat nur „Admin-Armee“. Sie importiert weder `admin` noch `player` noch
   `servers` (Architekturtest). Abläufe und Models liegen wie die der Armeen in `domain/armies/` und direkt unter `models/`. Die Views der
   Spieler (`/api/client/armies/`, `/api/client/catalog/`) bleiben in `interfaces/player/`, Einheitenbilder bei „Radish-Admin“.
+- `fraktionen` (Seiten der Fraktionen mit Banner, Texten und Arsenal) ist ebenso abgeschlossen (Architekturtests) und liegt in
+  `api/{models,domain,interfaces}/fraktionen/` (ADR 6), mit eigenem URL-Bereich (ADR 8): `/api/fraktionen/…` verlangt „Player“ **oder**
+  „Admin-Fluff“ (`HasFraktionenRole`), `/api/fraktionen/admin/…` nur „Admin-Fluff“ (`HasFluffAdminRole`), beide über `radish-web`; der
+  Testnutzer `fluff-admin` hat nur „Admin-Fluff“. Die Werte kommen aus `domain/armies/catalog.py`, Texte und Bilder aus
+  `fraktionen_article`. Nur `interfaces/fraktionen/presentation.py` kennt beide Seiten und verbindet sie über die Namen: kein
+  Fremdschlüssel, ein Artikel ohne passenden Katalogeintrag erscheint nicht. Was eine Einheit tragen kann, sagt allein `catalog.py`
+  (Erlaubnis, Slots des Profils, Höchstzahl der Einheit). `image_id` wechselt mit jedem Bild und ist der ETag; Listen laden nie
+  `image`. Eine Ratenbegrenzung gibt es bewusst nicht.
 - **Katalogeinträge löschen** (Spezies, Einheitentyp, Profil, Waffe, Ausrüstung) geht nur über
   `domain/armies/catalog_removal.remove_entry`, auch wenn Armeen sie benutzen: was auf den Eintrag verweist, verschwindet mit
   ihm, mit einer Spezies ihre Armeen. `PROTECT` an den Models bleibt als Netz. Spiele fasst es nicht an; steckt eine Armee der
   Spezies in einem, ist es ein `Conflict`. Eine neue Tabelle, die auf den Katalog verweist, kommt dort in `_DEPENDENTS`. Gespeicherte
   Armeen werden nach einer Änderung am Katalog nicht erneut geprüft, auch unvollständige Einheiten treten an. `armies/saving.py` prüft
   die Fremdschlüssel am Ende selbst: Django täte es erst beim Commit, und der Spieler bekäme 500 statt 409.
+- **Hochgeladene Bilder** neuer Subsysteme sind PNGs und gehen nur durch `clean_png` in `domain/images.py`; nur diese Datei
+  importiert Pillow. Neben `domain/errors.py` ist sie der einzige gemeinsame Baustein, den auch abgeschlossene Module
+  importieren (ADR 11). Neu kodiert wird außerhalb der Transaktion und ohne Datenbankverbindung (`release_connection`): es dauert,
+  und der Pool hat nur 10. Höchstens zwei zugleich über alle Subsysteme, wer 5 s wartet, bekommt `Busy`.
 - **Ratenbegrenzung** (ADR 9): `throttle_classes` an der einzelnen View, nie global, nur für das, was dauerhaft Platz oder viel
   Rechenzeit kostet. Die Klassen liegen in `interfaces/<modul>/throttles.py`, ihr `scope` beginnt mit dem Modul. Vorbild:
   `interfaces/forum/throttles.py`. Tests dazu leeren in `setUp` den Cache, sonst zählen sie einander mit.

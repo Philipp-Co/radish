@@ -165,6 +165,15 @@ from api.models import notifications
 
 from api.models import forum
 
+# ---------------------------------------------------------------------------
+# Fraktionen
+#
+# Wie das Freundesystem ein eigenes Paket: importiert wird
+# from api.models.fraktionen import Article.
+# ---------------------------------------------------------------------------
+
+from api.models import fraktionen
+
 __all__ = [
     "GameServer",
     "Player",
@@ -227,4 +236,5 @@ __all__ = [
     "lizenzen",
     "notifications",
     "forum",
+    "fraktionen",
 ]

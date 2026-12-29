@@ -7,7 +7,7 @@ from PIL import Image
 from api.domain.errors import Conflict, Forbidden, Invalid, NotFound
 from api.domain.forum import attachments, posts, threads, topics
 from api.domain.forum.authors import AuthorIdentity
-from api.domain.forum.images import clean_png
+from api.domain.images import clean_png
 from api.models.forum import Attachment
 from api.tests.domain.forum.image_helpers import saved
 
