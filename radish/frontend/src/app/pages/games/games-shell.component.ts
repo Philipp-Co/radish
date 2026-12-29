@@ -20,6 +20,7 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
   { page: /^games\/armies\//, link: 'armies', label: 'Armeen' },
   { page: /^games\/community\/forum\/(\d+)\/\d+$/, link: 'community/forum/:id', label: 'Topic' },
   { page: /^games\/community\/forum\/(?:\d+|regeln)$/, link: 'community/forum', label: 'Forum' },
+  { page: /^games\/community\/fraktionen\//, link: 'community/fraktionen', label: 'Fraktionen' },
   { page: /^games\/community\//, link: 'community', label: 'Community' },
 ];
 
@@ -43,7 +44,8 @@ const PARENT_PAGES: (BackLink & { page: RegExp })[] = [
  * "Spiel beitreten" (join/) zu "Laufende Spiele" (list/), eine einzelne
  * Armee (armies/:id, armies/new) zu "Armeen" (armies/), "News" und
  * "Radish sucht" (community/...) zu "Community" (community/), ein Thread des Forums zu seinem
- * Topic, das und die Regeln (community/forum/regeln) zu "Forum" (community/forum) -- siehe backLink.
+ * Topic, das und die Regeln (community/forum/regeln) zu "Forum" (community/forum), eine Fraktion
+ * (community/fraktionen/<name>) zu "Fraktionen" (community/fraktionen) -- siehe backLink.
  *
  * Unten rechts steht fuer Nutzer mit der Rolle "Player" das Freunde-Panel
  * (SocialPanelComponent); ohne die Rolle antwortete das Backend mit 403. Ebenso die

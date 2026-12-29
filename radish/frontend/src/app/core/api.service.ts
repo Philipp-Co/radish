@@ -413,6 +413,62 @@ export interface SpeciesCatalog {
   equipment: Equipment[];
 }
 
+/** @brief Was ein Admin zu einem Eintrag gepflegt hat; ohne Text ist er leer, ohne Bild ist image_id null. */
+export interface FactionFluff {
+  text: string;
+  image_id: string | null;
+}
+
+/** @brief Eine Fraktion in der Liste, image_id ist ihr Banner (interfaces/fraktionen/presentation.py, FactionDocument). */
+export type FactionEntry = Pick<FactionPage, 'name' | 'image_id'>;
+
+/** @brief Eine Einheit einer Fraktion; die Ids nennen, was mindestens eines ihrer Profile tragen kann. */
+export interface FactionUnit extends Omit<UnitType, 'sprite'>, FactionFluff {
+  weapon_ids: number[];
+  equipment_ids: number[];
+}
+
+/** @brief Eine Waffe einer Fraktion mit Werten, Text und Bild. */
+export type FactionWeapon = Omit<Weapon, keyof ProfileRestricted> & FactionFluff;
+
+/** @brief Ein Gegenstand einer Fraktion mit Modifikatoren, Text und Bild. */
+export type FactionEquipment = Omit<Equipment, keyof ProfileRestricted> & FactionFluff;
+
+/** @brief Eine Fraktion mit ihrem ganzen Arsenal, je Liste nach Namen (presentation.py, FactionPageDocument). */
+export interface FactionPage extends FactionFluff {
+  name: string;
+  units: FactionUnit[];
+  weapons: FactionWeapon[];
+  equipment: FactionEquipment[];
+}
+
+/** @brief Wovon ein Artikel handelt (radish/backend/api/models/fraktionen/article.py, ArticleKind). */
+export type FactionArticleKind = 'faction' | 'unit' | 'weapon' | 'equipment';
+
+/**
+ * @brief Text und Bild zu einer Fraktion oder einem Eintrag ihres Arsenals (domain/fraktionen/articles.py, ArticleDocument).
+ *
+ * Mit dem Armeekatalog verbinden ihn nur die Namen; name ist bei der Fraktion selbst leer.
+ */
+export interface FactionArticle extends FactionFluff {
+  id: number;
+  kind: FactionArticleKind;
+  faction: string;
+  name: string;
+}
+
+/** @brief Was ein Fluff-Admin an einem Artikel eingibt (interfaces/fraktionen/serializers/article_serializer.py). */
+export type FactionArticleInput = Pick<FactionArticle, 'kind' | 'faction' | 'name' | 'text'>;
+
+/** @brief Grenzen der Artikel; fuer die Fraktion selbst gelten eigene (radish/backend/api/models/fraktionen/article.py). */
+export const FACTION_ARTICLE_LIMITS = {
+  nameLength: 255,
+  factionTextLength: 8192,
+  entryTextLength: 2048,
+  bannerBytes: 20 * 1024 * 1024,
+  entryImageBytes: 5 * 1024 * 1024,
+} as const;
+
 export interface ArmyListEntry {
   id: number;
   name: string;
@@ -1221,6 +1277,64 @@ export class ApiService {
   /** @brief Entfernt ein Bild vom eigenen Post; 403, wenn er fremd ist, 409, wenn der Thread geschlossen ist. */
   deleteForumAttachment(id: string): Observable<void> {
     return this.http.delete<void>(`/api/forum/attachments/${id}/`);
+  }
+
+  /** @brief Liefert alle Fraktionen des Armeekatalogs, nach Namen (interfaces/fraktionen/views/faction_views.py). */
+  listFactions(): Observable<FactionEntry[]> {
+    return this.http.get<{ factions: FactionEntry[] }>('/api/fraktionen/factions/').pipe(map(({ factions }) => factions));
+  }
+
+  /** @brief Liefert eine Fraktion mit Text und Arsenal; 404, wenn der Armeekatalog den Namen nicht kennt. */
+  getFaction(name: string): Observable<FactionPage> {
+    return this.http.get<FactionPage>(`/api/fraktionen/factions/${encodeURIComponent(name)}/`);
+  }
+
+  /** @brief Laedt ein Banner oder ein Bild des Arsenals, eine PNG (interfaces/fraktionen/views/image_views.py). */
+  factionImageBlob(id: string): Observable<Blob> {
+    return this.http.get(`/api/fraktionen/images/${id}/`, { responseType: 'blob' });
+  }
+
+  /**
+   * @brief Liefert die Artikel aller Fraktionen, auch die ohne Eintrag im Armeekatalog; braucht wie alles Pflegen die
+   *        Rolle "Admin-Fluff" (interfaces/fraktionen/views/admin_views.py).
+   */
+  listFactionArticles(): Observable<FactionArticle[]> {
+    return this.http
+      .get<{ articles: FactionArticle[] }>('/api/fraktionen/admin/articles/')
+      .pipe(map(({ articles }) => articles));
+  }
+
+  /** @brief Legt einen Artikel ohne Bild an; 400 je Feld, 409, wenn es zu dem Namen schon einen gibt. */
+  createFactionArticle(input: FactionArticleInput): Observable<FactionArticle> {
+    return this.http.post<FactionArticle>('/api/fraktionen/admin/articles/', input);
+  }
+
+  /** @brief Ersetzt alles ausser dem Bild; Fehler wie bei createFactionArticle, dazu 404. */
+  updateFactionArticle(id: number, input: FactionArticleInput): Observable<FactionArticle> {
+    return this.http.put<FactionArticle>(`/api/fraktionen/admin/articles/${id}/`, input);
+  }
+
+  /** @brief Loescht einen Artikel samt seinem Bild, endgueltig. */
+  deleteFactionArticle(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/fraktionen/admin/articles/${id}/`);
+  }
+
+  /**
+   * @brief Setzt oder ersetzt das Bild eines Artikels, bei einer Fraktion ihr Banner.
+   *
+   * @param id Id des Artikels.
+   * @param file Eine PNG in den Grenzen von FACTION_ARTICLE_LIMITS; ihr Name wird nicht gespeichert.
+   * @return Der Artikel mit neuer image_id; 400 am Feld file, 503, wenn gerade zu viele Bilder verarbeitet werden.
+   */
+  uploadFactionArticleImage(id: number, file: File): Observable<FactionArticle> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.put<FactionArticle>(`/api/fraktionen/admin/articles/${id}/image/`, form);
+  }
+
+  /** @brief Entfernt das Bild eines Artikels; sein Text bleibt. */
+  deleteFactionArticleImage(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/fraktionen/admin/articles/${id}/image/`);
   }
 
   /**

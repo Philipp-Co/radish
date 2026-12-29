@@ -3,9 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom } from 'rxjs';
 
+import { factionArticle, factionPage } from '../../testing/fraktionen';
 import { newsEntry, newsPage } from '../../testing/news';
 import { wantedPost } from '../../testing/wanted';
-import { ApiService, NewsPage } from './api.service';
+import { ApiService, FactionArticleInput, NewsPage } from './api.service';
 
 describe('ApiService', () => {
   let api: ApiService;
@@ -115,6 +116,42 @@ describe('ApiService', () => {
     backend.expectOne({ method: 'GET', url: '/api/forum/attachments/a1/' }).flush(image);
 
     expect(await loaded).toBe(image);
+  });
+
+  it('liest die Fraktionen und ihre Artikel, auch mit besonderen Zeichen im Namen', async () => {
+    const factions = firstValueFrom(api.listFactions());
+    const page = firstValueFrom(api.getFaction('Späher/Süd'));
+    const articles = firstValueFrom(api.listFactionArticles());
+
+    backend.expectOne('/api/fraktionen/factions/').flush({ factions: [{ name: 'Menschen', image_id: null }] });
+    backend.expectOne('/api/fraktionen/factions/Sp%C3%A4her%2FS%C3%BCd/').flush(factionPage());
+    backend.expectOne('/api/fraktionen/admin/articles/').flush({ articles: [factionArticle()] });
+
+    expect(await factions).toEqual([{ name: 'Menschen', image_id: null }]);
+    expect(await page).toEqual(factionPage());
+    expect(await articles).toEqual([factionArticle()]);
+  });
+
+  const articleInput: FactionArticleInput = { kind: 'unit', faction: 'Menschen', name: 'Trupp', text: 'Zäh.' };
+
+  it.each<[string, string, unknown, (api: ApiService) => Observable<unknown>]>([
+    ['POST', '/api/fraktionen/admin/articles/', articleInput, (service) => service.createFactionArticle(articleInput)],
+    ['PUT', '/api/fraktionen/admin/articles/7/', articleInput, (service) => service.updateFactionArticle(7, articleInput)],
+    ['DELETE', '/api/fraktionen/admin/articles/7/', null, (service) => service.deleteFactionArticle(7)],
+    ['DELETE', '/api/fraktionen/admin/articles/7/image/', null, (service) => service.deleteFactionArticleImage(7)],
+    ['GET', '/api/fraktionen/images/b1/', null, (service) => service.factionImageBlob('b1')],
+  ])('pflegt die Fraktionen mit %s %s', (method, url, body, call) => {
+    call(api).subscribe();
+
+    expect(backend.expectOne({ method, url }).request.body).toEqual(body);
+  });
+
+  it('setzt das Bild eines Artikels als Datei', () => {
+    const file = new File(['png'], 'banner.png', { type: 'image/png' });
+    api.uploadFactionArticleImage(7, file).subscribe();
+
+    const upload = backend.expectOne({ method: 'PUT', url: '/api/fraktionen/admin/articles/7/image/' });
+    expect((upload.request.body as FormData).get('file')).toBe(file);
   });
 
   const licenseInput = { name: 'RxJS', usage: 'Frontend', license: 'Apache-2.0', license_url: 'https://example.com/' };

@@ -1,4 +1,5 @@
 import { FORUM_ATTACHMENTS } from '../../../../core/api.service';
+import { pngRejection } from '../../../../core/png-file';
 
 /**
  * @brief Prueft vor dem Hochladen, ob sich Dateien an einen Post haengen lassen.
@@ -14,10 +15,6 @@ export function rejectionOf(files: readonly File[], existing: number): string | 
   if (files.length > free) {
     return `Höchstens ${FORUM_ATTACHMENTS.maxCount} Bilder je Post, noch frei: ${free}.`;
   }
-  const other = files.find((file) => file.type !== 'image/png');
-  if (other) {
-    return `„${other.name}“ ist keine PNG-Datei.`;
-  }
-  const big = files.find((file) => file.size > FORUM_ATTACHMENTS.maxBytes);
-  return big ? `„${big.name}“ ist größer als ${FORUM_ATTACHMENTS.maxBytes / (1024 * 1024)} MB.` : null;
+  const rejections = files.map((file) => pngRejection(file, FORUM_ATTACHMENTS.maxBytes));
+  return rejections.find((rejection) => rejection !== null) ?? null;
 }

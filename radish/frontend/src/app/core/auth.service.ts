@@ -179,6 +179,12 @@ export class AuthService {
   /** @brief Ob der angemeldete Nutzer den Armeekatalog pflegt (Keycloak-Realm-Rolle "Admin-Armee"). */
   readonly isArmyAdmin = computed(() => this.roles().includes('Admin-Armee'));
 
+  /** @brief Ob der angemeldete Nutzer Texte und Bilder der Fraktionen pflegt (Keycloak-Realm-Rolle "Admin-Fluff"). */
+  readonly isFluffAdmin = computed(() => this.roles().includes('Admin-Fluff'));
+
+  /** @brief Ob der angemeldete Nutzer die Fraktionen lesen darf: "Player" oder "Admin-Fluff". */
+  readonly canReadFactions = computed(() => this.isPlayer() || this.isFluffAdmin());
+
   /** @brief Ob es fuer den angemeldeten Nutzer im Adminbereich etwas gibt: "Radish-Admin" oder "Admin-Armee". */
   readonly canOpenAdmin = computed(() => this.isAdmin() || this.isArmyAdmin());
 

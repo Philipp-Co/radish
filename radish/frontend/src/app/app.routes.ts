@@ -6,6 +6,7 @@ import {
   adminStartGuard,
   armyAdminGuard,
   authGuard,
+  factionGuard,
   forumGuard,
 } from './core/auth.guard';
 import { CATALOG_MODELS } from './pages/games/admin/catalog/catalog-config';
@@ -159,6 +160,25 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./pages/games/community/forum/thread.component').then((m) => m.ThreadComponent),
             title: 'radish -- Forum: Thread',
+          },
+        ],
+      },
+      {
+        // factionGuard sitzt hier und gilt damit fuer die Liste und jede Fraktion.
+        path: 'community/fraktionen',
+        canActivate: [factionGuard],
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./pages/games/community/fraktionen/faction-list.component').then((m) => m.FactionListComponent),
+            title: 'radish -- Fraktionen',
+          },
+          {
+            path: ':name',
+            loadComponent: () =>
+              import('./pages/games/community/fraktionen/faction.component').then((m) => m.FactionComponent),
+            title: 'radish -- Fraktion',
           },
         ],
       },
